@@ -1941,3 +1941,18 @@ after every command were read.
   (still in andriyanto/wordku-release), the macOS disk image's background, the manuals in
   `docs/manual/`, the screenshot `docs/images/wordku.png`, `crates/update`, and what is still
   named wordcraft (file names, `WORDCRAFT_*`, comments).
+
+## 96. The settings folder is Warkah's, with WordKu's settings brought along (26 December 2026)
+
+- The settings folder is `%APPDATA%\Warkah`, `~/Library/Application Support/Warkah` or
+  `~/.config/warkah`; it was `WordKu` / `wordku`.
+- The first time the program starts and the new folder is not there, what is in the old one is
+  copied into it (`warkah_control_key::adopt_old_settings`): preferences, the user dictionary,
+  templates, fonts, the agent's folder, recovery copies. The old folder is left as it is. Left
+  out: `running.lock`, `control-key.*` and `logs`, which belong to one run; links; and anything
+  past 10,000 files, 512 MiB or eight folders deep. After that the two folders are separate:
+  nothing is copied a second time.
+- Transcription models are kept with the app's local data (`%LOCALAPPDATA%\Warkah\models` and
+  so on). They are gigabytes, so WordKu's folder is moved there, not copied
+  (`models::adopt_old_models`), the first time `warkah-cli transcribe` looks for a model.
+- An isolated run (`WORDCRAFT_PROFILE_DIR`) has no earlier folder and adopts nothing.

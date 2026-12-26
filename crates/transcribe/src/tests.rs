@@ -464,3 +464,25 @@ fn a_model_is_installed_file_by_file() {
     assert_eq!(short, Err("config.json did not arrive whole.".into()));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// The models WordKu downloaded are moved to the folder under the new name once, whole; a folder
+/// that is already there is never replaced, and without an old folder nothing happens.
+#[test]
+fn the_old_models_folder_is_moved_once() {
+    let root = std::env::temp_dir().join(format!("warkah-adopt-models-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let (old, new) = (root.join("WordKu/models"), root.join("Warkah/models"));
+    assert!(!super::models::adopt_old_models(&new, &old), "nothing to move");
+    assert!(!root.join("Warkah").exists());
+    std::fs::create_dir_all(old.join("whisper-base")).unwrap();
+    std::fs::write(old.join("whisper-base/model.safetensors"), "weights").unwrap();
+    assert!(super::models::adopt_old_models(&new, &old));
+    assert_eq!(std::fs::read_to_string(new.join("whisper-base/model.safetensors")).unwrap(), "weights");
+    assert!(!old.exists(), "moved, not copied");
+    // WordKu is run again and fetches a model: the new folder is not touched.
+    std::fs::create_dir_all(&old).unwrap();
+    std::fs::write(old.join("other"), "x").unwrap();
+    assert!(!super::models::adopt_old_models(&new, &old));
+    assert!(old.join("other").is_file() && !new.join("other").exists());
+    let _ = std::fs::remove_dir_all(&root);
+}

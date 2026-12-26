@@ -133,22 +133,56 @@ static HEAVY: Spec = Spec {
 
 /// Where models are kept unless told otherwise: with the app's local data, not with settings
 /// that follow the user from computer to computer (a model is gigabytes). Windows
-/// `%LOCALAPPDATA%\WordKu\models`, macOS `~/Library/Application Support/WordKu/models`, otherwise
-/// `$XDG_DATA_HOME/wordku/models` or `~/.local/share/wordku/models`. `WORDCRAFT_PROFILE_DIR`
+/// `%LOCALAPPDATA%\Warkah\models`, macOS `~/Library/Application Support/Warkah/models`, otherwise
+/// `$XDG_DATA_HOME/warkah/models` or `~/.local/share/warkah/models`. `WORDCRAFT_PROFILE_DIR`
 /// moves it with the rest of the profile, for isolated runs.
 pub fn default_root() -> Option<PathBuf> {
-    let var = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
     if let Some(profile) = var("WORDCRAFT_PROFILE_DIR") {
         return Some(profile.join("models"));
     }
+    named_root("Warkah", "warkah")
+}
+
+/// [`default_root`] as WordKu 2.1.0 and earlier, the name this program had, kept it: what
+/// [`adopt_old_models`] moves from. `None` in an isolated run.
+pub fn old_default_root() -> Option<PathBuf> {
+    if var("WORDCRAFT_PROFILE_DIR").is_some() {
+        return None;
+    }
+    named_root("WordKu", "wordku")
+}
+
+fn var(name: &str) -> Option<PathBuf> {
+    std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from)
+}
+
+/// The models folder of the app called `proper` on macOS and Windows and `lower` elsewhere.
+fn named_root(proper: &str, lower: &str) -> Option<PathBuf> {
     let app = if cfg!(target_os = "macos") {
-        var("HOME").map(|h| h.join("Library/Application Support/WordKu"))
+        var("HOME").map(|h| h.join("Library/Application Support").join(proper))
     } else if cfg!(windows) {
-        var("LOCALAPPDATA").map(|a| a.join("WordKu"))
+        var("LOCALAPPDATA").map(|a| a.join(proper))
     } else {
-        var("XDG_DATA_HOME").or_else(|| var("HOME").map(|h| h.join(".local/share"))).map(|d| d.join("wordku"))
+        var("XDG_DATA_HOME").or_else(|| var("HOME").map(|h| h.join(".local/share"))).map(|d| d.join(lower))
     };
     app.map(|a| a.join("models"))
+}
+
+/// Brings the models WordKu downloaded to the folder under the new name, so gigabytes are not
+/// fetched twice: when `new` does not exist and `old` is a folder, `old` is moved to `new`. A
+/// move, not a copy: a model is too large to keep twice, and WordKu fetches it again if it is
+/// ever run. `false` when there was nothing to move or it could not be moved (another disk, no
+/// permission); the models are then downloaded as if for the first time.
+pub fn adopt_old_models(new: &Path, old: &Path) -> bool {
+    if new.exists() || !old.is_dir() {
+        return false;
+    }
+    if let Some(parent) = new.parent()
+        && std::fs::create_dir_all(parent).is_err()
+    {
+        return false;
+    }
+    std::fs::rename(old, new).is_ok()
 }
 
 /// A file being fetched: which, and how far the whole model is.
