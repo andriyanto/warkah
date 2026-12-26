@@ -4,7 +4,7 @@
 
 Choose **File › Options › Interface language › Magyar**, or follow a Hungarian system display
 language (`hu-HU`, `hu_HU.UTF-8`). The catalog code is `hu`; `ui.language` with `{"value":"hu"}`
-selects it explicitly, and `WORDCRAFT_LANGUAGE=hu-HU` does the same for a headless screenshot or a
+selects it explicitly, and `WARKAH_LANGUAGE=hu-HU` does the same for a headless screenshot or a
 launch while the preference is `auto`. The choice is saved with the other interface settings.
 Document text, command ids, CLI/MCP/control responses and file paths do not change.
 
@@ -52,7 +52,7 @@ kept, and strings added later fall back to English until they are translated.
 | Ribbon / Pane / Quick Access Toolbar | Menüszalag / Panel / Gyorselérési eszköztár |
 | Proofing / Word Count | Nyelvi ellenőrzés / Szavak száma |
 
-Product and format names stay as they are (WordCraft, PDF, DOCX, Markdown, MCP, Zotero). The Font
+Product and format names stay as they are (Warkah, PDF, DOCX, Markdown, MCP, Zotero). The Font
 dialog's preview sample is `AaBbYyZz ŐőŰű`, so the All Caps preview shows the Hungarian double
 acute capitals.
 

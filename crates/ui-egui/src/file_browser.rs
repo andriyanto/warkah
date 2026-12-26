@@ -1,7 +1,7 @@
 //! The built-in file browser (#576): Open, Save As, Export, Insert Picture and recipient lists
 //! when the system's file dialog can't be shown — a Linux desktop with neither a file chooser
 //! portal nor zenity (labwc, sway… with only xdg-desktop-portal-wlr) — or when the user asks for
-//! it (File › Open › Browse in WordCraft…).
+//! it (File › Open › Browse in Warkah…).
 //!
 //! A folder path field with Up and Home folder, the folder's subfolders and the files of the
 //! chosen type, a file name field and the file types. It only lists folders the user navigates to
@@ -513,7 +513,7 @@ mod tests {
     use warkah_engine::Session;
 
     fn scratch(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("wordcraft-ui-browser-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("warkah-ui-browser-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir

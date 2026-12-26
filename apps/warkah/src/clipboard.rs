@@ -331,7 +331,7 @@ mod platform {
                 let win = conn.generate_id().ok()?;
                 conn.create_window(0, win, root, 0, 0, 1, 1, 0, WindowClass::INPUT_ONLY, x11rb::COPY_FROM_PARENT, &CreateWindowAux::new()).ok()?;
                 let clipboard = atom(&conn, "CLIPBOARD")?;
-                let prop = atom(&conn, "WORDCRAFT_PASTE")?;
+                let prop = atom(&conn, "WARKAH_PASTE")?;
                 Some(Self { conn, win, clipboard, prop, deadline: Instant::now() + TIMEOUT })
             }
 

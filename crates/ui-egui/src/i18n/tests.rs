@@ -16,8 +16,8 @@ macro_rules! needs_catalogs {
     };
 }
 
-/// The translations in `code`'s embedded WordCraft catalog, plural forms apart: the fonts must
-/// cover WordCraft's own wording. (The shared catalog holds every app's; the CJK checks read it too.)
+/// The translations in `code`'s embedded Warkah catalog, plural forms apart: the fonts must
+/// cover Warkah's own wording. (The shared catalog holds every app's; the CJK checks read it too.)
 fn translations(code: &str) -> Vec<String> {
     let code = lang(code).code();
     CRAFT_I18N
@@ -727,7 +727,7 @@ fn a_polish_interface_writes_new_documents_in_polish() {
     let ctx = egui::Context::default();
     let frame = |app: &mut crate::WordApp| ctx.run_ui(egui::RawInput::default(), |ui| app.logic(ui.ctx())).drop_without_applying_deltas();
     frame(&mut app);
-    assert_eq!(app.session.editing_lang, None, "English interface: WordCraft's default, US English");
+    assert_eq!(app.session.editing_lang, None, "English interface: Warkah's default, US English");
     assert_eq!(app.session.doc.styles.default_chr.lang.as_deref(), Some("en-US"));
     app.run("ui.language", serde_json::json!({"value": "pl"})).unwrap();
     frame(&mut app);
@@ -806,7 +806,7 @@ fn an_italian_interface_writes_new_documents_in_italian() {
 }
 
 #[test]
-fn the_editing_languages_are_the_ones_wordcraft_can_proof() {
+fn the_editing_languages_are_the_ones_warkah_can_proof() {
     let with: Vec<(&str, &str)> = LANGUAGES.iter().filter_map(|l| l.editing_lang.map(|e| (l.code, e))).collect();
     assert_eq!(with, [("pt-br", "pt-BR"), ("pl", "pl-PL"), ("cs", "cs-CZ"), ("tr", "tr-TR"), ("it", "it-IT")]);
 }
@@ -1153,7 +1153,7 @@ fn a_context_lookup_never_borrows_the_plain_translation() {
     assert_eq!(get("spacing", "Open"), None);
 }
 
-/// WordCraft offers exactly the languages in `LANGUAGES` when craft-i18n is embedded, and English
+/// Warkah offers exactly the languages in `LANGUAGES` when craft-i18n is embedded, and English
 /// alone when it isn't: a missing catalog never fails, it shows English.
 #[test]
 fn the_languages_offered_are_the_embedded_ones_of_the_list() {
@@ -1167,7 +1167,7 @@ fn the_languages_offered_are_the_embedded_ones_of_the_list() {
         return;
     }
     let listed: Vec<&str> = LANGUAGES.iter().map(|l| l.code).collect();
-    assert_eq!(all, listed, "every language WordCraft lists has its catalog in craft-i18n");
+    assert_eq!(all, listed, "every language Warkah lists has its catalog in craft-i18n");
     assert!(Lang::from_code("pseudo").is_none(), "the pseudo locale is never a setting");
 }
 
@@ -1184,7 +1184,7 @@ fn the_flatpak_manifest_pins_the_warkah_support_rev() {
     let source = source.split("- type:").next().unwrap_or(source);
     let commit = source.lines().find_map(|l| l.trim().strip_prefix("commit:")).expect("the wordku-support source pins a commit");
     assert_eq!(commit.trim().trim_matches(['\'', '"']), rev);
-    assert!(manifest.contains("CRAFT_I18N_DIR: /run/build/wordcraft/wordku-support"), "the build embeds the catalogs");
+    assert!(manifest.contains("CRAFT_I18N_DIR: /run/build/warkah/wordku-support"), "the build embeds the catalogs");
 }
 
 /// A right-to-left test language whose catalog is `source`, selected as the current language.
@@ -1230,7 +1230,7 @@ fn arabic_lookups_keep_typing_order() {
     let ar = arabic_fixture(concat!(
         "\tTable of Contents\tجدول المحتويات\n",
         "\tPaste Special…\tلصق خاص…\n",
-        "\tAbout WordCraft\tحول WordCraft\n",
+        "\tAbout Warkah\tحول Warkah\n",
         "\tPassword:\tكلمة المرور:\n",
         "\tTable of\\nContents\tجدول\\nالمحتويات\n",
         "\tPage {page} of {pages}\tالصفحة {page} من {pages}\n",
@@ -1242,7 +1242,7 @@ fn arabic_lookups_keep_typing_order() {
     assert!(ar.rtl());
     assert_eq!(tr(ar, "Table of Contents"), "جدول المحتويات");
     assert_eq!(tr(ar, "Paste Special…"), "لصق خاص…");
-    // The catalogs name the app WordCraft; the interface says Warkah, in Arabic too.
+    // The catalogs name the app Warkah; the interface says Warkah, in Arabic too.
     assert_eq!(tr(ar, "About Warkah"), "حول Warkah");
     assert_eq!(tr(ar, "Password:"), "كلمة المرور:");
     // A two-line ribbon label keeps its two lines.

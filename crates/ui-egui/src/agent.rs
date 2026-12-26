@@ -276,7 +276,7 @@ fn start_turn(
     let servers = json!({"mcpServers": {SERVER: {
         "command": cli,
         "args": ["mcp", "--connect", format!("127.0.0.1:{port}")],
-        "env": {"WORDCRAFT_CONTROL_REPLY_SECS": REPLY_SECS.to_string()},
+        "env": {"WARKAH_CONTROL_REPLY_SECS": REPLY_SECS.to_string()},
     }}});
     std::fs::write(&config, servers.to_string()).map_err(|e| format!("{}: {e}", config.display()))?;
     let instructions = dir.join("instructions.txt");

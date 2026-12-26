@@ -217,8 +217,8 @@ mod tests {
 
     #[test]
     fn confined_automation_changes_only_a_font_store_inside_its_write_root() {
-        let root = std::env::temp_dir().join(format!("wordcraft-font-store-{}", std::process::id()));
-        let outside = std::env::temp_dir().join(format!("wordcraft-font-store-out-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("warkah-font-store-{}", std::process::id()));
+        let outside = std::env::temp_dir().join(format!("warkah-font-store-out-{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
         std::fs::create_dir_all(&outside).unwrap();
         let write = crate::file_access::AutomationRoots::new(None, Some(&root)).unwrap();

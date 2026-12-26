@@ -1642,7 +1642,7 @@ fn assert_unlinked(s: &Session) {
 fn text_from_file_unlinks_inserted_sections_headers() {
     // #1378: Insert › Text from File brings the file's section breaks with their pages, but
     // the file's header and footer ids are its own: they link to the previous section's.
-    let dir = std::env::temp_dir().join(format!("wordcraft-text-from-file-sections-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("warkah-text-from-file-sections-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let rtf = r"{\rtf1\ansi\sectd\lndscpsxn\titlepg{\header Head\par}{\footer Foot\par}{\headerf First\par} a\par\sect\sectd{\header Two\par} b\par}";
     let rtf_path = dir.join("sections.rtf");
@@ -4376,7 +4376,7 @@ fn update_toc_clears_stale_field_result_for_docx_span() {
 }
 
 /// #877: computing a field's result clears `w:dirty` — the result is no longer stale, like
-/// Word's F9. A field WordCraft can't compute keeps the flag so Word refreshes it on open.
+/// Word's F9. A field Warkah can't compute keeps the flag so Word refreshes it on open.
 #[test]
 fn update_fields_clears_dirty() {
     let mut s = s();
@@ -4408,7 +4408,7 @@ fn update_fields_clears_dirty() {
 
 /// #877/#878: an imported TOC field whose begin marker carries `w:dirty` (a generator wrote a
 /// placeholder result and asked Word to refresh it on open) keeps the flag through saves until
-/// WordCraft computes the entries: Update Table replaces the placeholder in place (#878) and
+/// Warkah computes the entries: Update Table replaces the placeholder in place (#878) and
 /// clears the flag, like Word's F9. Undo brings the dirty imported field back.
 #[test]
 fn imported_dirty_toc_updates_in_place_and_clears() {
@@ -5225,7 +5225,7 @@ fn arrange_bounds_resizes_and_moves_objects() {
     assert_eq!(box_area(&mut s).rect, n);
 }
 
-/// A frame anchored to a page and moved in WordCraft is placed by its paragraph from then on: the
+/// A frame anchored to a page and moved in Warkah is placed by its paragraph from then on: the
 /// file's page number goes, or the save would put it back. Only resized, it stays on that page.
 #[test]
 fn an_odt_frame_moved_from_its_page_loses_the_page_number() {
@@ -5557,7 +5557,7 @@ fn document_id_changes_only_when_the_document_is_replaced() {
 /// so it isn't offered. The main document stays open as it was, with no undo step for the command.
 #[test]
 fn mailings_results_are_new_untitled_documents() {
-    let dir = std::env::temp_dir().join(format!("wordcraft-engine-mailings-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("warkah-engine-mailings-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let original = dir.join("letter.docx");
@@ -5603,7 +5603,7 @@ fn mailings_results_are_new_untitled_documents() {
 /// the document's own file is a save in any format; Save As to plain text elsewhere is a copy.
 #[test]
 fn saving_a_text_file_over_itself_saves_the_document() {
-    let dir = std::env::temp_dir().join(format!("wordcraft-engine-own-txt-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("warkah-engine-own-txt-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     for name in ["note.txt", "note.md"] {
@@ -5643,7 +5643,7 @@ fn a_failed_save_leaves_the_save_stamps_untouched() {
     // nothing to pre-clean and nothing of anyone else's this test could delete by mistake. `dir`
     // itself is deliberately never created: that's what makes the write below fail.
     let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let dir = std::env::temp_dir().join(format!("wordcraft-engine-save-stamps-{}-{nanos}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("warkah-engine-save-stamps-{}-{nanos}", std::process::id()));
     assert!(!dir.exists(), "a fresh name");
     let bogus = dir.join("does-not-exist").join("out.docx");
     let mut s = s();
@@ -5663,7 +5663,7 @@ fn a_failed_save_leaves_the_save_stamps_untouched() {
 #[test]
 fn html_pictures_load_relative_to_the_file() {
     // Issue #98: `<img src="logo.png">` beside an HTML file is embedded when it is opened.
-    let dir = std::env::temp_dir().join(format!("wordcraft-html-img-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("warkah-html-img-{}", std::process::id()));
     std::fs::create_dir_all(dir.join("img")).unwrap();
     let mut png = Vec::new();
     image::RgbaImage::from_pixel(4, 2, image::Rgba([10, 20, 30, 255]))
@@ -5683,7 +5683,7 @@ fn html_pictures_load_relative_to_the_file() {
 
 /// A fresh, empty scratch folder for one test.
 fn scratch_dir(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("wordcraft-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("warkah-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -6896,7 +6896,7 @@ fn zoom_after_one_page_keeps_single_column() {
 /// reopened; changing the zoom alone doesn't make the document unsaved.
 #[test]
 fn one_page_is_restored_when_the_document_is_reopened() {
-    let dir = std::env::temp_dir().join(format!("wordcraft-engine-zoom-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("warkah-engine-zoom-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("one-page.docx");
@@ -8532,7 +8532,7 @@ fn typing_goes_into_closed_shapes_only() {
     assert!(s.doc.plain_text(StoryRef::Body).contains("beside"));
 }
 
-/// The same for the preset a DOCX file gave a shape: a hexagon WordCraft shows as a rectangle is
+/// The same for the preset a DOCX file gave a shape: a hexagon Warkah shows as a rectangle is
 /// saved as a hexagon, but made an oval it is an oval, and is saved as one.
 #[test]
 fn changing_a_shape_drops_the_preset_kept_from_a_file() {
@@ -8724,7 +8724,7 @@ fn word_xml_saves_and_opens_through_io() {
 fn word_2003_xml_saves_through_the_save_commands() {
     let mut s = s();
     run(&mut s, "text.insert", json!({"text": "Kept for old readers"}));
-    let dir = std::env::temp_dir().join(format!("wordcraft-2003-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("warkah-2003-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("old.xml").to_string_lossy().to_string();
     let kind = |p: &str| warkah_docx::sniff_xml(&std::fs::read(p).unwrap());
@@ -9020,7 +9020,7 @@ fn print_markup_exports_comments() {
     assert_eq!(s.run("file.printMarkup", &json!({"value": false})).unwrap()["value"], false);
     assert!(html(&s, json!({"markup": true})).contains("Check the totals"));
     // file.exportPdf and file.exportPng take it too.
-    let dir = std::env::temp_dir().join(format!("wordcraft-print-markup-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("warkah-print-markup-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("m.pdf");
     let r = s.run("file.exportPdf", &json!({"path": path.to_string_lossy(), "markup": true})).unwrap();
@@ -9269,7 +9269,7 @@ fn word_xml_and_web_pages_saved_as_doc_open_by_content() {
     }
 }
 
-/// #569: a playlist (.m3u / .m3u8) — or any file with an extension WordCraft doesn't know —
+/// #569: a playlist (.m3u / .m3u8) — or any file with an extension Warkah doesn't know —
 /// opens as plain text with its encoding detected, like Word's text import; a binary file is a
 /// clean error, never garbage or a panic.
 #[test]
@@ -9307,7 +9307,7 @@ fn unknown_text_extensions_open_as_text() {
     let rtf = crate::io::open_bytes("note.tmp", br"{\rtf1\ansi Hello {\b bold}\par}").unwrap();
     assert!(lines(&rtf).starts_with("Hello bold"), "{:?}", lines(&rtf));
     // Through file.open, both from disk and with the bytes (the web's picker and drops).
-    let dir = std::env::temp_dir().join(format!("wordcraft-569-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("warkah-569-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("road trip.m3u");
     std::fs::write(&path, cp1252).unwrap();
@@ -9329,7 +9329,7 @@ fn unknown_text_extensions_open_as_text() {
 /// of asking for a name.
 #[test]
 fn an_empty_file_opens_as_a_blank_document_saved_back_to_it() {
-    let dir = std::env::temp_dir().join(format!("wordcraft-1384-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("warkah-1384-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("New Microsoft Word Document.docx");
     std::fs::write(&path, b"").unwrap();
@@ -12159,7 +12159,7 @@ fn accept_and_reject_all_handle_a_tracked_deletion_inside_a_field_result() {
 
 #[test]
 fn rename_document_preserves_saved_contents_and_rejects_collisions() {
-    let dir = std::env::temp_dir().join(format!("wordcraft-rename-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("warkah-rename-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let original = dir.join("original.docm");
     let renamed = dir.join("Notes.docm");
@@ -12275,7 +12275,7 @@ fn a_version_snapshot_does_not_survive_a_document_switch() {
 /// over the comparison result (#1327 follow-up).
 #[test]
 fn a_version_snapshot_does_not_survive_a_comparison() {
-    let dir = std::env::temp_dir().join(format!("wordcraft-compare-versions-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("warkah-compare-versions-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let original = dir.join("original.docx");
     let mut other = Session::new(warkah_doc::Document::from_text("Original document."));
@@ -12309,7 +12309,7 @@ fn a_version_snapshot_does_not_survive_an_untitled_comparison() {
 /// the same: the `replaces_document` guard keeps its undo step (#4004 review).
 #[test]
 fn a_repeated_comparison_is_still_an_edit() {
-    let dir = std::env::temp_dir().join(format!("wordcraft-compare-twice-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("warkah-compare-twice-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let original = dir.join("original.docx");
     let mut other = Session::new(warkah_doc::Document::from_text("Original document."));
@@ -12694,7 +12694,7 @@ fn first_table_width(doc: &warkah_doc::Document) -> f32 {
 fn opened_html_text_and_markdown_get_the_region_paper() {
     // #1381: a file that gives no page size opens on the region's paper, as a new blank document
     // does (#838): A4 in Italy, Letter in the US. Tables fit that page.
-    let dir = std::env::temp_dir().join(format!("wordcraft-region-paper-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("warkah-region-paper-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let html = dir.join("S05.html");
     std::fs::write(&html, SAMPLE_1381).unwrap();
@@ -12764,14 +12764,14 @@ fn html_converted_to_docx_keeps_bold_headers_and_right_aligned_cells() {
 #[test]
 fn exported_page_images_draw_headers_at_full_strength() {
     // file.exportPng (and `warkah-cli render`) drew headers and footers dimmed, as the screen
-    // does while the body is edited; Word's exported pages and WordCraft's PDF don't.
+    // does while the body is edited; Word's exported pages and Warkah's PDF don't.
     let mut s = s();
     run(&mut s, "text.insert", json!({"text": "Body"}));
     let mut hp = warkah_doc::Paragraph::with_text("HEADER", warkah_doc::props::CharProps { size: Some(28.0), ..Default::default() });
     hp.props.align = Some(warkah_doc::props::Align::Left);
     let id = s.doc.add_part(warkah_doc::PartKind::Header, vec![warkah_doc::para_block(hp)]);
     s.doc.last_section.headers.default = Some(id);
-    let dir = std::env::temp_dir().join(format!("wordcraft-png-header-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("warkah-png-header-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("p.png");
     s.run("file.exportPng", &json!({"path": path.to_string_lossy(), "scale": 1.0})).unwrap();

@@ -1,6 +1,6 @@
 //! Polygons, polylines, paths and regular polygons (ODF 1.3 §10.3.4–10.3.7, §10.3.9:
 //! `draw:polygon`, `draw:polyline`, `draw:path` with its SVG path data, `draw:regular-polygon`)
-//! and circles (§10.3.8): opened as WordCraft freeforms (curves followed by short straight
+//! and circles (§10.3.8): opened as Warkah freeforms (curves followed by short straight
 //! segments) and ellipses, and freeforms written back as paths.
 
 use crate::odt::tests::{NS_T, content_of, package};
@@ -137,7 +137,7 @@ fn hostile_paths_do_not_panic() {
     }
 }
 
-/// A shape that keeps a DrawingML preset WordCraft draws from its own outline (a hexagon, a
+/// A shape that keeps a DrawingML preset Warkah draws from its own outline (a hexagon, a
 /// cube) has no name in ODF here: it is saved as that outline, a path, and opens again looking
 /// the same. It was saved as the rectangle its kind is.
 #[test]

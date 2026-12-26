@@ -664,9 +664,10 @@ fn reading_layout_reflows_into_viewport_height_pages_without_changing_print_layo
 #[test]
 fn hit_and_caret_agree() {
     crate::test_fonts();
-    let d = Document::from_text("Hello world, this is WordCraft.\nSecond paragraph here.");
+    let d = Document::from_text("Hello world, this is Warkah.\nSecond paragraph here.");
     let l = lay(&d);
-    for off in [0, 5, 12, 31] {
+    // 28 is the end of the first paragraph.
+    for off in [0, 5, 12, 28] {
         let pos = Pos::body(0, off);
         let c = l.caret(&pos).unwrap();
         let back = l.hit(c.page, c.x + 0.1, c.top + c.height / 2.0, StoryRef::Body).unwrap();
@@ -2248,7 +2249,7 @@ fn private_use_bullet_no_font_draws_shows_the_levels_default_bullet() {
     for a in &mut Arc::make_mut(&mut d.numbering).abstracts {
         if let Some(l) = a.levels.get_mut(1) {
             l.text = "\u{F081}".into();
-            l.chr.font = Some("WordCraft Missing Font 1683".into());
+            l.chr.font = Some("Warkah Missing Font 1683".into());
         }
     }
     d.format_paragraphs(&Pos::body(0, 0), &Pos::body(0, 0), &|p| p.numbering = Some(warkah_doc::props::NumRef { num: id, level: 1 })).unwrap();
@@ -5982,7 +5983,7 @@ fn bare_turned_inline_picture_keeps_its_frame() {
     assert_eq!(room(45.0, true, 15), (60.0, 120.0));
     assert_eq!(room(135.0, true, 15), (120.0, 60.0));
     assert_eq!(room(270.0, true, 15), (60.0, 120.0));
-    // Room recorded (Word's own files, WordCraft's turns): the rotated bounds, in any layout.
+    // Room recorded (Word's own files, Warkah's turns): the rotated bounds, in any layout.
     assert_eq!(room(90.0, false, 12), (60.0, 120.0));
     assert_eq!(room(45.0, false, 15), (127.0, 127.0));
 }
@@ -6172,7 +6173,7 @@ fn justified_lines_shrink_spaces_in_word_2013_mode() {
 /// Thai official letters indent their paragraphs with a run of spaces. Measured in Word (left,
 /// `both`, `distribute` and `thaiDistribute`, Thai and Latin text, spaces at the paragraph start,
 /// after a line break and after a tab): the first character sits where it does left-aligned, and
-/// only the spaces between words stretch. WordCraft stretched the leading spaces too, so the
+/// only the spaces between words stretch. Warkah stretched the leading spaces too, so the
 /// first character of a justified line moved right by up to the line's whole slack. A
 /// distributed line also counted the space it wrapped at, so its text stopped short of the margin.
 #[test]
@@ -6222,7 +6223,7 @@ fn leading_spaces_keep_their_width_in_justified_lines() {
 /// the right indent leaving room for N words plus one more that fits only if the spaces shrink):
 /// the spaces give up at most a quarter of their width, and a word with the space before it may
 /// overrun the line by at most 0.355 of its own width ("nn" fitted with its line's spaces 14.5%
-/// shrunk, "nnnn" with 25%). WordCraft allowed 20% whatever the word, so long words wrapped too
+/// shrunk, "nnnn" with 25%). Warkah allowed 20% whatever the word, so long words wrapped too
 /// early and short ones too late.
 #[test]
 fn justified_spaces_shrink_a_quarter_at_most_and_by_the_word() {
@@ -10070,7 +10071,7 @@ fn list_item_first_word_gets_no_capital_squiggle() {
     assert_eq!(grammar_squiggles(&d), 1, "list switched off");
 }
 
-/// Text in a language WordCraft can't proof gets no spelling marks, and "Do not check spelling
+/// Text in a language Warkah can't proof gets no spelling marks, and "Do not check spelling
 /// or grammar" text none either; the document default language applies to text without its own.
 #[test]
 fn unproofed_languages_and_no_proof_runs_are_not_marked() {
@@ -10447,7 +10448,7 @@ fn a_hidden_cell_mark_takes_no_room() {
 
 /// A text frame in a header, footer or cell (NIH's footers put the page number in one, centred,
 /// with the footer text wrapping around it) is placed apart: it takes no room in the flow, sits
-/// where its alignment says, and the text beside it keeps clear of it. WordCraft laid it out as
+/// where its alignment says, and the text beside it keeps clear of it. Warkah laid it out as
 /// an ordinary paragraph, a line of its own above the footer text.
 #[test]
 fn a_text_frame_in_a_cell_floats_beside_the_text() {
@@ -10475,7 +10476,7 @@ fn a_text_frame_in_a_cell_floats_beside_the_text() {
 
 /// Word has no frames inside a text box: a paragraph there whose style carries a frame (a
 /// letterhead's "Weld" and "Governor" styles, framed at the page's left) runs in the box's text
-/// like any other. WordCraft placed each one apart at the frame's offset, so two of them in a row
+/// like any other. Warkah placed each one apart at the frame's offset, so two of them in a row
 /// were drawn over each other (#2357).
 #[test]
 fn a_frame_inside_a_text_box_flows_with_its_text() {
@@ -10600,7 +10601,7 @@ fn keep_with_next_moves_a_paragraph_only_when_it_would_fit() {
 /// A kept heading goes with the paragraph after it when that paragraph cannot start on its
 /// page (#966): with widow/orphan control on, one line of it at the bottom of the page moves
 /// over with the rest, so only two lines below the heading hold it there. Word and LibreOffice
-/// both move the heading; WordCraft left it alone. With the control off the single line stays,
+/// both move the heading; Warkah left it alone. With the control off the single line stays,
 /// and the heading keeps it company.
 #[test]
 fn keep_with_next_carries_the_heading_when_widow_control_moves_the_next_paragraph() {
@@ -11061,7 +11062,7 @@ fn paragraph_relative_floats_start_above_the_space_before() {
 }
 
 /// Unequal columns (a narrow label column and a wide text column, as in NIH's SARP form): text
-/// after a column break is broken for the column it lands in. WordCraft broke it for the narrow
+/// after a column break is broken for the column it lands in. Warkah broke it for the narrow
 /// column it started in, so a paragraph took a dozen lines a word or two wide.
 #[test]
 fn text_after_a_column_break_takes_the_new_column_s_width() {
@@ -11164,7 +11165,7 @@ fn space_before_at_the_top_of_a_page_like_word() {
 }
 
 /// Word kerns a run only when Kerning for fonts (`w:kern`) is set and the font is at least that
-/// size; WordCraft kerned everything, so its lines held more text than Word's (measured in Word for
+/// size; Warkah kerned everything, so its lines held more text than Word's (measured in Word for
 /// Windows with Calibri at 14 pt: no `w:kern`, `w:kern="0"` and a threshold above the size are
 /// all unkerned).
 #[test]
@@ -11192,7 +11193,7 @@ fn kerning_follows_kerning_for_fonts_like_word() {
 
 /// The ligatures a document asks for (`w14:ligatures`, Word's Font ▸ Advanced ▸ Ligatures) are
 /// the ones shaped: `none` draws every letter, `standard` turns them back on over a style that
-/// turned them off. Without a value WordCraft keeps its default, standard and contextual.
+/// turned them off. Without a value Warkah keeps its default, standard and contextual.
 #[test]
 fn ligatures_follow_w14_ligatures() {
     crate::test_fonts();
@@ -11223,7 +11224,7 @@ fn ligatures_follow_w14_ligatures() {
     let letters = text.chars().count();
     let none = Ligatures::from_ooxml("none");
     let standard = Ligatures::from_ooxml("standard");
-    assert!(glyphs(None, None) < letters, "WordCraft's default draws ligatures");
+    assert!(glyphs(None, None) < letters, "Warkah's default draws ligatures");
     assert_eq!(glyphs(None, none), letters, "none: one glyph per letter");
     assert_eq!(glyphs(none, None), letters, "none from the character style");
     assert!(glyphs(none, standard) < letters, "standard over a style with none draws them again");
@@ -15069,13 +15070,13 @@ fn a_list_item_that_shows_nothing_reports_no_missing_font() {
     })
     .unwrap();
     let mark = &mut d.para_mut(StoryRef::Body, &Path::top(1)).unwrap().mark;
-    mark.font = Some("Wordcraft Gone Number Face".into());
+    mark.font = Some("Warkah Gone Number Face".into());
     let missing = |d: &Document| layout(d, &mut LayoutCache::new(), &LayoutOptions::default()).substituted_fonts();
     let shown = missing(&d);
-    assert!(shown.iter().any(|(f, _)| f == "Wordcraft Gone Number Face"), "a shown number counts: {shown:?}");
+    assert!(shown.iter().any(|(f, _)| f == "Warkah Gone Number Face"), "a shown number counts: {shown:?}");
     d.para_mut(StoryRef::Body, &Path::top(1)).unwrap().mark.hidden = Some(true);
     let gone = missing(&d);
-    assert!(!gone.iter().any(|(f, _)| f == "Wordcraft Gone Number Face"), "{gone:?}");
+    assert!(!gone.iter().any(|(f, _)| f == "Warkah Gone Number Face"), "{gone:?}");
 }
 
 fn boundary_header_para() -> Paragraph {

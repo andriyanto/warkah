@@ -12,7 +12,7 @@ version_schema: semver
 release: 1
 section: graphics
 priority: optional
-maintainer: ${WORDCRAFT_MAINTAINER}
+maintainer: ${WARKAH_MAINTAINER}
 vendor: andriyanto
 homepage: https://github.com/andriyanto/warkah
 license: GPL-3.0-or-later

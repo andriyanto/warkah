@@ -127,7 +127,7 @@ fn unmodelled_settings_survive_a_save_and_owned_ones_follow_the_model() {
 }
 
 #[test]
-fn settings_written_by_wordcraft_keep_no_original() {
+fn settings_written_by_warkah_keep_no_original() {
     let doc = warkah_doc::Document::new();
     let back = warkah_docx::read(&warkah_docx::write(&doc).unwrap()).unwrap();
     assert!(!back.passthrough.contains_key("warkah:settings.orig"), "{:?}", back.passthrough.keys());

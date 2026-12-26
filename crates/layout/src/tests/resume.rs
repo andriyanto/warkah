@@ -18,10 +18,10 @@ fn retype(d: &mut Document, block: usize, text: &str) -> u64 {
 }
 
 /// `got` passes started from a mark, where `want` should have: not counted when every layout is
-/// made twice (`WORDCRAFT_LAYOUT_RESUME=1`), which starts passes of its own from marks.
+/// made twice (`WARKAH_LAYOUT_RESUME=1`), which starts passes of its own from marks.
 #[track_caller]
 fn started(got: u64, want: u64) {
-    if std::env::var_os("WORDCRAFT_LAYOUT_RESUME").is_none() {
+    if std::env::var_os("WARKAH_LAYOUT_RESUME").is_none() {
         assert_eq!(got, want, "passes started from a mark");
     }
 }
@@ -214,7 +214,7 @@ fn a_walk_stops_at_the_mark_where_it_is_as_it_was_last_time() {
         let stopped = stops(|| l = Some(relay(&d_with(&mut d, block, " word"), &mut cache, &opts).0));
         let l = l.unwrap();
         assert_eq!(l.pages.len(), first.pages.len());
-        if std::env::var_os("WORDCRAFT_LAYOUT_RESUME").is_none() {
+        if std::env::var_os("WARKAH_LAYOUT_RESUME").is_none() {
             assert_eq!(stopped, u64::from(block < 380), "block {block}");
             assert!(
                 shared(&l) + 4 >= first.pages.len() - usize::from(block == 390) * 2,

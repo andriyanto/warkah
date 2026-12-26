@@ -569,7 +569,7 @@ mod tests {
     fn an_installed_pack_proofs_and_hyphenates_its_runs() {
         let _g = LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let _reset = Reset;
-        let dir = std::env::temp_dir().join(format!("wordcraft-pack-fixture-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("warkah-pack-fixture-{}", std::process::id()));
         let lt = dir.join("lt");
         std::fs::create_dir_all(&lt).unwrap();
         std::fs::write(lt.join("pack.toml"), "locale = \"lt\"\nname = \"Lietuvių\"\nlicence = \"MIT\"\nclass = \"Embeddable\"\n").unwrap();

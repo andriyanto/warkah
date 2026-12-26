@@ -36,11 +36,11 @@ pub fn replay_blocks(on: bool) {
 }
 
 pub(crate) fn replaying() -> bool {
-    // The crate's own tests can all be run this way: `WORDCRAFT_LAYOUT_REPLAY=1 cargo test`.
+    // The crate's own tests can all be run this way: `WARKAH_LAYOUT_REPLAY=1 cargo test`.
     #[cfg(test)]
     {
         static FROM_ENV: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        if *FROM_ENV.get_or_init(|| std::env::var_os("WORDCRAFT_LAYOUT_REPLAY").is_some_and(|v| v == "1")) {
+        if *FROM_ENV.get_or_init(|| std::env::var_os("WARKAH_LAYOUT_REPLAY").is_some_and(|v| v == "1")) {
             return true;
         }
     }

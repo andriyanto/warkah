@@ -115,7 +115,7 @@ fn translate(text: &str, args: &[(&str, &str)]) -> String {
     crate::i18n::fmt(crate::i18n::t(text), args)
 }
 
-/// The version this build compares releases with: its own, or the one `WORDCRAFT_PRETEND_VERSION`
+/// The version this build compares releases with: its own, or the one `WARKAH_PRETEND_VERSION`
 /// names for this run (to see the prompt without waiting for a release).
 #[cfg(not(target_arch = "wasm32"))]
 fn running_version() -> String {

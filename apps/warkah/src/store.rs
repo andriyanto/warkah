@@ -55,7 +55,7 @@ mod tests {
     /// The Store copy opens the same file types as the MSI's.
     #[test]
     fn the_manifest_registers_the_file_types_the_installer_does() {
-        let wxs = include_str!("../../../packaging/windows/wordcraft.wxs");
+        let wxs = include_str!("../../../packaging/windows/warkah.wxs");
         let mut installer: Vec<&str> = wxs
             .split(r#"Key="Software\Classes\"#)
             .skip(1)

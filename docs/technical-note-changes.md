@@ -1976,3 +1976,27 @@ after every command were read.
   from. No copy of the program looks for a newer version anywhere else.
 - The update prompt's colours are the interface's sage (they were the old icon's blue), and
   `WARKAH_PRETEND_VERSION` makes a run count as an older version, to see the prompt.
+
+## 98. The last uses of the original project's name (27 December 2026)
+
+- **Environment variables** are `WARKAH_*` (`WARKAH_PROFILE_DIR`, `WARKAH_CONTROL_PORT`,
+  `WARKAH_LANGUAGE`, `WARKAH_DICTIONARIES` and the rest); they were `WORDCRAFT_*`. The old names
+  are not read, except `WORDCRAFT_DICTIONARIES`, which the spelling library still honours.
+- **The catalogues** in andriyanto/warkah-support name the app Warkah, so the interface no longer
+  looks a text up under one name and shows it under another: `i18n` asks the catalogue directly.
+  A translated text that speaks of the original project (the copyright line in About) now keeps
+  its name in every language; the swap used to rename it too.
+- **User dictionaries**: the app's own folder is `…/Warkah/dictionaries` (`~/.local/share/warkah/
+  dictionaries` on Linux). The folder under the earlier name, `WordCraft` / `wordcraft`, is still
+  searched after it, so dictionaries put there keep working. This is in the vendored spelling
+  library (`vendor/craft-libs/crates/proof/src/hunspell.rs`), the one place `vendor/` changes.
+- **Files and build names**: `packaging/windows/warkah.wxs`, the Flatpak's build folder, the
+  temporary file a save writes (`.warkah-save-…`), thread and temporary-folder names.
+- **Text**: comments and documents say Warkah where they mean this program. The sample
+  document's link goes to this repository.
+- **Still WordCraft, on purpose**: the original project's notices (`NOTICE`, `docs/licensing.md`,
+  the copyright line in About and in the Windows file properties), links to `storytold/wordcraft`,
+  the history in this note, `ROADMAP.md` and `ATTRIBUTION.md`, the names still read from older
+  files (section 91), and the rest of `vendor/`.
+- Left for a pull request of its own, because the workflows read them: the pin file
+  `wordku-support.rev` and the folder name the support repository is checked out under.

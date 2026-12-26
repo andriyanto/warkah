@@ -3,7 +3,7 @@
   "name": "Warkah",
   "upgradeCode": "60A65D45-7BD9-4758-A5A2-BE8FA279433E",
   "sources": [
-    "wordcraft.wxs"
+    "warkah.wxs"
   ],
   "icon": "assets/app-icon/warkah.ico",
   "localization": [],
@@ -20,7 +20,7 @@
       "-1",
       "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\warkah.exe",
       "",
-      "[#WordcraftExe]"
+      "[#WarkahExe]"
     ],
     [
       "-1",
@@ -44,7 +44,7 @@
       "-1",
       "Software\\Warkah\\Capabilities",
       "ApplicationIcon",
-      "\"[#WordcraftExe]\",0"
+      "\"[#WarkahExe]\",0"
     ],
     [
       "-1",
@@ -56,13 +56,13 @@
       "-1",
       "Software\\Classes\\Applications\\warkah.exe\\shell\\open\\command",
       "",
-      "\"[#WordcraftExe]\" \"%1\""
+      "\"[#WarkahExe]\" \"%1\""
     ],
     [
       "-1",
       "Software\\Classes\\Warkah.Document\\shell\\open\\command",
       "",
-      "\"[#WordcraftExe]\" \"%1\""
+      "\"[#WarkahExe]\" \"%1\""
     ],
     [
       "-1",
@@ -86,7 +86,7 @@
       "-1",
       "Software\\Classes\\Warkah.DocumentMacroEnabled\\shell\\open\\command",
       "",
-      "\"[#WordcraftExe]\" \"%1\""
+      "\"[#WarkahExe]\" \"%1\""
     ],
     [
       "-1",
@@ -110,7 +110,7 @@
       "-1",
       "Software\\Classes\\Warkah.Template\\shell\\open\\command",
       "",
-      "\"[#WordcraftExe]\" \"%1\""
+      "\"[#WarkahExe]\" \"%1\""
     ],
     [
       "-1",
@@ -134,7 +134,7 @@
       "-1",
       "Software\\Classes\\Warkah.TemplateMacroEnabled\\shell\\open\\command",
       "",
-      "\"[#WordcraftExe]\" \"%1\""
+      "\"[#WarkahExe]\" \"%1\""
     ],
     [
       "-1",
@@ -158,7 +158,7 @@
       "-1",
       "Software\\Classes\\Warkah.LegacyDocument\\shell\\open\\command",
       "",
-      "\"[#WordcraftExe]\" \"%1\""
+      "\"[#WarkahExe]\" \"%1\""
     ],
     [
       "-1",
@@ -182,7 +182,7 @@
       "-1",
       "Software\\Classes\\Warkah.LegacyTemplate\\shell\\open\\command",
       "",
-      "\"[#WordcraftExe]\" \"%1\""
+      "\"[#WarkahExe]\" \"%1\""
     ],
     [
       "-1",
@@ -206,7 +206,7 @@
       "-1",
       "Software\\Classes\\Warkah.RichText\\shell\\open\\command",
       "",
-      "\"[#WordcraftExe]\" \"%1\""
+      "\"[#WarkahExe]\" \"%1\""
     ],
     [
       "-1",
@@ -230,7 +230,7 @@
       "-1",
       "Software\\Classes\\Warkah.OpenDocumentText\\shell\\open\\command",
       "",
-      "\"[#WordcraftExe]\" \"%1\""
+      "\"[#WarkahExe]\" \"%1\""
     ],
     [
       "-1",
@@ -254,7 +254,7 @@
       "-1",
       "Software\\Classes\\Warkah.Markdown\\shell\\open\\command",
       "",
-      "\"[#WordcraftExe]\" \"%1\""
+      "\"[#WarkahExe]\" \"%1\""
     ],
     [
       "-1",
@@ -272,7 +272,7 @@
       "-1",
       "Software\\Classes\\Warkah.PlainText\\shell\\open\\command",
       "",
-      "\"[#WordcraftExe]\" \"%1\""
+      "\"[#WarkahExe]\" \"%1\""
     ],
     [
       "-1",

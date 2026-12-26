@@ -155,7 +155,7 @@ fn new_opens_a_second_window_and_each_keeps_its_state() {
 }
 
 fn docx_on_disk(name: &str, body: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("wordcraft-windows-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("warkah-windows-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join(format!("{name}.docx"));
     let mut s = Session::new(warkah_doc::Document::new());

@@ -1,8 +1,8 @@
-//! WordCraft desktop app.
+//! Warkah desktop app.
 //!
 //! Usage: `warkah [--control <port>] [--sample] [files…]`; `--help` prints `USAGE`.
 //!
-//! `--control <port>` (or `WORDCRAFT_CONTROL_PORT`) starts a localhost JSON-lines control server:
+//! `--control <port>` (or `WARKAH_CONTROL_PORT`) starts a localhost JSON-lines control server:
 //! `{"id":1,"key":"…","method":"engine.execute","params":{"command":"text.insert","params":{"text":"Hi"}}}`.
 //! Every request needs the key the app writes to `<settings>/control-key.<instance>` (mode 0600,
 //! removed on exit). See `docs/control-protocol.md`.
@@ -262,9 +262,9 @@ fn load_user_dictionary(app: &mut WordApp) {
     }
 }
 
-/// Runs without preferences (`WORDCRAFT_NO_PREFS`, agents' test runs) neither read nor write them.
+/// Runs without preferences (`WARKAH_NO_PREFS`, agents' test runs) neither read nor write them.
 fn prefs_enabled() -> bool {
-    std::env::var_os("WORDCRAFT_NO_PREFS").is_none()
+    std::env::var_os("WARKAH_NO_PREFS").is_none()
 }
 
 fn load_prefs(app: &mut WordApp) {
@@ -303,7 +303,7 @@ fn saved_ui() -> Option<UiState> {
 }
 
 /// Whether the window runs through XWayland (X11) rather than native Wayland, and the log line
-/// saying why. `WORDCRAFT_WAYLAND` wins (`0`, `false`, `no` or `off` asks for X11, any other value
+/// saying why. `WARKAH_WAYLAND` wins (`0`, `false`, `no` or `off` asks for X11, any other value
 /// for Wayland), then File › Options › Advanced › Linux display server (#2184). Automatic is X11
 /// whenever there's an X server: winit has no file drag-and-drop on Wayland, so dropping files from
 /// the file manager showed a "no" cursor. X11 is only forced with an X server (`DISPLAY`), and
@@ -313,11 +313,11 @@ fn saved_ui() -> Option<UiState> {
 fn uses_x11(setting: warkah_ui_egui::DisplayServer, env: impl Fn(&str) -> Option<std::ffi::OsString>) -> (bool, String) {
     use warkah_ui_egui::DisplayServer;
     let set = |name: &str| env(name).is_some_and(|v| !v.is_empty());
-    let (wanted, by) = match env("WORDCRAFT_WAYLAND") {
+    let (wanted, by) = match env("WARKAH_WAYLAND") {
         Some(v) if matches!(v.to_string_lossy().trim().to_ascii_lowercase().as_str(), "0" | "false" | "no" | "off") => {
-            (DisplayServer::X11, "WORDCRAFT_WAYLAND")
+            (DisplayServer::X11, "WARKAH_WAYLAND")
         }
-        Some(_) => (DisplayServer::Wayland, "WORDCRAFT_WAYLAND"),
+        Some(_) => (DisplayServer::Wayland, "WARKAH_WAYLAND"),
         None => (setting, "the setting"),
     };
     let x11 = wanted != DisplayServer::Wayland && set("DISPLAY");
@@ -369,7 +369,7 @@ fn write_prefs(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
 /// Native file dialogs, shown without blocking the window (`file_dialogs`, #94), File › Print
 /// through the system spooler (`print`), the system clipboard's text, formatted copies,
 /// pictures and format names (`clipboard`, #45, #584, #687, #833), the system's animation setting
-/// (`animations`), and making WordCraft the default app for Word documents (`default_apps`, #295).
+/// (`animations`), and making Warkah the default app for Word documents (`default_apps`, #295).
 fn services(file_dialog: file_dialogs::Hook, ctx: &egui::Context) -> Services {
     Services {
         file_dialog: Some(file_dialog),
@@ -421,14 +421,14 @@ USAGE:
 OPTIONS:
   --sample            open the sample document
   --control PORT      start the localhost control server on PORT, for agents and scripts
-                      (or set WORDCRAFT_CONTROL_PORT); see docs/control-protocol.md
+                      (or set WARKAH_CONTROL_PORT); see docs/control-protocol.md
   --version           print the version
   -h, --help          print this help
 ";
 
 /// The commit the build came from (short), or `dev`.
 fn build_sha() -> &'static str {
-    option_env!("WORDCRAFT_BUILD_SHA").map(|s| s.get(..8).unwrap_or(s)).unwrap_or("dev")
+    option_env!("WARKAH_BUILD_SHA").map(|s| s.get(..8).unwrap_or(s)).unwrap_or("dev")
 }
 
 /// The arguments as text, and apart the files whose names aren't valid Unicode, such as a Latin-1
@@ -535,7 +535,7 @@ fn main() -> eframe::Result {
     if let Some(e) = start_over_failed {
         log::error!("couldn't start again without another program's AppImage variables: {e}");
     }
-    let mut control_port: Option<u16> = std::env::var("WORDCRAFT_CONTROL_PORT").ok().and_then(|p| p.parse().ok());
+    let mut control_port: Option<u16> = std::env::var("WARKAH_CONTROL_PORT").ok().and_then(|p| p.parse().ok());
     let mut files = Vec::new();
     let mut sample = false;
     let (args, other_files) = text_args();
@@ -797,7 +797,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// #2184: `WORDCRAFT_WAYLAND` beats the setting, Automatic keeps XWayland where there's an X
+    /// #2184: `WARKAH_WAYLAND` beats the setting, Automatic keeps XWayland where there's an X
     /// server, and a choice that isn't available falls back to the other.
     #[test]
     fn the_display_server_follows_the_variable_then_the_setting() {
@@ -810,9 +810,9 @@ mod tests {
         assert!(x11(X11, &both));
         assert!(!x11(Wayland, &both));
         for (value, wants_x11) in [("1", false), ("", false), ("yes", false), ("0", true), (" Off ", true), ("FALSE", true), ("no", true)] {
-            let vars = [both[0], both[1], ("WORDCRAFT_WAYLAND", value)];
+            let vars = [both[0], both[1], ("WARKAH_WAYLAND", value)];
             for setting in [Auto, Wayland, X11] {
-                assert_eq!(x11(setting, &vars), wants_x11, "WORDCRAFT_WAYLAND={value:?} beats {setting:?}");
+                assert_eq!(x11(setting, &vars), wants_x11, "WARKAH_WAYLAND={value:?} beats {setting:?}");
             }
         }
         // Without an X server X11 isn't forced: winit connects to Wayland instead of failing.
@@ -919,7 +919,7 @@ mod prefs_tests {
 
     #[test]
     fn failed_preferences_write_keeps_the_old_file_and_reports_the_error() {
-        let dir = std::env::temp_dir().join(format!("wordcraft-prefs-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("warkah-prefs-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("ui.json");
         std::fs::write(&path, b"old").unwrap();

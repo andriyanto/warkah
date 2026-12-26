@@ -12,8 +12,8 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 #[cfg(windows)]
-const FLAG: &str = "--wordcraft-print-worker";
-const PREFIX: &str = "WORDCRAFT_PRINT:";
+const FLAG: &str = "--warkah-print-worker";
+const PREFIX: &str = "WARKAH_PRINT:";
 const MAX_MESSAGE: u64 = 64 * 1024;
 const MAX_PDF: u64 = 512 * 1024 * 1024;
 const CANCELLED: &str = "the print job was cancelled before anything was sent to the printer";
@@ -356,8 +356,8 @@ mod tests {
     #[test]
     #[ignore = "launched by the process protocol tests"]
     fn helper_process() {
-        let Some(directory) = std::env::var_os("WORDCRAFT_TEST_PRINT_DIR") else { return };
-        if std::env::var("WORDCRAFT_TEST_PRINT_MODE").as_deref() == Ok("waking") {
+        let Some(directory) = std::env::var_os("WARKAH_TEST_PRINT_DIR") else { return };
+        if std::env::var("WARKAH_TEST_PRINT_MODE").as_deref() == Ok("waking") {
             std::fs::write(Path::new(&directory).join("waking"), b"starting").unwrap();
             loop {
                 std::thread::park();
@@ -366,12 +366,12 @@ mod tests {
         let result = helper(
             Path::new(&directory),
             |token| {
-                if std::env::var("WORDCRAFT_TEST_PRINT_MODE").as_deref() == Ok("sending") { false } else { token.cancel() }
+                if std::env::var("WARKAH_TEST_PRINT_MODE").as_deref() == Ok("sending") { false } else { token.cancel() }
             },
             |pdf, job, _token| {
                 assert_eq!(pdf, b"synthetic PDF");
                 assert_eq!(job.printer.as_deref(), Some("test queue"));
-                match std::env::var("WORDCRAFT_TEST_PRINT_MODE").as_deref() {
+                match std::env::var("WARKAH_TEST_PRINT_MODE").as_deref() {
                     Ok("held") => {
                         let _provider = Mutex::new(());
                         let _held = _provider.lock().unwrap();
@@ -400,7 +400,7 @@ mod tests {
         let mut command = Command::new(std::env::current_exe()?);
         let name = module_path!().split_once("::").map_or(module_path!(), |(_, name)| name);
         command.args(["--ignored", "--exact", &format!("{name}::helper_process"), "--nocapture"]);
-        command.env("WORDCRAFT_TEST_PRINT_DIR", directory).env("WORDCRAFT_TEST_PRINT_MODE", mode);
+        command.env("WARKAH_TEST_PRINT_DIR", directory).env("WARKAH_TEST_PRINT_MODE", mode);
         Ok(command)
     }
 

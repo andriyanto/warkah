@@ -93,7 +93,7 @@ modules:
           - '  esac'
           - 'fi'
           - 'exec "/app/libexec/cups/${0##*/}" "$@"'
-  - name: wordcraft
+  - name: warkah
     buildsystem: simple
     build-commands:
       - install -Dm755 bin/warkah /app/bin/warkah

@@ -1,4 +1,4 @@
-//! WordCraft's egui front end: a Word-style window (title bar with Quick Access Toolbar, ribbon,
+//! Warkah's egui front end: a Word-style window (title bar with Quick Access Toolbar, ribbon,
 //! rulers, page canvas, panes, status bar, Backstage, dialogs) over `warkah-engine`.
 //!
 //! The UI is thin: it reads `Session` state and acts through [`WordApp::run`] (command ids), so
@@ -6,7 +6,7 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 /// The GitHub repository the next releases come from: the only place Warkah looks for a newer
-/// version, and the page Download opens. Warkah is its own project (it started from WordCraft),
+/// version, and the page Download opens. Warkah is its own project (it started from Warkah),
 /// so that is its own repository, not the one the update module lists for the Craft App Suite.
 /// Warkah is published in a repository of its own. It was called WordKu up to 2.1.0, whose releases
 /// are in `andriyanto/wordku-release`; 2.1.0 was the first to look for the next version here.
@@ -176,7 +176,7 @@ struct AwaitingSave {
 
 /// File › Options › Advanced › Linux display server (#2184, `ui.displayServer`): how the desktop
 /// app connects on Linux and the BSDs. It's read before the window opens, so a change applies at
-/// the next launch; `WORDCRAFT_WAYLAND` overrides it. An unknown saved value reads as Automatic.
+/// the next launch; `WARKAH_WAYLAND` overrides it. An unknown saved value reads as Automatic.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "String", into = "String")]
 pub enum DisplayServer {
@@ -806,7 +806,7 @@ pub struct WordApp {
     pub(crate) read_aloud_error: Option<String>,
     /// The file the document was last explicitly saved to in this session; AutoSave writes only
     /// there. A file that was merely opened isn't rewritten until the user saves it: saving drops
-    /// whatever WordCraft can't represent (content controls, charts, macros…).
+    /// whatever Warkah can't represent (content controls, charts, macros…).
     autosave_path: Option<std::path::PathBuf>,
     /// Web: saves the browser's picker hasn't finished yet ([`async_saves`], #1315).
     saves_in_flight: Vec<SaveInFlight>,

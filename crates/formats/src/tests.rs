@@ -832,7 +832,7 @@ fn bounded_scans_keep_ordinary_markdown_and_entities() {
     assert!(t.contains(&"a".repeat(40)), "{t}");
 }
 
-/// A document's hyperlink can be `javascript:` (WordCraft refuses to follow it); the exported
+/// A document's hyperlink can be `javascript:` (Warkah refuses to follow it); the exported
 /// HTML and Markdown must not hand it to a browser either. Web, mail, bookmark and relative links
 /// still export as links.
 #[test]

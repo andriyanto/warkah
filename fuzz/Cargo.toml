@@ -7,7 +7,7 @@
 # Every reader must take any bytes without panicking, hanging or running out of memory
 # (SECURITY.md: crashes from hostile input are in scope). See fuzz/README.md.
 [package]
-name = "wordcraft-fuzz"
+name = "warkah-fuzz"
 version = "0.0.0"
 edition = "2024"
 publish = false

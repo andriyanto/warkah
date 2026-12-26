@@ -497,7 +497,7 @@ impl Recovery {
         let (tx, jobs) = mpsc::sync_channel(1);
         let (events, rx) = mpsc::channel();
         std::thread::Builder::new()
-            .name("wordcraft-recovery".into())
+            .name("warkah-recovery".into())
             .spawn(move || {
                 let mut store = match Store::new(root) {
                     Ok(s) => s,
