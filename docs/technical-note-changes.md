@@ -1956,3 +1956,23 @@ after every command were read.
   so on). They are gigabytes, so WordKu's folder is moved there, not copied
   (`models::adopt_old_models`), the first time `warkah-cli transcribe` looks for a model.
 - An isolated run (`WORDCRAFT_PROFILE_DIR`) has no earlier folder and adopts nothing.
+
+## 97. The update module is only what Warkah uses (26 December 2026)
+
+- At the owner's request. `crates/update` was this repository's copy of craft-libs'
+  `craft-update`, the updater of the suite the code came from: about 17,500 lines that could
+  detect, install and replace that suite's apps, with a list of them by their `ai.storyteller.*`
+  ids. This program only asks whether a newer version exists, says so and opens its page.
+- Kept, about 4,500 lines: the check (`check_for_update`), reading GitHub's release list
+  (`release`, `version`, `time`), the two windows (`dialog`) and the outcome they show
+  (`updater::Status`), their wording (`translate`), HTTP with verified downloads (`http`, which
+  the transcription models use too, and `proxy`), and opening a link or a file (`process`).
+- Removed: installing and self-updating on every platform, the suite's app list, package and
+  Flatpak detection, the launcher's manifest, queue, pins and paths, and their tests. With them
+  go the dependencies only they used (`tar`, `zip`, `plist`, `dunce`, `verifysign`,
+  `getrandom`); `flate2` and `tempfile` are test-only now.
+- The module knows one app and one repository: Warkah, in `andriyanto/warkah-release`. Nothing
+  in it names the original suite, WordCraft or WordKu, except one sentence on where it came
+  from. No copy of the program looks for a newer version anywhere else.
+- The update prompt's colours are the interface's sage (they were the old icon's blue), and
+  `WARKAH_PRETEND_VERSION` makes a run count as an older version, to see the prompt.

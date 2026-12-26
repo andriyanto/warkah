@@ -1,33 +1,16 @@
-//! Release checking, downloading, installing and self-updating for the Craft App Suite and ArtCraft Launcher.
+//! Looking for a newer release of Warkah, the windows that say so, and verified downloads.
+//!
+//! It began as a copy of craft-libs' `craft-update`, the updater of the suite Warkah's code came
+//! from. What installed and replaced apps, and the list of that suite's apps, was removed on
+//! 26 December 2026: this program only says a newer version exists and opens its page.
 
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 pub mod app;
-pub mod desktop_entry;
-pub mod detect;
-pub mod distro;
-mod folders;
 pub mod http;
-pub mod install;
-pub mod manifest;
-pub mod msi_context;
-mod msi_copy;
-mod msi_migrate;
-pub mod packages;
-pub mod paths;
-pub mod pins;
-pub mod platform;
-#[cfg(windows)]
-pub mod portable;
 pub mod process;
-pub mod protocol;
 pub mod proxy;
-pub mod queue;
 pub mod release;
-pub mod self_update;
-pub mod source;
-pub mod status;
-pub mod suite;
 pub mod time;
 pub mod translate;
 pub mod version;
@@ -39,21 +22,24 @@ pub mod updater;
 
 pub use app::App;
 pub use http::{Http, Stop};
-pub use paths::Paths;
-pub use platform::{Arch, Os, PackageKind, Platform, pick_asset};
-pub use protocol::{InstallLocations, JobPhase, LatestRelease, Source};
 pub use release::{Asset, Release, parse_github_release, parse_github_release_list};
-pub use status::{InstallSource, Installed};
-pub use suite::SUITE;
 pub use time::parse_rfc3339;
 pub use version::{Version, is_newer, parse as parse_version};
 
 #[cfg(feature = "egui")]
 pub use dialog::{CheckResultDialog, CheckResultResponse, StartupPrompt, StartupPromptResponse};
 
+/// Set to a version to make this run count as that version, to try the update prompt.
+pub const PRETEND_VAR: &str = "WARKAH_PRETEND_VERSION";
+
+/// The version this copy counts as: [`PRETEND_VAR`] when set to a version, else `pkg_version`.
+pub fn current_version(pkg_version: &str) -> Option<Version> {
+    std::env::var(PRETEND_VAR).ok().and_then(|v| version::parse(&v)).or_else(|| version::parse(pkg_version))
+}
+
 /// Checks for an update against GitHub releases for the given app.
 pub fn check_for_update(app: &App, http: &Http, current_version: &str) -> Result<Option<Release>, String> {
-    let version = self_update::current_version(app, current_version).map(|v| v.to_string());
+    let version = self::current_version(current_version).map(|v| v.to_string());
     let current_version = version.as_deref().unwrap_or(current_version);
     let url = format!("https://api.github.com/repos/{}/releases?per_page=30", app.repo);
     match http.get_api(&url, None)? {
@@ -79,13 +65,13 @@ fn offered_release(json: &str, repo: &str, current_version: &str) -> Result<Opti
 }
 
 #[cfg(test)]
-pub(crate) const TEST_AGENT: &str = "ArtCraft-Launcher-Test/0.0";
+pub(crate) const TEST_AGENT: &str = "Warkah-Test/0.0";
 
 #[cfg(test)]
 mod offer_tests {
     use super::offered_release;
 
-    const REPO: &str = "storytold/photocraft";
+    const REPO: &str = "andriyanto/warkah-release";
     const LIST: &str = r#"[{"tag_name":"v0.17.0","prerelease":false,"draft":false,"assets":[]},
         {"tag_name":"v0.16.4","prerelease":false,"draft":false,"assets":[]}]"#;
 

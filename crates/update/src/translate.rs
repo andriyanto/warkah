@@ -91,7 +91,7 @@ mod tests {
 
     #[test]
     fn placeholders_are_filled_and_values_are_not_templates() {
-        assert_eq!(fill("{app} {version} is out", &[("app", "PhotoCraft"), ("version", "0.2.0")]), "PhotoCraft 0.2.0 is out");
+        assert_eq!(fill("{app} {version} is out", &[("app", "Warkah"), ("version", "0.2.0")]), "Warkah 0.2.0 is out");
         // Reordered, as a translation may do.
         assert_eq!(fill("{version}: {app}", &[("app", "A"), ("version", "1")]), "1: A");
         // Unknown and unclosed placeholders stay; a value holding a placeholder stays as it is.
@@ -107,13 +107,13 @@ mod tests {
 
     #[test]
     fn english_is_the_default_and_buttons_are_capitals() {
-        assert_eq!(english("{app} is ready", &[("app", "PdfCraft")]), "PdfCraft is ready");
+        assert_eq!(english("{app} is ready", &[("app", "Warkah")]), "Warkah is ready");
         assert_eq!(button(english, "Check Again"), "CHECK AGAIN");
         fn french(text: &str, args: &[(&str, &str)]) -> String {
             fill(if text == "Later" { "Plus tard" } else { text }, args)
         }
         assert_eq!(button(french, "Later"), "PLUS TARD");
-        let note = Note::new("Close {app} to finish", &[("app", "PdfCraft")]);
-        assert_eq!(note.translated(english), "Close PdfCraft to finish");
+        let note = Note::new("Close {app} to finish", &[("app", "Warkah")]);
+        assert_eq!(note.translated(english), "Close Warkah to finish");
     }
 }

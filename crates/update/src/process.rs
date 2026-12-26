@@ -1,4 +1,4 @@
-//! Starting programs: the Craft Apps themselves, the file manager, and helper tools.
+//! Starting programs: the system's opener, the file manager, and helper tools.
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -462,12 +462,12 @@ mod tests {
 
     #[test]
     fn running_paths_are_matched_literally() {
-        let root = format!("/tmp/artcraft-launcher-process-{}", std::process::id());
+        let root = format!("/tmp/warkah-update-process-{}", std::process::id());
         for (actual, requested, expected) in [
-            ("plain/PhotoCraft.app", "plain/PhotoCraft.app", true),
-            ("Apps (work)/PhotoCraft.app", "Apps (work)/PhotoCraft.app", true),
-            ("Apps [work]/PhotoCraft.app", "Apps [work]/PhotoCraft.app", true),
-            ("other/PhotoCraftXapp", "other/PhotoCraft.app", false),
+            ("plain/Warkah.app", "plain/Warkah.app", true),
+            ("Apps (work)/Warkah.app", "Apps (work)/Warkah.app", true),
+            ("Apps [work]/Warkah.app", "Apps [work]/Warkah.app", true),
+            ("other/WarkahXapp", "other/Warkah.app", false),
             ("symbols/应用.^$*+?()[]{}|\\.app", "symbols/应用.^$*+?()[]{}|\\.app", true),
         ] {
             let actual = format!("{root}/{actual}");
@@ -580,7 +580,7 @@ mod run_tests {
 
     #[test]
     fn a_detached_program_that_cannot_start_says_so() {
-        let result = spawn_detached(command("craft-update-test-no-such-program"));
+        let result = spawn_detached(command("warkah-update-test-no-such-program"));
         assert!(matches!(&result, Err(e) if e.starts_with("couldn't start it (")), "{result:?}");
     }
 
@@ -608,21 +608,21 @@ mod explorer_tests {
 
     #[test]
     fn explorer_select_quotes_only_the_path() {
-        let arg = explorer_select_arg(Path::new(r"C:\Program Files\PhotoCraft\photocraft.exe"));
-        assert_eq!(arg.unwrap(), r#"/select,"C:\Program Files\PhotoCraft\photocraft.exe""#);
+        let arg = explorer_select_arg(Path::new(r"C:\Program Files\Warkah\warkah.exe"));
+        assert_eq!(arg.unwrap(), r#"/select,"C:\Program Files\Warkah\warkah.exe""#);
     }
 
     #[test]
     fn explorer_select_without_spaces() {
-        let arg = explorer_select_arg(Path::new(r"C:\Apps\photocraft.exe"));
-        assert_eq!(arg.unwrap(), r#"/select,"C:\Apps\photocraft.exe""#);
+        let arg = explorer_select_arg(Path::new(r"C:\Apps\warkah.exe"));
+        assert_eq!(arg.unwrap(), r#"/select,"C:\Apps\warkah.exe""#);
         assert_eq!(explorer_select_arg(Path::new(r#"C:\Apps" /root,C:\x.exe"#)), None);
     }
 
     #[test]
     fn explorer_select_uses_backslashes() {
-        let arg = explorer_select_arg(Path::new("C:/Users/A B/AppData/Local/ArtCraft Launcher/apps/photocraft.exe"));
-        assert_eq!(arg.unwrap(), r#"/select,"C:\Users\A B\AppData\Local\ArtCraft Launcher\apps\photocraft.exe""#);
+        let arg = explorer_select_arg(Path::new("C:/Users/A B/AppData/Local/Programs/Produktivitas/Warkah/warkah.exe"));
+        assert_eq!(arg.unwrap(), r#"/select,"C:\Users\A B\AppData\Local\Programs\Produktivitas\Warkah\warkah.exe""#);
     }
 }
 

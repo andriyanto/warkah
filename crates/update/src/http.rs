@@ -4,7 +4,9 @@ use std::io::{Read, Write};
 use std::path::Path;
 use std::sync::atomic::{AtomicU8, Ordering};
 
-use crate::protocol::{CANCELLED, PAUSED};
+/// What a transfer that was paused, or stopped for good, fails with.
+pub const PAUSED: &str = "paused";
+pub const CANCELLED: &str = "cancelled";
 use std::time::Duration;
 
 use sha2::{Digest, Sha256};
@@ -33,7 +35,7 @@ pub enum Fetched {
 #[derive(Clone)]
 pub struct Http {
     small: ureq::Agent,
-    /// ArtCraft's release feed: a short timeout, so a slow server never holds up a check.
+    /// A release feed: a short timeout, so a slow server never holds up a check.
     feed: ureq::Agent,
     no_redirect: ureq::Agent,
     download: ureq::Agent,
@@ -42,7 +44,7 @@ pub struct Http {
     token: Option<String>,
 }
 
-/// Why ArtCraft's release feed couldn't be read.
+/// Why a release feed couldn't be read.
 #[derive(Debug)]
 pub struct FeedError {
     pub why: String,
@@ -62,7 +64,7 @@ pub fn is_loopback(url: &str) -> bool {
 }
 
 impl Http {
-    /// `user_agent` names the product and its version (`PhotoCraft/0.9.0`) and nothing about the
+    /// `user_agent` names the product and its version (`Warkah/0.9.0`) and nothing about the
     /// person using it.
     pub fn new(user_agent: &str) -> Result<Self, String> {
         // Tests and a local mirror serve plain HTTP on loopback, which `get_api` and
@@ -192,7 +194,7 @@ impl Http {
         }
     }
 
-    /// ArtCraft's release feed, or why it couldn't be read. Never takes more than ~10 seconds.
+    /// A release feed, or why it couldn't be read. Never takes more than ~10 seconds.
     pub fn get_feed(&self, url: &str) -> Result<String, FeedError> {
         let failed = |why: String| FeedError { why, throttled: false, retry_after: None };
         let agent = if is_loopback(url) { &self.direct } else { &self.feed };
@@ -678,7 +680,7 @@ pub(crate) mod tests {
 
     #[test]
     fn host_is_what_follows_the_scheme() {
-        assert_eq!(host("https://api.github.com/repos/storytold/wordcraft"), "api.github.com");
+        assert_eq!(host("https://api.github.com/repos/andriyanto/warkah-release"), "api.github.com");
         assert_eq!(host("http://127.0.0.1:8080"), "127.0.0.1:8080");
         assert_eq!(host("not a url"), "not a url");
         assert_eq!(host("http://objects.example.com?X-Amz-Signature=abc"), "objects.example.com");
@@ -695,9 +697,9 @@ pub(crate) mod tests {
             std::fs::File::options().write(true).open(&p).unwrap().set_modified(old).unwrap();
             p
         };
-        let keep = make("photocraft-0.5.0-macos-universal.dmg.150000.part");
-        let legacy = make("photocraft-0.5.0-macos-universal.part");
-        let finished = make("photocraft-0.5.0-macos-universal.dmg");
+        let keep = make("warkah-0.5.0-macos-universal.dmg.150000.part");
+        let legacy = make("warkah-0.5.0-macos-universal.part");
+        let finished = make("warkah-0.5.0-macos-universal.dmg");
         let fresh = dir.path().join("x.part");
         std::fs::write(&fresh, b"x").unwrap();
         clean_downloads(dir.path(), DAYS_30, DAYS_7);
@@ -1039,7 +1041,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_long_release_list_is_read_up_to_the_api_cap() {
-        // SolidCraft's list of 100 releases was 6.5 MB, past MAX_SMALL (craft-launcher#1021).
+        // A list of 100 releases has been 6.5 MB, past MAX_SMALL.
         let long = vec![b' '; (MAX_SMALL as usize) + 1024];
         let (url, _) = serve(long.clone(), vec![Reply::Full]);
         let http = Http::new(crate::TEST_AGENT).unwrap();
@@ -1074,29 +1076,10 @@ pub(crate) mod tests {
         enc.finish().unwrap()
     }
 
-    /// Live: a real Craft App release asset (`cargo test -p artcraft-launcher-native -- --ignored`).
-    #[test]
-    #[ignore = "needs network access"]
-    fn downloads_a_real_release_asset() {
-        let http = Http::new(crate::TEST_AGENT).unwrap();
-        let Fetched::Body { text, .. } = http.get_api("https://api.github.com/repos/storytold/wordcraft/releases/latest", None).unwrap() else {
-            panic!("no release")
-        };
-        let release = crate::release::parse_github_release(&text, "storytold/wordcraft").unwrap();
-        let sums_url = &release.sums_asset().unwrap().url;
-        let sums = crate::release::parse_sha256sums(&http.get_text(sums_url).unwrap().unwrap());
-        let asset = release.assets.iter().find(|a| a.name.ends_with("freebsd-x86_64.tar.gz")).unwrap();
-        let sha = asset.sha256.clone().or_else(|| sums.iter().find(|(_, n)| *n == asset.name).map(|(h, _)| h.clone())).unwrap();
-        let dir = tempfile::tempdir().unwrap();
-        let dest = dir.path().join(&asset.name);
-        http.download(&asset.url, &dest, asset.size, &sha, &Stop::default(), &mut |_| {}).unwrap();
-        assert_eq!(std::fs::metadata(&dest).unwrap().len(), asset.size);
-    }
-
     /// Answers one request with `head` (status line and headers) and an empty body.
     fn answer_once(head: String) -> String {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let url = format!("http://{}/repos/storytold/photocraft/releases/latest", listener.local_addr().unwrap());
+        let url = format!("http://{}/repos/andriyanto/warkah-release/releases/latest", listener.local_addr().unwrap());
         std::thread::spawn(move || {
             let Ok((mut stream, _)) = listener.accept() else { return };
             let mut reader = BufReader::new(stream.try_clone().unwrap());
@@ -1152,7 +1135,7 @@ pub(crate) mod tests {
 
     #[test]
     fn partial_files_are_named_after_the_file_and_size() {
-        assert_eq!(part_path(Path::new("/d/photocraft.dmg"), 9), Path::new("/d/photocraft.dmg.9.part"));
+        assert_eq!(part_path(Path::new("/d/warkah.dmg"), 9), Path::new("/d/warkah.dmg.9.part"));
     }
 
     #[test]

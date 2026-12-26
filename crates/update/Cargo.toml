@@ -1,6 +1,6 @@
 [package]
 name = "warkah-update"
-description = "WordKu's release checking, downloading, installing and self-updating (its own copy of craft-libs' craft-update)"
+description = "Warkah's check for a newer release, the windows that announce it, and verified downloads"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -21,8 +21,6 @@ image = { version = "0.25", default-features = false, features = ["png"], option
 serde = { workspace = true }
 serde_json = { workspace = true }
 log = "0.4"
-getrandom = "0.3"
-tempfile = "3"
 sha2 = "0.10"
 ureq = { version = "3.4", default-features = false, features = ["rustls-no-provider", "_ring", "gzip", "platform-verifier"] }
 jiff = { workspace = true }
@@ -30,22 +28,9 @@ semver = { version = "1", features = ["serde"] }
 
 [dev-dependencies]
 flate2 = "1"
-
-[target.'cfg(unix)'.dependencies]
-flate2 = "1"
-tar = { version = "0.4", default-features = false }
-
-[target.'cfg(target_os = "macos")'.dependencies]
-plist = "1"
+tempfile = "3"
 
 [target.'cfg(target_os = "windows")'.dependencies]
+# The system proxy setting (proxy.rs) and process handles (process.rs).
 winreg = "0.55"
-dunce = "1"
-# `deflate-flate2` with flate2's default miniz_oxide backend, not zip's `deflate` (zopfli and
-# zlib-rs): Cargo unifies flate2's features across an app, and zlib-rs would switch the whole
-# app's flate2 to it, where level 1 is a static-Huffman mode that can make output larger than
-# its input.
-zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
-flate2 = "1"
 winsafe = { version = "0.0.29", features = ["advapi", "kernel", "shell", "version"] }
-verifysign = "1"

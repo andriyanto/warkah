@@ -119,7 +119,7 @@ fn translate(text: &str, args: &[(&str, &str)]) -> String {
 /// names for this run (to see the prompt without waiting for a release).
 #[cfg(not(target_arch = "wasm32"))]
 fn running_version() -> String {
-    warkah_update::self_update::current_version(&crate::UPDATE_APP, VERSION).map_or_else(|| VERSION.to_string(), |v| v.to_string())
+    warkah_update::current_version(VERSION).map_or_else(|| VERSION.to_string(), |v| v.to_string())
 }
 
 /// The page Help ▸ Download Latest… opens: the front page of the repository the next releases
@@ -402,20 +402,15 @@ mod tests {
 
     use std::sync::Arc;
 
-    /// Updates come from this project's own releases, never from the Craft App Suite's
-    /// repository, and are Warkah's own (its own asset names).
+    /// Updates come from this project's own releases and nowhere else: the update module knows
+    /// no other app and no other repository.
     #[test]
     fn updates_come_from_this_projects_own_repository() {
-        let (app, suite) = (crate::UPDATE_APP, warkah_update::suite::WORDCRAFT);
+        let app = crate::UPDATE_APP;
         assert_eq!(app.repo, "andriyanto/warkah-release");
         assert_eq!(app.releases_url(), "https://github.com/andriyanto/warkah-release/releases");
-        assert_ne!(app.repo, suite.repo);
-        assert_ne!(app.developer, suite.developer);
-        // Warkah is its own app: its own asset names, not WordCraft's.
-        assert_eq!((app.id, app.name), ("warkah", "Warkah"));
-        assert_ne!(app.id, suite.id);
+        assert_eq!((app.id, app.name, app.developer), ("warkah", "Warkah", "andriyanto"));
         assert_eq!(download_page(), "https://github.com/andriyanto/warkah-release");
-        // The About window still links the releases called WordKu, this one among them.
         assert_eq!(crate::RELEASES_URL, "https://github.com/andriyanto/warkah-release/releases");
     }
 

@@ -45,7 +45,8 @@ pub struct StartupPrompt {
 impl StartupPrompt {
     /// Creates a new prompt dialog state for the given app and newly discovered release.
     pub fn new(app: &'static App, release: Release, running_version: impl Into<String>) -> Self {
-        let is_self_updating = crate::self_update::is_self_updating(app);
+        // This program never installs an update itself (`crates/ui-egui/src/updates_ui.rs`).
+        let is_self_updating = false;
         Self {
             app,
             release,
@@ -110,7 +111,7 @@ impl StartupPrompt {
         let t = self.translate;
         let version = self.release.version_label();
 
-        egui::Area::new(egui::Id::unique("craft_update.startup_prompt"))
+        egui::Area::new(egui::Id::unique("warkah_update.startup_prompt"))
             .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
             .order(egui::Order::Foreground)
             .show(ctx, |ui| {
@@ -137,7 +138,7 @@ impl StartupPrompt {
                                 .inner_margin(egui::Margin::symmetric(10, 6))
                                 .show(ui, |ui| {
                                     ui.set_width(ui.available_width());
-                                    bounded(ui, "craft_update.prompt_message", |ui| {
+                                    bounded(ui, "warkah_update.prompt_message", |ui| {
                                         ui.label(RichText::new(msg).size(12.0).color(alert));
                                     });
                                 });
@@ -284,7 +285,7 @@ impl Palette {
 /// it was clicked (a click outside the card).
 fn backdrop(ctx: &egui::Context) -> bool {
     let screen_rect = ctx.content_rect();
-    egui::Area::new(egui::Id::unique("craft_update_backdrop"))
+    egui::Area::new(egui::Id::unique("warkah_update_backdrop"))
         .order(egui::Order::Middle)
         .fixed_pos(screen_rect.min)
         .show(ctx, |ui| {
@@ -340,7 +341,7 @@ fn card_header(ui: &mut egui::Ui, app: &App, pal: &Palette, t: Translate, update
                 ui.label(RichText::new(t("by {developer}", &[("developer", app.developer)])).size(11.5).color(text_muted));
                 if update_pill {
                     // A chip, not accent-coloured text: small accent text misses WCAG's 4.5:1 for
-                    // several apps (PdfCraft's red on the dark card, amber on the light one).
+                    // several apps (Warkah's red on the dark card, amber on the light one).
                     egui::Frame::new().fill(fill).inner_margin(egui::Margin::symmetric(4, 1)).show(ui, |ui| {
                         ui.label(RichText::new(button(t, "Update")).size(10.0).monospace().color(on_fill));
                     });
@@ -439,9 +440,10 @@ impl CheckResultDialog {
         let pal = Palette::new(ctx, self.app);
         let Palette { card_bg, border_color, text_primary, text_muted, fill, on_fill, alert, .. } = pal;
         let t = self.translate;
-        egui::Area::new(egui::Id::unique("craft_update.check_result")).anchor(Align2::CENTER_CENTER, Vec2::ZERO).order(egui::Order::Foreground).show(
-            ctx,
-            |ui| {
+        egui::Area::new(egui::Id::unique("warkah_update.check_result"))
+            .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
+            .order(egui::Order::Foreground)
+            .show(ctx, |ui| {
                 egui::Frame::new()
                     .fill(card_bg)
                     .stroke(egui::Stroke::new(1.0, border_color))
@@ -485,7 +487,7 @@ impl CheckResultDialog {
                             }
                             Status::InstallFailed(reason) => {
                                 let text = t("The update could not be installed: {reason}", &[("reason", reason)]);
-                                bounded(ui, "craft_update.install_failure", |ui| {
+                                bounded(ui, "warkah_update.install_failure", |ui| {
                                     ui.add(egui::Label::new(RichText::new(text).size(12.5).color(alert)).selectable(true));
                                 });
                             }
@@ -498,7 +500,7 @@ impl CheckResultDialog {
                             }
                             Status::Failed(error) => {
                                 ui.label(RichText::new(t("Could not check for updates.", &[])).size(12.5).strong().color(alert));
-                                bounded(ui, "craft_update.check_failure", |ui| {
+                                bounded(ui, "warkah_update.check_failure", |ui| {
                                     ui.add(egui::Label::new(RichText::new(error).size(12.0).color(text_muted)).selectable(true));
                                 });
                                 ui.label(
@@ -544,8 +546,7 @@ impl CheckResultDialog {
                             });
                         }
                     });
-            },
-        );
+            });
         response
     }
 }
@@ -588,7 +589,7 @@ fn contrast(a: Color32, b: Color32) -> f32 {
     (a.max(b) + 0.05) / (a.min(b) + 0.05)
 }
 
-/// Text for a label on `fill`: white or black, whichever contrasts more. Every Craft app accent
+/// Text for a label on `fill`: white or black, whichever contrasts more. The accent
 /// then reaches WCAG AA's 4.5:1 for the prompt's small labels (5:1 at the least).
 fn ink_on(fill: Color32) -> Color32 {
     if contrast(fill, Color32::WHITE) >= contrast(fill, Color32::BLACK) { Color32::WHITE } else { Color32::BLACK }
@@ -601,14 +602,14 @@ const ICON_MAX_SIDE: u32 = 1024;
 /// it doesn't decode, and the prompt shows the app's initial instead.
 fn icon_texture(ctx: &egui::Context, app: &App) -> Option<egui::TextureHandle> {
     let png = app.icon_png?;
-    let id = egui::Id::unique(("craft_update.icon", app.id));
+    let id = egui::Id::unique(("warkah_update.icon", app.id));
     if let Some(cached) = ctx.data(|d| d.get_temp::<Option<egui::TextureHandle>>(id)) {
         return cached;
     }
     // The renderer's own limit too: load_texture panics (debug) on a texture larger than it takes.
     let max_side = u32::try_from(ctx.input(|i| i.max_texture_side)).unwrap_or(u32::MAX).min(ICON_MAX_SIDE);
     let texture =
-        decode_icon(png, max_side).map(|image| ctx.load_texture(format!("craft_update.icon.{}", app.id), image, egui::TextureOptions::LINEAR));
+        decode_icon(png, max_side).map(|image| ctx.load_texture(format!("warkah_update.icon.{}", app.id), image, egui::TextureOptions::LINEAR));
     ctx.data_mut(|d| d.insert_temp(id, texture.clone()));
     texture
 }
@@ -628,7 +629,7 @@ fn decode_icon(png: &[u8], max_side: u32) -> Option<egui::ColorImage> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::suite::PHOTOCRAFT;
+    const WARKAH: App = App::new("warkah", "Warkah", "Writing and document design", "andriyanto/warkah-release");
     use egui::{Context, Event, FullOutput, Key, Modifiers, RawInput, Rect};
 
     const DARK_CARD: Color32 = Color32::from_rgb(26, 26, 28);
@@ -650,7 +651,7 @@ mod tests {
     fn prompt_for(is_self_updating: bool) -> StartupPrompt {
         let release = Release { version: crate::version::parse("0.2.0"), tag: "v0.2.0".to_string(), ..Release::default() };
         StartupPrompt {
-            app: &PHOTOCRAFT,
+            app: &WARKAH,
             release,
             running_version: "0.1.0".to_string(),
             is_self_updating,
@@ -751,7 +752,7 @@ mod tests {
     fn prompt_shows_the_app_icon_or_else_its_initial() {
         static ICON_APP: std::sync::OnceLock<App> = std::sync::OnceLock::new();
         let icon_png: &'static [u8] = Box::leak(png(128, 128, [200, 40, 40, 255]).into_boxed_slice());
-        let with_icon: &'static App = ICON_APP.get_or_init(|| App { icon_png: Some(icon_png), ..PHOTOCRAFT });
+        let with_icon: &'static App = ICON_APP.get_or_init(|| App { icon_png: Some(icon_png), ..WARKAH });
         let ctx = dark_context();
         let mut prompt = StartupPrompt { app: with_icon, ..prompt_for(false) };
         frame(&ctx, &mut prompt, Vec::new());
@@ -759,7 +760,7 @@ mod tests {
         assert_eq!(textured_meshes(&output).len(), 1, "the app icon is drawn");
         let badge = rect_fills(&output).iter().any(|(rect, fill)| *fill == DEFAULT_ACCENT && rect.width() == 34.0);
         assert!(!badge, "no letter badge beside the icon");
-        assert!(!painted_text(&output).lines().any(|l| l == "P"), "no initial beside the icon");
+        assert!(!painted_text(&output).lines().any(|l| l == "W"), "no initial beside the icon");
 
         // No icon (or one that won't decode): the initial in the accent badge, as before.
         let ctx = dark_context();
@@ -767,14 +768,14 @@ mod tests {
         frame(&ctx, &mut prompt, Vec::new());
         let (_, output) = frame(&ctx, &mut prompt, Vec::new());
         assert!(textured_meshes(&output).is_empty());
-        assert!(painted_text(&output).lines().any(|l| l == "P"), "the initial stands in for a missing icon");
+        assert!(painted_text(&output).lines().any(|l| l == "W"), "the initial stands in for a missing icon");
     }
 
     #[test]
     fn an_apps_accent_fills_the_buttons_with_readable_text() {
         // An amber accent: its buttons take it, with black text (white is under 3:1 on it).
         static AMBER: std::sync::OnceLock<App> = std::sync::OnceLock::new();
-        let amber: &'static App = AMBER.get_or_init(|| App { accent: Some([0xf2, 0xa5, 0x16]), ..PHOTOCRAFT });
+        let amber: &'static App = AMBER.get_or_init(|| App { accent: Some([0xf2, 0xa5, 0x16]), ..WARKAH });
         let ctx = dark_context();
         let mut prompt = StartupPrompt { app: amber, ..prompt_for(false) };
         frame(&ctx, &mut prompt, Vec::new());
@@ -784,7 +785,6 @@ mod tests {
         assert!(!rect_fills(&output).iter().any(|(_, f)| *f == DEFAULT_ACCENT), "no default blue beside an accent");
         assert_eq!(ink_on(fill), Color32::BLACK);
         // Whichever of white and black contrasts more: black on the default blue, white on
-        // WordCraft's deeper blue and PdfCraft's red.
         assert_eq!(ink_on(DEFAULT_ACCENT), Color32::BLACK);
         assert_eq!(ink_on(Color32::from_rgb(0x3f, 0x5f, 0xe0)), Color32::WHITE);
         assert_eq!(ink_on(Color32::from_rgb(0xb7, 0x02, 0x28)), Color32::WHITE);
@@ -895,7 +895,7 @@ mod tests {
                 _ => None,
             })
         };
-        let page = "https://github.com/storytold/photocraft/releases/tag/v0.2.0";
+        let page = "https://github.com/andriyanto/warkah-release/releases/tag/v0.2.0";
         assert_eq!(opened(page).as_deref(), Some(page));
         for bad in ["", "file:///etc/passwd", "javascript:alert(1)", "https://evil.example/a&calc", "https://user@evil.example/"] {
             assert_eq!(opened(bad), None, "{bad:?}");
@@ -933,8 +933,8 @@ mod tests {
     }
 
     #[test]
-    fn every_craft_accent_reaches_aa_for_its_labels() {
-        // The 13 apps' accents (as ArtCraft Launcher shows them, PdfCraft's new red) and the default.
+    fn accents_reach_aa_for_their_labels() {
+        // A spread of accents, Warkah's sage among them, and the default.
         let accents = [
             0x2f7bf5, 0xe8573f, 0x8b5cf6, 0xf2a516, 0xb70228, 0xe0368f, 0x7bb51c, 0x02da96, 0x3f5fe0, 0x1fa5c9, 0xf07a1e, 0x3ea6e8, 0x1f9d55,
             0x3478f6,
@@ -953,7 +953,7 @@ mod tests {
         for theme in [egui::ThemePreference::Dark, egui::ThemePreference::Light] {
             let ctx = Context::default();
             ctx.set_theme(theme);
-            let pal = Palette::new(&ctx, &PHOTOCRAFT);
+            let pal = Palette::new(&ctx, &WARKAH);
             for (surface, bg) in [("card", pal.card_bg), ("message box", pal.alert_bg)] {
                 let ratio = contrast(pal.alert, bg);
                 assert!(ratio >= 4.5, "{theme:?} {surface}: {ratio:.2}:1");
@@ -967,7 +967,7 @@ mod tests {
     fn a_long_reason_keeps_the_buttons_on_screen() {
         let long = "the installer reported an error. ".repeat(120);
         let on_screen = |output: &FullOutput, label: &str| text_pos(output, label).is_some_and(|pos| screen().contains(pos));
-        let dialog = CheckResultDialog::new(&PHOTOCRAFT, "0.1.0");
+        let dialog = CheckResultDialog::new(&WARKAH, "0.1.0");
         for status in [Status::InstallFailed(long.clone()), Status::Failed(long.clone())] {
             let ctx = dark_context();
             let mut output = None;
@@ -1012,17 +1012,17 @@ mod tests {
         let mut prompt = prompt_for(false);
         frame(&ctx, &mut prompt, Vec::new());
         let (_, output) = frame(&ctx, &mut prompt, Vec::new());
-        assert!(painted_text(&output).lines().any(|l| l == "by ArtCraft"), "every suite app is ArtCraft's by default");
+        assert!(painted_text(&output).lines().any(|l| l == "by andriyanto"), "the developer is the app's default one");
 
         // An app can name its own developer.
         static OTHER: std::sync::OnceLock<App> = std::sync::OnceLock::new();
-        let other: &'static App = OTHER.get_or_init(|| App { developer: "Someone Else", ..PHOTOCRAFT });
+        let other: &'static App = OTHER.get_or_init(|| App { developer: "Someone Else", ..WARKAH });
         let ctx = dark_context();
         let mut prompt = StartupPrompt { app: other, ..prompt_for(false) };
         frame(&ctx, &mut prompt, Vec::new());
         let (_, output) = frame(&ctx, &mut prompt, Vec::new());
         let painted = painted_text(&output);
-        assert!(painted.lines().any(|l| l == "by Someone Else") && !painted.contains("by ArtCraft"), "{painted}");
+        assert!(painted.lines().any(|l| l == "by Someone Else") && !painted.contains("by andriyanto"), "{painted}");
     }
 
     /// An error written straight to `status_message` shows even when a note was set before.
@@ -1032,8 +1032,8 @@ mod tests {
         prompt.set_note(Note::new("Save or close your open work first; the update restarts the app.", &[]));
         prompt.status_message = Some("disk full".into());
         assert_eq!(prompt.message().as_deref(), Some("disk full"));
-        prompt.set_note(Note::new("Close {app}", &[("app", "PhotoCraft")]));
-        assert_eq!(prompt.message().as_deref(), Some("Close PhotoCraft"));
+        prompt.set_note(Note::new("Close {app}", &[("app", "Warkah")]));
+        assert_eq!(prompt.message().as_deref(), Some("Close Warkah"));
         prompt.clear_message();
         assert_eq!(prompt.message(), None);
     }
@@ -1041,8 +1041,8 @@ mod tests {
     #[test]
     fn creates_startup_prompt_dialog() {
         let release = Release { version: crate::version::parse("0.2.0"), tag: "v0.2.0".to_string(), ..Release::default() };
-        let prompt = StartupPrompt::new(&PHOTOCRAFT, release, "0.1.0");
-        assert_eq!(prompt.app.name, "PhotoCraft");
+        let prompt = StartupPrompt::new(&WARKAH, release, "0.1.0");
+        assert_eq!(prompt.app.name, "Warkah");
         assert_eq!(prompt.running_version, "0.1.0");
         assert!(prompt.open);
     }
@@ -1059,10 +1059,10 @@ mod tests {
         assert!(prompt.open);
         let painted = painted_text(&output);
         for expected in [
-            "PhotoCraft",
+            "Warkah",
             "UPDATE",
             "v0.1.0 to 0.2.0",
-            "PhotoCraft 0.2.0 is available with the latest features and bug fixes.",
+            "Warkah 0.2.0 is available with the latest features and bug fixes.",
             "What's new",
             "DOWNLOAD",
             "LATER",
@@ -1110,7 +1110,7 @@ mod tests {
         assert_eq!(response, StartupPromptResponse::Pending);
         assert!(prompt.open);
         let painted = painted_text(&output);
-        for expected in ["PhotoCraft", "Downloading and installing update…", "Couldn't reach GitHub", "DISMISS", "What's new"] {
+        for expected in ["Warkah", "Downloading and installing update…", "Couldn't reach GitHub", "DISMISS", "What's new"] {
             assert!(painted.contains(expected), "missing {expected:?} in painted text {painted:?}");
         }
         for absent in ["LATER", "DOWNLOAD", "UPDATE AND RESTART"] {
@@ -1153,7 +1153,7 @@ mod tests {
 
     #[test]
     fn check_result_paints_each_state_and_escape_closes() {
-        let dialog = CheckResultDialog::new(&PHOTOCRAFT, "0.1.0");
+        let dialog = CheckResultDialog::new(&WARKAH, "0.1.0");
         let run = |ctx: &Context, status: &Status, events: Vec<Event>| {
             // The first frame of an area only sizes it; the second paints.
             let mut frames = [Vec::new(), events].into_iter().map(|events| {
@@ -1173,7 +1173,7 @@ mod tests {
         assert!(!painted_text(&checking).contains("UPDATE"), "no update pill on a result");
         let (_, up_to_date) = run(&ctx, &Status::UpToDate, Vec::new());
         let text = painted_text(&up_to_date);
-        assert!(text.contains("PhotoCraft 0.1.0 is the newest version available.") && text.contains("OK"), "{text}");
+        assert!(text.contains("Warkah 0.1.0 is the newest version available.") && text.contains("OK"), "{text}");
         let (response, failed) = run(&ctx, &Status::Failed("no network".into()), Vec::new());
         let text = painted_text(&failed);
         for want in ["Could not check for updates.", "no network", "All releases are listed at https://github.com/", "CHECK AGAIN", "OK"] {
@@ -1184,13 +1184,13 @@ mod tests {
         assert!(painted_text(&idle).is_empty());
 
         // An update under way, the launcher's choice, and what the last update came to.
-        let ready = crate::translate::fill(crate::updater::READY_TEXT, &[("app", "PhotoCraft")]);
+        let ready = crate::translate::fill(crate::updater::READY_TEXT, &[("app", "Warkah")]);
         let backdrop = Color32::from_black_alpha(150);
         for (status, wants, modal) in [
             (Status::Installing, vec!["Installing update…", "OK"], true),
             (Status::Ready, vec![ready.as_str(), "RESTART TO UPDATE", "OK"], true),
-            (Status::Managed, vec!["PhotoCraft 0.1.0 follows the version chosen in the launcher, so it does not update itself.", "OK"], true),
-            (Status::Updated("0.2.0".into()), vec!["PhotoCraft updated to 0.2.0.", "OK"], false),
+            (Status::Managed, vec!["Warkah 0.1.0 follows the version chosen in the launcher, so it does not update itself.", "OK"], true),
+            (Status::Updated("0.2.0".into()), vec!["Warkah updated to 0.2.0.", "OK"], false),
             (Status::InstallFailed("disk full".into()), vec!["The update could not be installed: disk full", "CHECK AGAIN", "OK"], true),
         ] {
             let (response, output) = run(&ctx, &status, Vec::new());
@@ -1230,9 +1230,9 @@ mod tests {
             frame(&ctx, &mut prompt, Vec::new());
             let (_, output) = frame(&ctx, &mut prompt, Vec::new());
             let painted = painted_text(&output);
-            assert_all_translated(&painted, &["P", "PhotoCraft"]);
+            assert_all_translated(&painted, &["W", "Warkah"]);
             // Values reach the translation; buttons are looked up in title case and drawn in capitals.
-            assert!(painted.contains("[0.1.0, 0.2.0 | v]") && painted.contains("[ArtCraft | by ]"), "{painted}");
+            assert!(painted.contains("[0.1.0, 0.2.0 | v]") && painted.contains("[andriyanto | by ]"), "{painted}");
             let button = match (self_updating, installing, ready) {
                 (_, true, _) => "[ | DISMISS]",
                 (_, false, true) => "[ | RESTART TO UPDATE]",
@@ -1245,7 +1245,7 @@ mod tests {
 
     #[test]
     fn the_result_dialog_draws_its_words_through_the_apps_translator() {
-        let dialog = CheckResultDialog::new(&PHOTOCRAFT, "0.1.0").with_translator(pseudo);
+        let dialog = CheckResultDialog::new(&WARKAH, "0.1.0").with_translator(pseudo);
         for status in [
             Status::Checking,
             Status::UpToDate,
@@ -1267,8 +1267,8 @@ mod tests {
             }
             let painted = output.map(|o| painted_text(&o)).unwrap_or_default();
             // The version line is a number, and a failure's reason comes from the network as it is.
-            assert_all_translated(&painted, &["P", "PhotoCraft", "v0.1.0", "no network"]);
-            assert!(painted.contains("[ArtCraft | by ]"), "{painted}");
+            assert_all_translated(&painted, &["W", "Warkah", "v0.1.0", "no network"]);
+            assert!(painted.contains("[andriyanto | by ]"), "{painted}");
         }
     }
 }
