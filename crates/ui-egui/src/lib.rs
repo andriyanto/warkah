@@ -24,8 +24,8 @@ pub const DISCUSSIONS_URL: &str = "https://github.com/andriyanto/warkah/discussi
 /// The owner's playlist of video tutorials on YouTube (Help › Video Tutorial).
 pub const VIDEO_TUTORIAL_URL: &str = "https://www.youtube.com/playlist?list=PLd7CRfwocYkk";
 
-/// Warkah as the update module knows it, with its 128 px icon and accent colour: the update
-/// prompt shows both, and an AppImage's menu entry gets the icon. Its releases, and who the
+/// Warkah as the update module knows it, with its 128 px icon and colours: the update prompt
+/// shows them. Its releases, and who the
 /// prompt says they are by, are this project's ([`UPDATE_REPO`]).
 #[cfg(not(target_arch = "wasm32"))]
 pub const UPDATE_APP: warkah_update::app::App = warkah_update::app::App {
@@ -33,13 +33,12 @@ pub const UPDATE_APP: warkah_update::app::App = warkah_update::app::App {
     id: "warkah",
     name: "Warkah",
     tagline: "Writing and document design",
-    // No release of this project carried another name: WordCraft's releases are another app's.
     former_ids: &[],
     former_names: &[],
     icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/io.github.andriyanto.warkah.png")),
-    // The blue of the icon's lettering; its lighter tile would be too pale for buttons.
-    accent: Some([0x1d, 0x5c, 0xa8]),
-    header: Some([0x59, 0xa1, 0xef]),
+    // The interface's sage: the accent for buttons, the light theme's header for the card's.
+    accent: Some([0x5b, 0x75, 0x59]),
+    header: Some([0xa9, 0xbd, 0x9f]),
     repo: UPDATE_REPO,
     developer: "andriyanto",
 };
