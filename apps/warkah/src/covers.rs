@@ -20,18 +20,18 @@ pub fn dirs() -> Vec<PathBuf> {
     out
 }
 
-/// The covers installed with the app: `WORDKU_COVERS_DIR` if set (a build run from its source
+/// The covers installed with the app: `WARKAH_COVERS_DIR` if set (a build run from its source
 /// tree), else the first of these that is a folder, from where the program is: `Cover Pages`
-/// beside it, `../Resources/Cover Pages` (a macOS bundle), `../share/wordku/covers` (Linux
+/// beside it, `../Resources/Cover Pages` (a macOS bundle), `../share/warkah/covers` (Linux
 /// packages and the AppImage).
 fn installed() -> Option<PathBuf> {
-    if let Some(dir) = std::env::var_os("WORDKU_COVERS_DIR").map(PathBuf::from).filter(|d| d.is_absolute() && d.is_dir()) {
+    if let Some(dir) = std::env::var_os("WARKAH_COVERS_DIR").map(PathBuf::from).filter(|d| d.is_absolute() && d.is_dir()) {
         return Some(dir);
     }
     let exe = std::env::current_exe().ok()?;
     let exe = exe.canonicalize().unwrap_or(exe);
     let beside = exe.parent()?;
     let candidates =
-        [beside.join(FOLDER), beside.join("..").join("Resources").join(FOLDER), beside.join("..").join("share").join("wordku").join("covers")];
+        [beside.join(FOLDER), beside.join("..").join("Resources").join(FOLDER), beside.join("..").join("share").join("warkah").join("covers")];
     candidates.into_iter().find(|d| d.is_dir()).map(|d| d.canonicalize().unwrap_or(d))
 }

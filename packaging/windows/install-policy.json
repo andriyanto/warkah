@@ -1,6 +1,6 @@
 {
-  "id": "wordku",
-  "name": "WordKu",
+  "id": "warkah",
+  "name": "Warkah",
   "upgradeCode": "60A65D45-7BD9-4758-A5A2-BE8FA279433E",
   "sources": [
     "wordcraft.wxs"
@@ -12,289 +12,289 @@
     "Util"
   ],
   "payloads": [
-    "wordku-cli.exe",
-    "wordku.exe"
+    "warkah-cli.exe",
+    "warkah.exe"
   ],
   "registry": [
     [
       "-1",
-      "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\wordku.exe",
+      "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\warkah.exe",
       "",
       "[#WordcraftExe]"
     ],
     [
       "-1",
       "Software\\RegisteredApplications",
-      "WordKu",
-      "Software\\WordKu\\Capabilities"
+      "Warkah",
+      "Software\\Warkah\\Capabilities"
     ],
     [
       "-1",
-      "Software\\WordKu\\Capabilities",
+      "Software\\Warkah\\Capabilities",
       "ApplicationName",
-      "WordKu"
+      "Warkah"
     ],
     [
       "-1",
-      "Software\\WordKu\\Capabilities",
+      "Software\\Warkah\\Capabilities",
       "ApplicationDescription",
       "Write and design documents; open and save Word files."
     ],
     [
       "-1",
-      "Software\\WordKu\\Capabilities",
+      "Software\\Warkah\\Capabilities",
       "ApplicationIcon",
       "\"[#WordcraftExe]\",0"
     ],
     [
       "-1",
-      "Software\\Classes\\Applications\\wordku.exe",
+      "Software\\Classes\\Applications\\warkah.exe",
       "FriendlyAppName",
-      "WordKu"
+      "Warkah"
     ],
     [
       "-1",
-      "Software\\Classes\\Applications\\wordku.exe\\shell\\open\\command",
+      "Software\\Classes\\Applications\\warkah.exe\\shell\\open\\command",
       "",
       "\"[#WordcraftExe]\" \"%1\""
     ],
     [
       "-1",
-      "Software\\Classes\\WordKu.Document\\shell\\open\\command",
+      "Software\\Classes\\Warkah.Document\\shell\\open\\command",
       "",
       "\"[#WordcraftExe]\" \"%1\""
     ],
     [
       "-1",
       "Software\\Classes\\.docx\\OpenWithProgids",
-      "WordKu.Document",
+      "Warkah.Document",
       ""
     ],
     [
       "-1",
-      "Software\\Classes\\Applications\\wordku.exe\\SupportedTypes",
+      "Software\\Classes\\Applications\\warkah.exe\\SupportedTypes",
       ".docx",
       ""
     ],
     [
       "-1",
-      "Software\\WordKu\\Capabilities\\FileAssociations",
+      "Software\\Warkah\\Capabilities\\FileAssociations",
       ".docx",
-      "WordKu.Document"
+      "Warkah.Document"
     ],
     [
       "-1",
-      "Software\\Classes\\WordKu.DocumentMacroEnabled\\shell\\open\\command",
+      "Software\\Classes\\Warkah.DocumentMacroEnabled\\shell\\open\\command",
       "",
       "\"[#WordcraftExe]\" \"%1\""
     ],
     [
       "-1",
       "Software\\Classes\\.docm\\OpenWithProgids",
-      "WordKu.DocumentMacroEnabled",
+      "Warkah.DocumentMacroEnabled",
       ""
     ],
     [
       "-1",
-      "Software\\Classes\\Applications\\wordku.exe\\SupportedTypes",
+      "Software\\Classes\\Applications\\warkah.exe\\SupportedTypes",
       ".docm",
       ""
     ],
     [
       "-1",
-      "Software\\WordKu\\Capabilities\\FileAssociations",
+      "Software\\Warkah\\Capabilities\\FileAssociations",
       ".docm",
-      "WordKu.DocumentMacroEnabled"
+      "Warkah.DocumentMacroEnabled"
     ],
     [
       "-1",
-      "Software\\Classes\\WordKu.Template\\shell\\open\\command",
+      "Software\\Classes\\Warkah.Template\\shell\\open\\command",
       "",
       "\"[#WordcraftExe]\" \"%1\""
     ],
     [
       "-1",
       "Software\\Classes\\.dotx\\OpenWithProgids",
-      "WordKu.Template",
+      "Warkah.Template",
       ""
     ],
     [
       "-1",
-      "Software\\Classes\\Applications\\wordku.exe\\SupportedTypes",
+      "Software\\Classes\\Applications\\warkah.exe\\SupportedTypes",
       ".dotx",
       ""
     ],
     [
       "-1",
-      "Software\\WordKu\\Capabilities\\FileAssociations",
+      "Software\\Warkah\\Capabilities\\FileAssociations",
       ".dotx",
-      "WordKu.Template"
+      "Warkah.Template"
     ],
     [
       "-1",
-      "Software\\Classes\\WordKu.TemplateMacroEnabled\\shell\\open\\command",
+      "Software\\Classes\\Warkah.TemplateMacroEnabled\\shell\\open\\command",
       "",
       "\"[#WordcraftExe]\" \"%1\""
     ],
     [
       "-1",
       "Software\\Classes\\.dotm\\OpenWithProgids",
-      "WordKu.TemplateMacroEnabled",
+      "Warkah.TemplateMacroEnabled",
       ""
     ],
     [
       "-1",
-      "Software\\Classes\\Applications\\wordku.exe\\SupportedTypes",
+      "Software\\Classes\\Applications\\warkah.exe\\SupportedTypes",
       ".dotm",
       ""
     ],
     [
       "-1",
-      "Software\\WordKu\\Capabilities\\FileAssociations",
+      "Software\\Warkah\\Capabilities\\FileAssociations",
       ".dotm",
-      "WordKu.TemplateMacroEnabled"
+      "Warkah.TemplateMacroEnabled"
     ],
     [
       "-1",
-      "Software\\Classes\\WordKu.LegacyDocument\\shell\\open\\command",
+      "Software\\Classes\\Warkah.LegacyDocument\\shell\\open\\command",
       "",
       "\"[#WordcraftExe]\" \"%1\""
     ],
     [
       "-1",
       "Software\\Classes\\.doc\\OpenWithProgids",
-      "WordKu.LegacyDocument",
+      "Warkah.LegacyDocument",
       ""
     ],
     [
       "-1",
-      "Software\\Classes\\Applications\\wordku.exe\\SupportedTypes",
+      "Software\\Classes\\Applications\\warkah.exe\\SupportedTypes",
       ".doc",
       ""
     ],
     [
       "-1",
-      "Software\\WordKu\\Capabilities\\FileAssociations",
+      "Software\\Warkah\\Capabilities\\FileAssociations",
       ".doc",
-      "WordKu.LegacyDocument"
+      "Warkah.LegacyDocument"
     ],
     [
       "-1",
-      "Software\\Classes\\WordKu.LegacyTemplate\\shell\\open\\command",
+      "Software\\Classes\\Warkah.LegacyTemplate\\shell\\open\\command",
       "",
       "\"[#WordcraftExe]\" \"%1\""
     ],
     [
       "-1",
       "Software\\Classes\\.dot\\OpenWithProgids",
-      "WordKu.LegacyTemplate",
+      "Warkah.LegacyTemplate",
       ""
     ],
     [
       "-1",
-      "Software\\Classes\\Applications\\wordku.exe\\SupportedTypes",
+      "Software\\Classes\\Applications\\warkah.exe\\SupportedTypes",
       ".dot",
       ""
     ],
     [
       "-1",
-      "Software\\WordKu\\Capabilities\\FileAssociations",
+      "Software\\Warkah\\Capabilities\\FileAssociations",
       ".dot",
-      "WordKu.LegacyTemplate"
+      "Warkah.LegacyTemplate"
     ],
     [
       "-1",
-      "Software\\Classes\\WordKu.RichText\\shell\\open\\command",
+      "Software\\Classes\\Warkah.RichText\\shell\\open\\command",
       "",
       "\"[#WordcraftExe]\" \"%1\""
     ],
     [
       "-1",
       "Software\\Classes\\.rtf\\OpenWithProgids",
-      "WordKu.RichText",
+      "Warkah.RichText",
       ""
     ],
     [
       "-1",
-      "Software\\Classes\\Applications\\wordku.exe\\SupportedTypes",
+      "Software\\Classes\\Applications\\warkah.exe\\SupportedTypes",
       ".rtf",
       ""
     ],
     [
       "-1",
-      "Software\\WordKu\\Capabilities\\FileAssociations",
+      "Software\\Warkah\\Capabilities\\FileAssociations",
       ".rtf",
-      "WordKu.RichText"
+      "Warkah.RichText"
     ],
     [
       "-1",
-      "Software\\Classes\\WordKu.OpenDocumentText\\shell\\open\\command",
+      "Software\\Classes\\Warkah.OpenDocumentText\\shell\\open\\command",
       "",
       "\"[#WordcraftExe]\" \"%1\""
     ],
     [
       "-1",
       "Software\\Classes\\.odt\\OpenWithProgids",
-      "WordKu.OpenDocumentText",
+      "Warkah.OpenDocumentText",
       ""
     ],
     [
       "-1",
-      "Software\\Classes\\Applications\\wordku.exe\\SupportedTypes",
+      "Software\\Classes\\Applications\\warkah.exe\\SupportedTypes",
       ".odt",
       ""
     ],
     [
       "-1",
-      "Software\\WordKu\\Capabilities\\FileAssociations",
+      "Software\\Warkah\\Capabilities\\FileAssociations",
       ".odt",
-      "WordKu.OpenDocumentText"
+      "Warkah.OpenDocumentText"
     ],
     [
       "-1",
-      "Software\\Classes\\WordKu.Markdown\\shell\\open\\command",
+      "Software\\Classes\\Warkah.Markdown\\shell\\open\\command",
       "",
       "\"[#WordcraftExe]\" \"%1\""
     ],
     [
       "-1",
       "Software\\Classes\\.md\\OpenWithProgids",
-      "WordKu.Markdown",
+      "Warkah.Markdown",
       ""
     ],
     [
       "-1",
-      "Software\\Classes\\Applications\\wordku.exe\\SupportedTypes",
+      "Software\\Classes\\Applications\\warkah.exe\\SupportedTypes",
       ".md",
       ""
     ],
     [
       "-1",
-      "Software\\Classes\\WordKu.PlainText\\shell\\open\\command",
+      "Software\\Classes\\Warkah.PlainText\\shell\\open\\command",
       "",
       "\"[#WordcraftExe]\" \"%1\""
     ],
     [
       "-1",
       "Software\\Classes\\.txt\\OpenWithProgids",
-      "WordKu.PlainText",
+      "Warkah.PlainText",
       ""
     ],
     [
       "-1",
-      "Software\\Classes\\Applications\\wordku.exe\\SupportedTypes",
+      "Software\\Classes\\Applications\\warkah.exe\\SupportedTypes",
       ".txt",
       ""
     ],
     [
       "-1",
-      "Software\\WordKu\\Installer",
+      "Software\\Warkah\\Installer",
       "DesktopShortcut",
       "[DESKTOPSHORTCUT]"
     ],
     [
       "-1",
-      "Software\\WordKu\\Installer",
+      "Software\\Warkah\\Installer",
       "DesktopShortcutComponent",
       "#1"
     ]

@@ -1,6 +1,6 @@
 name: Gate
 
-# WordKu's quality gate (`cargo xtask ci`: fmt, clippy -D warnings, tests, assets, layers),
+# Warkah's quality gate (`cargo xtask ci`: fmt, clippy -D warnings, tests, assets, layers),
 # written for this repository. ci.yml runs it for every pull request and every push to main; its
 # check, `gate / gate (ubuntu-24.04)`, is the one the branch ruleset of main requires, so the job
 # names here must stay as they are.
@@ -46,7 +46,7 @@ jobs:
           fi
           echo "rev=$rev" >> "$GITHUB_OUTPUT"
 
-      # The fonts WordKu embeds, the proofing data and the interface translations, at the
+      # The fonts Warkah embeds, the proofing data and the interface translations, at the
       # commit wordku-support.rev pins (andriyanto/warkah-support, called wordku-support until 26 December 2026).
       - name: Check out wordku-support
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

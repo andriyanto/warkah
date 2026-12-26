@@ -97,7 +97,7 @@ fn theme() -> String {
     let line = |w: u32| format!(r#"<a:ln w="{w}">{fill}<a:prstDash val="solid"/></a:ln>"#);
     let effect = "<a:effectStyle><a:effectLst/></a:effectStyle>";
     format!(
-        r#"{DECL}<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="WordKu"><a:themeElements><a:clrScheme name="WordKu">{scheme}</a:clrScheme><a:fontScheme name="WordKu"><a:majorFont>{font}</a:majorFont><a:minorFont>{font}</a:minorFont></a:fontScheme><a:fmtScheme name="WordKu"><a:fillStyleLst>{fill}{fill}{fill}</a:fillStyleLst><a:lnStyleLst>{}{}{}</a:lnStyleLst><a:effectStyleLst>{effect}{effect}{effect}</a:effectStyleLst><a:bgFillStyleLst>{fill}{fill}{fill}</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>"#,
+        r#"{DECL}<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Warkah"><a:themeElements><a:clrScheme name="Warkah">{scheme}</a:clrScheme><a:fontScheme name="Warkah"><a:majorFont>{font}</a:majorFont><a:minorFont>{font}</a:minorFont></a:fontScheme><a:fmtScheme name="Warkah"><a:fillStyleLst>{fill}{fill}{fill}</a:fillStyleLst><a:lnStyleLst>{}{}{}</a:lnStyleLst><a:effectStyleLst>{effect}{effect}{effect}</a:effectStyleLst><a:bgFillStyleLst>{fill}{fill}{fill}</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>"#,
         line(6350),
         line(12700),
         line(19050)
@@ -377,7 +377,7 @@ pub fn write(deck: &Deck) -> Result<(Vec<u8>, usize), String> {
     parts.push((
         "docProps/app.xml".into(),
         format!(
-            r#"{DECL}<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>WordKu</Application><Slides>{count}</Slides></Properties>"#
+            r#"{DECL}<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Warkah</Application><Slides>{count}</Slides></Properties>"#
         ),
     ));
     parts.push((

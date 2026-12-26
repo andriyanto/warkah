@@ -90,7 +90,7 @@ pub fn submit() -> Submit {
                 }),
                 grayscale: settings.grayscale,
                 scaling: craft_print::Scaling::ShrinkToFit,
-                title: "WordKu document".into(),
+                title: "Warkah document".into(),
                 options,
             };
             #[cfg(not(windows))]

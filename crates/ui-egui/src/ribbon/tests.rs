@@ -1256,7 +1256,7 @@ fn hovering_a_style_in_the_gallery_previews_it() {
 #[test]
 fn the_cover_page_button_opens_the_templates_and_is_off_once_there_is_a_cover() {
     use egui_kittest::kittest::Queryable;
-    let dir = std::env::temp_dir().join(format!("wordku-cover-ui-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("warkah-cover-ui-{}", std::process::id()));
     let own = dir.join("own");
     std::fs::create_dir_all(&own).unwrap();
     warkah_engine::io::save_path(&dir.join("Formal.docx"), &warkah_doc::Document::from_text("Formal cover\nAuthor")).unwrap();
@@ -1328,7 +1328,7 @@ fn the_cover_page_button_opens_the_templates_and_is_off_once_there_is_a_cover() 
 #[test]
 fn cover_page_import_copies_a_template_into_the_users_folder() {
     use egui_kittest::kittest::Queryable;
-    let dir = std::env::temp_dir().join(format!("wordku-cover-import-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("warkah-cover-import-{}", std::process::id()));
     // A run that failed under the same process id may have left its files there.
     let _ = std::fs::remove_dir_all(&dir);
     let (own, elsewhere) = (dir.join("own"), dir.join("elsewhere"));

@@ -10,7 +10,7 @@ version = "2.1.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
 rust-version = "1.95"
-repository = "https://github.com/andriyanto/wordku"
+repository = "https://github.com/andriyanto/warkah"
 
 [workspace.dependencies]
 # internal
@@ -70,7 +70,7 @@ brotli-decompressor = "5"
 vello_cpu = "0.2"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp", "tiff"] }
 craft-pdf = { path = "vendor/craft-libs/crates/pdf", version = "=0.1.0", default-features = false, features = ["write"] }
-# WordKu's own copy of craft-libs' craft-update (crates/update); it no longer follows craft-libs.
+# Warkah's own copy of craft-libs' craft-update (crates/update); it no longer follows craft-libs.
 warkah-update = { path = "crates/update" }
 warkah-transcribe = { path = "crates/transcribe" }
 quick-xml = "0.41"
@@ -136,7 +136,7 @@ codegen-units = 16
 debug = 0
 
 # Crates kept in vendor/ in place of the ones on crates.io: krilla with craft-pdf's patches (the
-# backend rejects writers that failed during unwinding), and the egui and winit forks WordKu is
+# backend rejects writers that failed during unwinding), and the egui and winit forks Warkah is
 # built with (vendor/egui/README.md, vendor/winit/VENDORED.md).
 [patch.crates-io]
 krilla = { path = "vendor/craft-libs/vendor/krilla" }

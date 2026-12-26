@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Build and package WordKu for Linux (<arch> is x86_64 or aarch64, or riscv64 when cross-compiling):
+# Build and package Warkah for Linux (<arch> is x86_64 or aarch64, or riscv64 when cross-compiling):
 #
-#   $DIST/wordku-<version>-linux-<arch>.AppImage  any distro with glibc >= the build host's
-#   $DIST/wordku-<version>-linux-<arch>.AppImage.zsync  delta updates (needs zsyncmake)
-#   $DIST/wordku-<version>-linux-<arch>.deb       Debian, Ubuntu, Mint, Pop!_OS, ...
-#   $DIST/wordku-<version>-linux-<arch>.rpm       Fedora, openSUSE, RHEL, ...
-#   $DIST/wordku-<version>-linux-<arch>.tar.gz    plain FHS-style tree (bin/, share/)
+#   $DIST/warkah-<version>-linux-<arch>.AppImage  any distro with glibc >= the build host's
+#   $DIST/warkah-<version>-linux-<arch>.AppImage.zsync  delta updates (needs zsyncmake)
+#   $DIST/warkah-<version>-linux-<arch>.deb       Debian, Ubuntu, Mint, Pop!_OS, ...
+#   $DIST/warkah-<version>-linux-<arch>.rpm       Fedora, openSUSE, RHEL, ...
+#   $DIST/warkah-<version>-linux-<arch>.tar.gz    plain FHS-style tree (bin/, share/)
 #
 # Usage: packaging/linux/package.sh [--skip-build] [--formats "appimage deb rpm tar"]
 #
@@ -37,10 +37,10 @@ case "$ARCH" in
   aarch64 | arm64) ARCH=aarch64; DEB_ARCH=arm64 ;;
   *) echo "unsupported architecture $ARCH" >&2; exit 2 ;;
 esac
-export WORDCRAFT_MAINTAINER="${WORDCRAFT_MAINTAINER:-andriyanto (https://github.com/andriyanto/wordku)}"
-BASENAME="wordku-$VERSION-linux-$ARCH"
+export WORDCRAFT_MAINTAINER="${WORDCRAFT_MAINTAINER:-andriyanto (https://github.com/andriyanto/warkah)}"
+BASENAME="warkah-$VERSION-linux-$ARCH"
 
-echo "==> WordKu $VERSION for Linux $ARCH ($FORMATS)"
+echo "==> Warkah $VERSION for Linux $ARCH ($FORMATS)"
 
 if [[ "$SKIP_BUILD" = 0 ]]; then
   if [[ -n "${CROSS_TARGET:-}" ]]; then
@@ -55,9 +55,9 @@ STAGE="$WORK/root"
 rm -rf "$WORK"
 
 # ---- stage an FHS tree (shared by every format) -------------------------------------------------
-install -Dm755 "$BIN/wordku" "$STAGE/usr/bin/wordku"
-install -Dm755 "$BIN/wordku-cli" "$STAGE/usr/bin/wordku-cli"
-"${CROSS_COMPILE:-}strip" "$STAGE/usr/bin/wordku" "$STAGE/usr/bin/wordku-cli" 2>/dev/null || true
+install -Dm755 "$BIN/warkah" "$STAGE/usr/bin/warkah"
+install -Dm755 "$BIN/warkah-cli" "$STAGE/usr/bin/warkah-cli"
+"${CROSS_COMPILE:-}strip" "$STAGE/usr/bin/warkah" "$STAGE/usr/bin/warkah-cli" 2>/dev/null || true
 install -Dm644 "$HERE/$APP_ID.desktop" "$STAGE/usr/share/applications/$APP_ID.desktop"
 install -Dm644 "$HERE/$APP_ID.mime.xml" "$STAGE/usr/share/mime/packages/$APP_ID.xml"
 mkdir -p "$STAGE/usr/share/metainfo"
@@ -65,10 +65,10 @@ sed -e "s/@VERSION@/$VERSION/g" -e "s/@DATE@/$WORDCRAFT_BUILD_DATE/g" \
   "$HERE/$APP_ID.metainfo.xml.in" >"$STAGE/usr/share/metainfo/$APP_ID.metainfo.xml"
 mkdir -p "$STAGE/usr/share/icons"
 cp -R "$ROOT/assets/app-icon/hicolor" "$STAGE/usr/share/icons/"
-mkdir -p "$STAGE/usr/share/doc/wordku"
-copy_docs "$STAGE/usr/share/doc/wordku"
-# Where the app looks for its installed covers: ../share/wordku/covers from the program.
-copy_covers "$STAGE/usr/share/wordku/covers"
+mkdir -p "$STAGE/usr/share/doc/warkah"
+copy_docs "$STAGE/usr/share/doc/warkah"
+# Where the app looks for its installed covers: ../share/warkah/covers from the program.
+copy_covers "$STAGE/usr/share/warkah/covers"
 
 if command -v desktop-file-validate >/dev/null; then
   desktop-file-validate "$STAGE/usr/share/applications/$APP_ID.desktop"
@@ -131,9 +131,9 @@ if has appimage; then
     printf '%s  %s\n' "$expected_sha" "$target" | sha256sum -c -
     return 0
   }
-  APPDIR="$WORK/WordKu.AppDir"
+  APPDIR="$WORK/Warkah.AppDir"
   cp -R "$STAGE" "$APPDIR"
-  ln -s usr/bin/wordku "$APPDIR/AppRun"
+  ln -s usr/bin/warkah "$APPDIR/AppRun"
   cp "$HERE/$APP_ID.desktop" "$APPDIR/$APP_ID.desktop"
   cp "$ROOT/assets/app-icon/hicolor/256x256/apps/$APP_ID.png" "$APPDIR/$APP_ID.png"
   ln -s "$APP_ID.png" "$APPDIR/.DirIcon"
@@ -162,9 +162,9 @@ if has appimage; then
   # Update information: AppImageUpdate, AppImageLauncher and the like read it from the file and
   # fetch only the blocks that changed in a newer release, through the .zsync published next to
   # each AppImage on GitHub Releases. `latest` is the newest published release that is not a
-  # pre-release. Releases are built in andriyanto/wordku-release, whose GITHUB_REPOSITORY this is.
-  REPO="${GITHUB_REPOSITORY:-andriyanto/wordku-release}"
-  UPDATE_INFO="gh-releases-zsync|${REPO%%/*}|${REPO#*/}|latest|wordku-*-linux-$ARCH.AppImage.zsync"
+  # pre-release. Releases are built in andriyanto/warkah-release, whose GITHUB_REPOSITORY this is.
+  REPO="${GITHUB_REPOSITORY:-andriyanto/warkah-release}"
+  UPDATE_INFO="gh-releases-zsync|${REPO%%/*}|${REPO#*/}|latest|warkah-*-linux-$ARCH.AppImage.zsync"
   # Extract-and-run: works without FUSE (containers, CI). The output embeds the pinned static
   # runtime, so users don't need libfuse2 either. With zsyncmake on the host (CI installs the zsync
   # package) appimagetool also writes the .zsync, into its working directory, hence the cd.
@@ -179,9 +179,9 @@ if has appimage; then
 fi
 
 if [[ -z "${CROSS_TARGET:-}" ]]; then
-  "$STAGE/usr/bin/wordku-cli" --version
+  "$STAGE/usr/bin/warkah-cli" --version
 elif [[ -n "${EMULATOR:-}" ]]; then
-  "$EMULATOR" "$STAGE/usr/bin/wordku-cli" --version
+  "$EMULATOR" "$STAGE/usr/bin/warkah-cli" --version
 fi
 echo "==> done"
 ls -lh "$DIST"

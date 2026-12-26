@@ -38,7 +38,7 @@ pub struct Math {
     #[serde(default, skip_serializing_if = "is_default")]
     pub linear: bool,
     /// A formula (Insert › Formula): a display equation, alone in its paragraph in the body,
-    /// that WordKu calculates (`math_calc`). Consecutive formula paragraphs form one block.
+    /// that Warkah calculates (`math_calc`). Consecutive formula paragraphs form one block.
     #[serde(default, skip_serializing_if = "is_default")]
     pub formula: bool,
     /// How a formula's result is written, where it differs from the document's formula settings.

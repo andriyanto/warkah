@@ -1,6 +1,6 @@
 //! WordCraft desktop app.
 //!
-//! Usage: `wordku [--control <port>] [--sample] [files…]`; `--help` prints `USAGE`.
+//! Usage: `warkah [--control <port>] [--sample] [files…]`; `--help` prints `USAGE`.
 //!
 //! `--control <port>` (or `WORDCRAFT_CONTROL_PORT`) starts a localhost JSON-lines control server:
 //! `{"id":1,"key":"…","method":"engine.execute","params":{"command":"text.insert","params":{"text":"Hi"}}}`.
@@ -381,13 +381,13 @@ fn services(file_dialog: file_dialogs::Hook, ctx: &egui::Context) -> Services {
         // Personal templates live in `Templates` in the settings folder (#2852), made on first save.
         templates_dir: warkah_control_key::settings_dir().map(|d| d.join("Templates")),
         cover_dirs: covers::dirs(),
-        // AI Agent: Claude Code reaches the document through `wordku-cli mcp --connect`, on a
+        // AI Agent: Claude Code reaches the document through `warkah-cli mcp --connect`, on a
         // control channel of its own, opened the first time something is sent.
         agent_channel: Some(Box::new(|ctx| {
             let (port, requests) = control_server::start_agent(ctx.clone(), warkah_control_key::settings_dir().as_deref())?;
             Some(warkah_ui_egui::agent::AgentChannel { port, requests })
         })),
-        agent_cli: std::env::current_exe().ok().and_then(|exe| Some(exe.parent()?.join(if cfg!(windows) { "wordku-cli.exe" } else { "wordku-cli" }))),
+        agent_cli: std::env::current_exe().ok().and_then(|exe| Some(exe.parent()?.join(if cfg!(windows) { "warkah-cli.exe" } else { "warkah-cli" }))),
         agent_dir: warkah_control_key::settings_dir().map(|d| d.join("agent")),
         agent_claude: None,
         open_file: Some(Box::new(|path| warkah_update::process::open(path.as_os_str()))),
@@ -395,7 +395,7 @@ fn services(file_dialog: file_dialogs::Hook, ctx: &egui::Context) -> Services {
         clipboard_text: Some(Box::new(clipboard::text)),
         clipboard_html: Some(Box::new(clipboard::html)),
         set_clipboard_rich: Some(Box::new(clipboard::set_rich)),
-        clipboard_wordku: Some(Box::new(clipboard::wordku)),
+        clipboard_warkah: Some(Box::new(clipboard::warkah)),
         clipboard_rtf: Some(Box::new(clipboard::rtf)),
         clipboard_formats: Some(Box::new(clipboard::formats)),
         save_prefs: Some(Box::new(try_save_prefs)),
@@ -413,10 +413,10 @@ fn app_icon() -> Option<egui::IconData> {
 }
 
 const USAGE: &str = "\
-wordku — the WordKu desktop app
+warkah — the Warkah desktop app
 
 USAGE:
-  wordku [--sample] [--control PORT] [FILE…]
+  warkah [--sample] [--control PORT] [FILE…]
 
 OPTIONS:
   --sample            open the sample document
@@ -441,7 +441,7 @@ fn text_args() -> (Vec<String>, Vec<std::path::PathBuf>) {
             Err(a) if args.last().is_some_and(|p| p == "--control") => {
                 // Unlike `eprintln!`, never panics.
                 let (n, lossy) = (i + 1, a.to_string_lossy());
-                let _ = std::io::Write::write_fmt(&mut std::io::stderr(), format_args!("wordku: argument {n} is not valid Unicode: {lossy}\n"));
+                let _ = std::io::Write::write_fmt(&mut std::io::stderr(), format_args!("warkah: argument {n} is not valid Unicode: {lossy}\n"));
                 std::process::exit(2);
             }
             Err(a) => files.push(a.into()),
@@ -555,7 +555,7 @@ fn main() -> eframe::Result {
             }
             "--sample" => sample = true,
             "--version" => {
-                println!("wordku {} ({})", env!("CARGO_PKG_VERSION"), build_sha());
+                println!("warkah {} ({})", env!("CARGO_PKG_VERSION"), build_sha());
                 return Ok(());
             }
             // Before the window opens (#968). Unlike `print!`, a closed stdout can't panic.
@@ -569,7 +569,7 @@ fn main() -> eframe::Result {
     // After the loop, so `--version` later on the line still wins. Unlike `eprintln!`, never panics.
     if let Some(port) = bad_control {
         let got = port.map(|p| format!(", got {p:?}")).unwrap_or_default();
-        let _ = std::io::Write::write_fmt(&mut std::io::stderr(), format_args!("wordku: --control needs a port number from 1 to 65535{got}\n"));
+        let _ = std::io::Write::write_fmt(&mut std::io::stderr(), format_args!("warkah: --control needs a port number from 1 to 65535{got}\n"));
         std::process::exit(2);
     }
     // The log file lives in the settings directory, next to the preferences; opened after the
@@ -579,7 +579,7 @@ fn main() -> eframe::Result {
     if let Some(logger) = logger {
         match log_dir().filter(|_| prefs_enabled()) {
             Some(dir) => match logger.attach_dir(&dir) {
-                Ok(path) => log::info!("WordKu {} ({}), log file {}", env!("CARGO_PKG_VERSION"), build_sha(), path.display()),
+                Ok(path) => log::info!("Warkah {} ({}), log file {}", env!("CARGO_PKG_VERSION"), build_sha(), path.display()),
                 // Standard error only by now (`attach_dir` gave up on the file); unlike `eprintln!`, never panics.
                 Err(e) => log::warn!("no log file: {e}"),
             },
@@ -588,7 +588,7 @@ fn main() -> eframe::Result {
     }
     let mut options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("WordKu")
+            .with_title("Warkah")
             .with_app_id("io.github.andriyanto.warkah")
             .with_inner_size([1440.0, 920.0])
             .with_min_inner_size([760.0, 480.0])
@@ -661,7 +661,7 @@ fn main() -> eframe::Result {
     #[cfg(target_os = "macos")]
     let apple_events = &apple_events;
     eframe::run_native(
-        "WordKu",
+        "Warkah",
         options,
         Box::new(move |cc| {
             // The system region picks the new document's paper, the units and the decimal

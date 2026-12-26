@@ -55,7 +55,7 @@ fn the_password_comes_from_an_option_a_file_or_the_environment() {
 
 #[test]
 fn a_password_file_loses_only_its_trailing_newline() {
-    let path = std::env::temp_dir().join("wordku-cli-password-test.txt");
+    let path = std::env::temp_dir().join("warkah-cli-password-test.txt");
     std::fs::write(&path, "s3cret\r\n").unwrap();
     let got = password_from(&args(&["f.docx", "--password-file", &path.to_string_lossy()]));
     std::fs::remove_file(&path).ok();
@@ -105,7 +105,7 @@ fn help_or_h_after_a_subcommand_asks_for_the_usage() {
 fn usage_lists_exactly_the_subcommands() {
     let listed: Vec<&str> = USAGE
         .lines()
-        .filter_map(|line| line.strip_prefix("  wordku-cli ")?.split_whitespace().next())
+        .filter_map(|line| line.strip_prefix("  warkah-cli ")?.split_whitespace().next())
         .filter(|word| !word.starts_with(['-', '[']))
         .collect();
     assert_eq!(listed, SUBCOMMANDS);
@@ -614,10 +614,10 @@ fn invisible_characters_are_escaped_and_json_lines_still_parse_back() {
 /// from, and nothing is fetched without `--download`.
 #[test]
 fn transcribe_says_what_it_needs_and_fetches_nothing_unasked() {
-    let models = std::env::temp_dir().join(format!("wordku-cli-no-models-{}", std::process::id()));
+    let models = std::env::temp_dir().join(format!("warkah-cli-no-models-{}", std::process::id()));
     let models = models.to_string_lossy().into_owned();
     // A file that is there (what is in it is not read before a model is).
-    let audio = std::env::temp_dir().join(format!("wordku-cli-meeting-{}.m4a", std::process::id()));
+    let audio = std::env::temp_dir().join(format!("warkah-cli-meeting-{}.m4a", std::process::id()));
     std::fs::write(&audio, b"not read").unwrap();
     let audio = audio.to_string_lossy().into_owned();
     let said = |options: &[&str]| {
@@ -643,7 +643,7 @@ fn transcribe_says_what_it_needs_and_fetches_nothing_unasked() {
     let none = run(&args(&["transcribe", "/no/such/meeting.m4a", "--models", &models])).unwrap_err().to_string();
     assert!(none.starts_with("/no/such/meeting.m4a:") && none.contains("No such file"), "{none}");
     let _ = std::fs::remove_file(&audio);
-    assert!(USAGE.contains("wordku-cli transcribe <audio>") && SUBCOMMANDS.contains(&"transcribe"));
+    assert!(USAGE.contains("warkah-cli transcribe <audio>") && SUBCOMMANDS.contains(&"transcribe"));
 }
 
 /// A transcript is written a segment a line, with its time when asked.

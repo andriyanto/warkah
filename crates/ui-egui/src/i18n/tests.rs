@@ -1174,7 +1174,7 @@ fn the_languages_offered_are_the_embedded_ones_of_the_list() {
 /// The flatpak manifest builds with the wordku-support commit `wordku-support.rev` pins (CI and
 /// releases read the file; the manifest has to name it itself).
 #[test]
-fn the_flatpak_manifest_pins_the_wordku_support_rev() {
+fn the_flatpak_manifest_pins_the_warkah_support_rev() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let rev = std::fs::read_to_string(root.join("wordku-support.rev")).unwrap();
     let rev = rev.trim();
@@ -1242,8 +1242,8 @@ fn arabic_lookups_keep_typing_order() {
     assert!(ar.rtl());
     assert_eq!(tr(ar, "Table of Contents"), "جدول المحتويات");
     assert_eq!(tr(ar, "Paste Special…"), "لصق خاص…");
-    // The catalogs name the app WordCraft; the interface says WordKu, in Arabic too.
-    assert_eq!(tr(ar, "About WordKu"), "حول WordKu");
+    // The catalogs name the app WordCraft; the interface says Warkah, in Arabic too.
+    assert_eq!(tr(ar, "About Warkah"), "حول Warkah");
     assert_eq!(tr(ar, "Password:"), "كلمة المرور:");
     // A two-line ribbon label keeps its two lines.
     assert_eq!(tr(ar, "Table of\nContents"), "جدول\nالمحتويات");

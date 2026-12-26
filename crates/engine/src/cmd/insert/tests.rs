@@ -534,7 +534,7 @@ fn cover() -> serde_json::Value {
 fn cover_file(name: &str, text: &str) -> String {
     static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!("wordku-cover-test-{}-{n}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("warkah-cover-test-{}-{n}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join(format!("{name}.docx"));
     crate::io::save_path(&path, &warkah_doc::Document::from_text(text)).unwrap();

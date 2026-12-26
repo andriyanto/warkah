@@ -68,7 +68,7 @@ pub fn tool_definitions() -> Value {
         tool(
             "list_commands",
             "List commands",
-            "Every WordKu command: id, label, ribbon location, shortcut and params. Filter with `query`.",
+            "Every Warkah command: id, label, ribbon location, shortcut and params. Filter with `query`.",
             obj(json!({"query": s("Case-insensitive filter on id/label/location")}), &[]),
             true
         ),
@@ -163,8 +163,8 @@ pub fn tool_definitions() -> Value {
             obj(json!({}), &[]),
             true
         ),
-        tool("parity", "Feature parity", "WordKu's command coverage of the word-processor feature catalog.", obj(json!({}), &[]), true),
-        tool("screenshot", "Screenshot app", "Screenshot of the whole WordKu window (desktop app only).", obj(json!({}), &[]), true),
+        tool("parity", "Feature parity", "Warkah's command coverage of the word-processor feature catalog.", obj(json!({}), &[]), true),
+        tool("screenshot", "Screenshot app", "Screenshot of the whole Warkah window (desktop app only).", obj(json!({}), &[]), true),
         tool(
             "click",
             "Click",
@@ -189,7 +189,7 @@ pub fn tool_definitions() -> Value {
         tool(
             PERMISSION_TOOL,
             "Ask permission",
-            "For the program that runs the agent, not for the agent: asks the person at WordKu's AI Agent pane whether a tool of that program may be used (Claude Code's --permission-prompt-tool). Do not call it yourself.",
+            "For the program that runs the agent, not for the agent: asks the person at Warkah's AI Agent pane whether a tool of that program may be used (Claude Code's --permission-prompt-tool). Do not call it yourself.",
             obj(json!({"tool_name": s("The tool that asks"), "input": {"type": "object", "description": "What it was asked to do"}}), &["tool_name"]),
             true
         ),
@@ -208,7 +208,7 @@ fn ask_permission(b: &mut dyn Backend, a: &Value) -> ToolResult {
     let Some(tool) = a.get("tool_name").and_then(Value::as_str).filter(|t| !t.is_empty()) else { return deny("no tool was named") };
     let input = a.get("input").filter(|i| i.is_object()).cloned().unwrap_or_else(|| json!({}));
     if !b.has_ui() {
-        return deny("there is no one to ask: this needs the WordKu app's AI Agent pane");
+        return deny("there is no one to ask: this needs the Warkah app's AI Agent pane");
     }
     match b.call("agent.permission", json!({"tool": tool, "input": input})) {
         Ok(answer) if answer.get("allow").and_then(Value::as_bool) == Some(true) => {

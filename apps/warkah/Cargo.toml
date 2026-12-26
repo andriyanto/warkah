@@ -4,13 +4,13 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish = false
-default-run = "wordku"
-description = "WordKu desktop app"
+default-run = "warkah"
+description = "Warkah desktop app"
 
-# The program is `wordku` (`wordku.exe`); the package keeps its name, so `cargo run -p warkah`
+# The program is `warkah` (`warkah.exe`); the package keeps its name, so `cargo run -p warkah`
 # still builds and starts it.
 [[bin]]
-name = "wordku"
+name = "warkah"
 path = "src/main.rs"
 
 [lints]

@@ -5,33 +5,33 @@
 //! the menus, ribbon, shortcuts, control channel and MCP all reach the same behaviour.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
-/// The GitHub repository the next releases come from: the only place WordKu looks for a newer
-/// version, and the page Download opens. WordKu is its own project (it started from WordCraft),
+/// The GitHub repository the next releases come from: the only place Warkah looks for a newer
+/// version, and the page Download opens. Warkah is its own project (it started from WordCraft),
 /// so that is its own repository, not the one the update module lists for the Craft App Suite.
-/// WordKu's next version is called Warkah and is published in a repository of its own. 2.1 is the
-/// last release in `andriyanto/wordku-release` ([`RELEASES_URL`]), and the first that looks here.
+/// Warkah is published in a repository of its own. It was called WordKu up to 2.1.0, whose releases
+/// are in `andriyanto/wordku-release`; 2.1.0 was the first to look for the next version here.
 pub const UPDATE_REPO: &str = "andriyanto/warkah-release";
-/// WordKu's page: its repository.
-pub const REPO_URL: &str = "https://github.com/andriyanto/wordku";
-/// Where the releases called WordKu, up to 2.1, are downloaded.
-pub const RELEASES_URL: &str = "https://github.com/andriyanto/wordku-release/releases";
+/// Warkah's page: its repository.
+pub const REPO_URL: &str = "https://github.com/andriyanto/warkah";
+/// Where the releases are downloaded.
+pub const RELEASES_URL: &str = "https://github.com/andriyanto/warkah-release/releases";
 /// The README's community section, which holds the WhatsApp group's invite. The app links to the
 /// section, not to the invite itself: an invite that is reset (after spam, say) would otherwise
 /// leave every installed copy pointing at a dead link, while the README can be changed at once.
-pub const COMMUNITY_URL: &str = "https://github.com/andriyanto/wordku#komunitas";
+pub const COMMUNITY_URL: &str = "https://github.com/andriyanto/warkah#komunitas";
 /// Questions, ideas and conversation that are not problem reports.
-pub const DISCUSSIONS_URL: &str = "https://github.com/andriyanto/wordku/discussions";
+pub const DISCUSSIONS_URL: &str = "https://github.com/andriyanto/warkah/discussions";
 /// The owner's playlist of video tutorials on YouTube (Help › Video Tutorial).
 pub const VIDEO_TUTORIAL_URL: &str = "https://www.youtube.com/playlist?list=PLd7CRfwocYkk";
 
-/// WordKu as the update module knows it, with its 128 px icon and accent colour: the update
+/// Warkah as the update module knows it, with its 128 px icon and accent colour: the update
 /// prompt shows both, and an AppImage's menu entry gets the icon. Its releases, and who the
 /// prompt says they are by, are this project's ([`UPDATE_REPO`]).
 #[cfg(not(target_arch = "wasm32"))]
 pub const UPDATE_APP: warkah_update::app::App = warkah_update::app::App {
-    // The programs are `wordku` and `wordku-cli`, and release assets are named `wordku-<version>-…`.
-    id: "wordku",
-    name: "WordKu",
+    // The programs are `warkah` and `warkah-cli`, and release assets are named `warkah-<version>-…`.
+    id: "warkah",
+    name: "Warkah",
     tagline: "Writing and document design",
     // No release of this project carried another name: WordCraft's releases are another app's.
     former_ids: &[],

@@ -827,18 +827,18 @@ fn a_formula_block_survives_save_and_open() {
     assert_eq!(formula_lines(&back), ["L≔6", "q≔2", ""]);
 }
 
-/// Copied into another WordKu, a formula block is still a formula block.
+/// Copied into another Warkah, a formula block is still a formula block.
 #[test]
-fn a_formula_copied_into_another_wordku_is_still_one() {
+fn a_formula_copied_into_another_warkah_is_still_one() {
     let mut a = session();
     a.run("insert.formula", &json!({})).unwrap();
     a.run("equation.type", &json!({"text": "L:=6"})).unwrap();
     a.run("equation.exit", &json!({})).unwrap();
     a.run("select.all", &json!({})).unwrap();
     let copy = a.run("edit.copy", &json!({})).unwrap();
-    let wordku = copy["wordku"].as_str().expect("a formula is copied whole").to_string();
+    let warkah = copy["warkah"].as_str().expect("a formula is copied whole").to_string();
     let mut b = session();
-    b.run("edit.paste", &json!({"text": "L≔6", "wordku": wordku})).unwrap();
+    b.run("edit.paste", &json!({"text": "L≔6", "warkah": warkah})).unwrap();
     let at = b.doc.para_paths(warkah_doc::StoryRef::Body).iter().find_map(|p| formula::formula_in(&b, p));
     assert!(at.is_some(), "{:?}", formula_lines(&b));
 }

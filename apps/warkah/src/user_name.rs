@@ -1,4 +1,4 @@
-//! The name of the person signed in to the computer, as WordKu's default user name: new comments
+//! The name of the person signed in to the computer, as Warkah's default user name: new comments
 //! and tracked changes are recorded under it, and its initials show in the title bar. A name the
 //! person typed in File › Options › General is kept and wins over this one.
 //!
@@ -18,9 +18,9 @@ pub fn system() -> Option<String> {
     warkah_engine::cmd::file::normalize_author(&name).ok()
 }
 
-/// Replaces WordKu's built-in user name with the system's. A name of the person's own (typed in
+/// Replaces Warkah's built-in user name with the system's. A name of the person's own (typed in
 /// File › Options and saved) stays, and so does one they cleared on purpose (#4368). Earlier
-/// versions saved the built-in name with the preferences, so a saved "WordKu User" counts as
+/// versions saved the built-in name with the preferences, so a saved "Warkah User" counts as
 /// built-in too.
 pub fn apply(author: &mut String, system: Option<String>) {
     if author == Session::DEFAULT_AUTHOR
@@ -67,7 +67,7 @@ fn full_name() -> Option<String> {
 }
 
 /// The sign-in screen's display name, when its last account (`DOMAIN\name` in
-/// `LastLoggedOnSAMUser`) is the one running WordKu: on a shared computer, someone else's name
+/// `LastLoggedOnSAMUser`) is the one running Warkah: on a shared computer, someone else's name
 /// must not be taken.
 #[cfg_attr(not(any(target_os = "windows", test)), allow(dead_code))]
 fn windows_display(sam: &str, display: &str, login: &str) -> Option<String> {

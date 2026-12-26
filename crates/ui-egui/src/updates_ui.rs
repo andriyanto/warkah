@@ -11,7 +11,7 @@
 //! `CheckResultDialog`); what is left out is its self-update (`updater::Updater`).
 //!
 //! **The Microsoft Store's copy never asks GitHub.** The Store updates it, so there is no check at
-//! startup, and both Help buttons open WordKu's page in the Store (`WordApp::set_store_page`).
+//! startup, and both Help buttons open Warkah's page in the Store (`WordApp::set_store_page`).
 
 use crate::WordApp;
 
@@ -69,7 +69,7 @@ pub(crate) struct Runtime {
     #[cfg(not(target_arch = "wasm32"))]
     repaint: Option<egui::Context>,
     pub(crate) manual_window_open: bool,
-    /// WordKu's page in the Microsoft Store, in the copy the Store installed.
+    /// Warkah's page in the Microsoft Store, in the copy the Store installed.
     store_page: Option<&'static str>,
     #[cfg(target_arch = "wasm32")]
     pub(crate) status_message: Option<String>,
@@ -124,7 +124,7 @@ fn running_version() -> String {
 
 /// The page Help ▸ Download Latest… opens: the front page of the repository the next releases
 /// come from. (Not its release list, which is empty until Warkah's first release: the front page
-/// says where WordKu is until then, and lists the newest release after it.)
+/// says where Warkah is until then, and lists the newest release after it.)
 pub(crate) fn download_page() -> String {
     format!("https://github.com/{}", crate::UPDATE_REPO)
 }
@@ -230,7 +230,7 @@ impl Runtime {
             Ok(None) if requested => self.status = Status::UpToDate,
             Ok(None) => {}
             Err(e) => {
-                log::warn!("WordKu update check failed: {e}");
+                log::warn!("Warkah update check failed: {e}");
                 if requested {
                     self.status = Status::Failed(e);
                 }
@@ -403,7 +403,7 @@ mod tests {
     use std::sync::Arc;
 
     /// Updates come from this project's own releases, never from the Craft App Suite's
-    /// repository, and are WordKu's own (its own asset names).
+    /// repository, and are Warkah's own (its own asset names).
     #[test]
     fn updates_come_from_this_projects_own_repository() {
         let (app, suite) = (crate::UPDATE_APP, warkah_update::suite::WORDCRAFT);
@@ -411,15 +411,15 @@ mod tests {
         assert_eq!(app.releases_url(), "https://github.com/andriyanto/warkah-release/releases");
         assert_ne!(app.repo, suite.repo);
         assert_ne!(app.developer, suite.developer);
-        // WordKu is its own app: its own asset names, not WordCraft's.
-        assert_eq!((app.id, app.name), ("wordku", "WordKu"));
+        // Warkah is its own app: its own asset names, not WordCraft's.
+        assert_eq!((app.id, app.name), ("warkah", "Warkah"));
         assert_ne!(app.id, suite.id);
         assert_eq!(download_page(), "https://github.com/andriyanto/warkah-release");
         // The About window still links the releases called WordKu, this one among them.
-        assert_eq!(crate::RELEASES_URL, "https://github.com/andriyanto/wordku-release/releases");
+        assert_eq!(crate::RELEASES_URL, "https://github.com/andriyanto/warkah-release/releases");
     }
 
-    /// WordKu's next version is Warkah, in Warkah's own repository, its files named after it: this
+    /// Warkah's next version is Warkah, in Warkah's own repository, its files named after it: this
     /// copy is offered it, and Download opens that release's page. Until it is published there is
     /// nothing newer.
     #[test]
@@ -595,13 +595,13 @@ mod tests {
     /// both buttons open its Store page.
     #[test]
     fn the_store_copy_never_checks_for_a_release_and_opens_the_store() {
-        let store = "https://apps.microsoft.com/detail/9N821WJWN3VZ";
+        let store = "https://apps.microsoft.com/detail/9PJCKBZF2HKK";
         let mut app = WordApp::new(warkah_engine::Session::new(warkah_doc::Document::new()), crate::Services::default());
         let asked = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let seen = asked.clone();
         app.updates_rt.source = Some(Arc::new(move || {
             seen.store(true, std::sync::atomic::Ordering::SeqCst);
-            Ok(Some(release("https://github.com/andriyanto/wordku-release/releases/tag/v99.0.0")))
+            Ok(Some(release("https://github.com/andriyanto/warkah-release/releases/tag/v99.0.0")))
         }));
         app.set_startup_update_check(true);
         app.set_store_page(store);

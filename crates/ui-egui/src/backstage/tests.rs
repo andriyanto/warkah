@@ -1265,7 +1265,7 @@ fn export_offers_the_cover_page_as_a_template_in_the_users_cover_folder() {
     let shown: std::rc::Rc<std::cell::RefCell<Vec<(crate::FileDialogRequest, std::sync::mpsc::Sender<crate::FileDialogAnswer>)>>> =
         Default::default();
     let log = shown.clone();
-    let dir = std::env::temp_dir().join(format!("wordku-backstage-cover-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("warkah-backstage-cover-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let own = dir.join("Cover Pages");
     std::fs::create_dir_all(&own).unwrap();

@@ -7,7 +7,7 @@ name: Windows ARM64
 
 # Nightly on main and on pushes to `release` (dependency and runner-image drift shows up within a
 # day, and always before a release ships), on PRs that change the Windows packaging itself, and on
-# request (the artifact `wordku-windows-arm64` is the build to try on a device).
+# request (the artifact `warkah-windows-arm64` is the build to try on a device).
 on:
   schedule:
     - cron: "13 6 * * *"
@@ -52,7 +52,7 @@ jobs:
           fi
           echo "rev=$rev" >> "$GITHUB_OUTPUT"
 
-      # The fonts WordKu embeds, the proofing data and the interface translations, at the
+      # The fonts Warkah embeds, the proofing data and the interface translations, at the
       # commit wordku-support.rev pins (andriyanto/warkah-support, called wordku-support until 26 December 2026).
       - name: Check out wordku-support
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -98,7 +98,7 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: wordku-windows-arm64
+          name: warkah-windows-arm64
           path: dist/release/*
           if-no-files-found: error
 
@@ -110,7 +110,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: wordku-windows-arm64
+          name: warkah-windows-arm64
           path: dist
 
       - name: Install the MSI, check it, run it, uninstall it
@@ -121,7 +121,7 @@ jobs:
           if (-not $msi) { throw 'no MSI in the artifact' }
           $msi = $msi.FullName
           # The installer's default: for the current user, no admin rights.
-          $dir = Join-Path $env:LOCALAPPDATA 'Programs\Produktivitas\WordKu'
+          $dir = Join-Path $env:LOCALAPPDATA 'Programs\Produktivitas\Warkah'
 
           function Invoke-Msi([string[]] $Arguments) {
             $p = Start-Process msiexec.exe -ArgumentList $Arguments -Wait -PassThru
@@ -133,7 +133,7 @@ jobs:
 
           # Each program must be an ARM64 Windows executable: the PE header's machine field is
           # 0xAA64 (IMAGE_FILE_MACHINE_ARM64).
-          foreach ($name in 'wordku.exe', 'wordku-cli.exe') {
+          foreach ($name in 'warkah.exe', 'warkah-cli.exe') {
             $exe = Join-Path $dir $name
             if (-not (Test-Path $exe)) { Get-ChildItem $dir -ErrorAction SilentlyContinue; throw "$name is not in $dir" }
             $bytes = [System.IO.File]::ReadAllBytes($exe)
@@ -144,14 +144,14 @@ jobs:
           }
 
           # The CLI runs natively and lists its commands.
-          $cli = Join-Path $dir 'wordku-cli.exe'
+          $cli = Join-Path $dir 'warkah-cli.exe'
           $out = & $cli commands
-          if ($LASTEXITCODE -ne 0) { throw "wordku-cli commands exited $LASTEXITCODE" }
+          if ($LASTEXITCODE -ne 0) { throw "warkah-cli commands exited $LASTEXITCODE" }
           $count = @($out).Count
-          if ($count -lt 100) { throw "wordku-cli commands listed only $count lines" }
-          Write-Output "wordku-cli lists $count commands"
+          if ($count -lt 100) { throw "warkah-cli commands listed only $count lines" }
+          Write-Output "warkah-cli lists $count commands"
 
           $code = Invoke-Msi @('/x', "`"$msi`"", '/qn')
           if ($code -ne 0) { throw "msiexec /x exited $code" }
-          if (Test-Path (Join-Path $dir 'wordku.exe')) { throw 'wordku.exe is still there after uninstalling' }
+          if (Test-Path (Join-Path $dir 'warkah.exe')) { throw 'warkah.exe is still there after uninstalling' }
           Write-Output 'uninstalled'

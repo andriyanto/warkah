@@ -3,7 +3,7 @@
 # exports VERSION and NFPM_ARCH.
 #
 #   nfpm package -f packaging/linux/nfpm.yaml -p deb -t dist/release/
-name: wordku
+name: warkah
 arch: ${NFPM_ARCH}
 platform: linux
 version: ${VERSION}
@@ -14,13 +14,13 @@ section: graphics
 priority: optional
 maintainer: ${WORDCRAFT_MAINTAINER}
 vendor: andriyanto
-homepage: https://github.com/andriyanto/wordku
+homepage: https://github.com/andriyanto/warkah
 license: GPL-3.0-or-later
 description: |-
   Open-source, native word processor that works the way Word users expect.
   The ribbon, styles, tables, track changes, references and mail merge; reads
   and writes .docx, opens .odt, .rtf, .html, .md and .txt, and exports PDF.
-  Includes wordku-cli, a headless converter and command runner.
+  Includes warkah-cli, a headless converter and command runner.
 
 # The binaries link only glibc and libgcc_s directly. Windowing (X11/Wayland, xkbcommon) and the
 # GPU (Vulkan, EGL/GL) are loaded at runtime, so they are dependencies/recommendations here
@@ -63,11 +63,11 @@ overrides:
       - espeak-ng
 
 contents:
-  - src: ${STAGE}/usr/bin/wordku
-    dst: /usr/bin/wordku
+  - src: ${STAGE}/usr/bin/warkah
+    dst: /usr/bin/warkah
     file_info: { mode: 0755 }
-  - src: ${STAGE}/usr/bin/wordku-cli
-    dst: /usr/bin/wordku-cli
+  - src: ${STAGE}/usr/bin/warkah-cli
+    dst: /usr/bin/warkah-cli
     file_info: { mode: 0755 }
   # Named one by one rather than as a tree of /usr/share: a tree would also own shared directories
   # such as /usr/share/mime, which openSUSE's filesystem package owns with other modes, and RPM
@@ -81,11 +81,11 @@ contents:
   - src: ${STAGE}/usr/share/icons/hicolor/
     dst: /usr/share/icons/hicolor/
     type: tree
-  - src: ${STAGE}/usr/share/doc/wordku/
-    dst: /usr/share/doc/wordku/
+  - src: ${STAGE}/usr/share/doc/warkah/
+    dst: /usr/share/doc/warkah/
   # Insert › Cover Page's templates.
-  - src: ${STAGE}/usr/share/wordku/covers/
-    dst: /usr/share/wordku/covers/
+  - src: ${STAGE}/usr/share/warkah/covers/
+    dst: /usr/share/warkah/covers/
     type: tree
 
 scripts:

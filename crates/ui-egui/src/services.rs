@@ -71,9 +71,9 @@ pub struct Services {
     /// programs keep the formatting (#1523); an empty one isn't offered. `true` when the text and
     /// HTML are there; otherwise the copy's text goes through egui as usual.
     pub set_clipboard_rich: Option<Box<dyn Fn(&RichCopy<'_>) -> bool>>,
-    /// Desktop: another WordKu's copy of pictures or shapes on the system clipboard (what it put
-    /// as [`RichCopy::wordku`]), if any and not too large.
-    pub clipboard_wordku: Option<Box<dyn Fn() -> Option<String>>>,
+    /// Desktop: another Warkah's copy of pictures or shapes on the system clipboard (what it put
+    /// as [`RichCopy::warkah`]), if any and not too large.
+    pub clipboard_warkah: Option<Box<dyn Fn() -> Option<String>>>,
     /// Desktop: the RTF on the system clipboard, where the platform offers it (#687).
     pub clipboard_rtf: Option<Box<dyn Fn() -> Option<String>>>,
     /// Desktop: the names of the formats on the system clipboard (MIME types, Windows format
@@ -109,7 +109,7 @@ pub struct Services {
     pub cover_dirs: Vec<std::path::PathBuf>,
     /// AI Agent: opens the control channel the agent reaches the document through (desktop).
     pub agent_channel: Option<crate::agent::OpenChannel>,
-    /// AI Agent: `wordku-cli`, whose `mcp --connect` is the MCP server Claude Code is given.
+    /// AI Agent: `warkah-cli`, whose `mcp --connect` is the MCP server Claude Code is given.
     pub agent_cli: Option<std::path::PathBuf>,
     /// AI Agent: the folder its configuration files are written to, and Claude Code runs in.
     pub agent_dir: Option<std::path::PathBuf>,
@@ -140,6 +140,6 @@ pub struct RichCopy<'a> {
     /// reads a pasted equation from (#1297).
     pub mathml: &'a str,
     /// A copy holding pictures or shapes as a Word XML document (else empty), in a format of
-    /// WordKu's own, so another WordKu pastes them whole: HTML carries pictures but not shapes.
-    pub wordku: &'a str,
+    /// Warkah's own, so another Warkah pastes them whole: HTML carries pictures but not shapes.
+    pub warkah: &'a str,
 }

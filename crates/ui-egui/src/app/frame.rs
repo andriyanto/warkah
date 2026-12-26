@@ -34,7 +34,7 @@ impl WordApp {
         };
         let text = crate::i18n::fmt(
             crate::tl!(
-                "WordKu closed unexpectedly while opening {files}. The file may be damaged: open it again only if you trust it. Documents that weren't saved are in File › Recover."
+                "Warkah closed unexpectedly while opening {files}. The file may be damaged: open it again only if you trust it. Documents that weren't saved are in File › Recover."
             ),
             &[("files", &names)],
         );

@@ -14,7 +14,7 @@ fn stream_lines_become_events() {
         parse_line(r#"{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"input_json_delta","partial_json":"{"}}}"#)
             .is_empty()
     );
-    let message = r#"{"type":"assistant","parent_tool_use_id":null,"message":{"content":[{"type":"text","text":"Hello"},{"type":"tool_use","name":"mcp__wordku__execute","input":{}},{"type":"text","text":"Done"}]}}"#;
+    let message = r#"{"type":"assistant","parent_tool_use_id":null,"message":{"content":[{"type":"text","text":"Hello"},{"type":"tool_use","name":"mcp__warkah__execute","input":{}},{"type":"text","text":"Done"}]}}"#;
     assert_eq!(parse_line(message), [Event::Text("Hello\n\nDone".into())]);
     assert!(parse_line(r#"{"type":"assistant","parent_tool_use_id":"toolu_1","message":{"content":[{"type":"text","text":"inner"}]}}"#).is_empty());
     assert!(parse_line(r#"{"type":"assistant","message":{"content":[{"type":"tool_use","name":"x","input":{}}]}}"#).is_empty());
@@ -54,7 +54,7 @@ fn stream_lines_become_events() {
 fn a_request_is_answered_and_changes_wait_to_be_allowed() {
     use std::os::unix::fs::PermissionsExt;
     use std::sync::mpsc::Sender;
-    let dir = std::env::temp_dir().join(format!("wordku-agent-test-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("warkah-agent-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     // The script: what it was started with, then an answer in Claude Code's format once the
@@ -129,7 +129,7 @@ echo '{{"type":"result","subtype":"success","is_error":false,"result":"The title
     assert!(crate::widgets::enabled(&app, "ui.agentStop"), "a request is being answered");
     assert_eq!(entries(&app), [Entry::User("Make the title bold".into())]);
     until(&mut app, &|a| a.agent.session.as_deref() == Some("s-1") && a.agent.writing == "Work");
-    // It was started as documented, with WordKu's MCP server and nothing in an argument that
+    // It was started as documented, with Warkah's MCP server and nothing in an argument that
     // needs quoting.
     let args = std::fs::read_to_string(dir.join("args")).unwrap();
     for part in [
@@ -138,8 +138,8 @@ echo '{{"type":"result","subtype":"success","is_error":false,"result":"The title
         "--verbose",
         "--mcp-config",
         "--strict-mcp-config",
-        "--allowedTools mcp__wordku",
-        "--permission-prompt-tool mcp__wordku__ask_permission",
+        "--allowedTools mcp__warkah",
+        "--permission-prompt-tool mcp__warkah__ask_permission",
         "--append-system-prompt-file",
     ] {
         assert!(args.contains(part), "{part} in {args}");
@@ -148,8 +148,8 @@ echo '{{"type":"result","subtype":"success","is_error":false,"result":"The title
     assert!(!args.contains("--model"), "the model is Claude Code's own choice until one is picked");
     assert_eq!(std::fs::read_to_string(dir.join("prompt")).unwrap(), "Make the title bold");
     let config: Value = serde_json::from_str(&std::fs::read_to_string(dir.join("work").join("mcp.json")).unwrap()).unwrap();
-    assert_eq!(config["mcpServers"]["wordku"]["args"], json!(["mcp", "--connect", "127.0.0.1:45678"]));
-    assert_eq!(config["mcpServers"]["wordku"]["env"]["WORDCRAFT_CONTROL_REPLY_SECS"], "1800");
+    assert_eq!(config["mcpServers"]["warkah"]["args"], json!(["mcp", "--connect", "127.0.0.1:45678"]));
+    assert_eq!(config["mcpServers"]["warkah"]["env"]["WORDCRAFT_CONTROL_REPLY_SECS"], "1800");
 
     // What it asks of the document, as the MCP server would.
     let tx = requests.borrow().clone().expect("the channel was opened");
@@ -263,7 +263,7 @@ echo '{{"type":"result","subtype":"success","is_error":false,"result":"The title
 #[test]
 fn attached_files_go_with_the_request() {
     use std::os::unix::fs::PermissionsExt;
-    let dir = std::env::temp_dir().join(format!("wordku-agent-files-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("warkah-agent-files-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let script = dir.join("claude");
@@ -434,7 +434,7 @@ fn a_long_text_of_the_agents_is_typed_into_the_document() {
 #[test]
 fn enter_sends_and_shift_enter_starts_a_line() {
     use egui_kittest::kittest::Queryable;
-    let dir = std::env::temp_dir().join(format!("wordku-agent-box-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("warkah-agent-box-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let picture = dir.join("plan.png");
@@ -479,13 +479,13 @@ fn enter_sends_and_shift_enter_starts_a_line() {
 }
 
 /// After Sign In… the pane sees by itself that Claude Code got signed in (in its terminal and
-/// the browser, out of WordKu's sight): no click on Check is needed for Sign Out to show. It
+/// the browser, out of Warkah's sight): no click on Check is needed for Sign Out to show. It
 /// stops looking once it is signed in.
 #[cfg(unix)]
 #[test]
 fn the_pane_sees_a_sign_in_without_being_asked() {
     use std::os::unix::fs::PermissionsExt;
-    let dir = std::env::temp_dir().join(format!("wordku-agent-signin-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("warkah-agent-signin-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     // Claude Code as it answers `auth status`: signed out until the sign-in is done.
@@ -540,7 +540,7 @@ fn the_pane_sees_a_sign_in_without_being_asked() {
 fn sign_in_and_sign_out_are_a_switch_on_the_ribbon() {
     use crate::widgets::enabled;
     use std::os::unix::fs::PermissionsExt;
-    let dir = std::env::temp_dir().join(format!("wordku-agent-switch-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("warkah-agent-switch-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     // Claude Code: signed in while the file is there; `auth logout` removes it.
@@ -596,7 +596,7 @@ fn sign_in_and_sign_out_are_a_switch_on_the_ribbon() {
 fn the_pane_asks_for_an_account_before_it_offers_the_box() {
     use egui_kittest::kittest::Queryable;
     use std::os::unix::fs::PermissionsExt;
-    let dir = std::env::temp_dir().join(format!("wordku-agent-key-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("warkah-agent-key-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     // Claude Code: says which key it was given, then answers.
@@ -675,7 +675,7 @@ fn the_pane_asks_for_an_account_before_it_offers_the_box() {
     assert_eq!(entries(h.state()), [Entry::User("Hello".into()), Entry::Agent("Hello.".into())]);
     assert!(!format!("{:?}", entries(h.state())).contains(key));
 
-    // The answer can be reported: WordKu's discussions open, with nothing of the conversation.
+    // The answer can be reported: Warkah's discussions open, with nothing of the conversation.
     h.run_steps(2);
     h.get_by_label("Report an Answer…").click();
     h.step();
@@ -934,7 +934,7 @@ fn the_pane_shows_the_tokens_a_request_used() {
 #[allow(clippy::cognitive_complexity)]
 #[test]
 fn a_presentation_is_given_to_the_user_to_save_and_open() {
-    let dir = std::env::temp_dir().join(format!("wordku-agent-slides-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("warkah-agent-slides-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let opened: std::rc::Rc<std::cell::RefCell<Vec<PathBuf>>> = Default::default();

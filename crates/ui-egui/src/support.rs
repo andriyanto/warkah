@@ -1,4 +1,4 @@
-//! About › Dukungan (Help › Dukungan): how to support WordKu's development. WordKu is free; a
+//! About › Dukungan (Help › Dukungan): how to support Warkah's development. Warkah is free; a
 //! contribution is voluntary and goes to its developer by the e-wallets he named. The text is
 //! the owner's, in Indonesian (the wallets are Indonesian ones); it is his to change.
 //!
@@ -16,9 +16,9 @@ pub const ACCOUNT_NAME: &str = "Andri Yanto";
 /// The page: what a contribution is for, the wallets with a button that copies each number, and
 /// the name they are in.
 pub(crate) fn support_ui(ui: &mut Ui) {
-    ui.label(RichText::new(tl!("Dukung pengembangan WordKu")).font(crate::theme::semibold(18.0)));
+    ui.label(RichText::new(tl!("Dukung pengembangan Warkah")).font(crate::theme::semibold(18.0)));
     ui.add_space(4.0);
-    ui.label(tl!("WordKu gratis digunakan. Jika bermanfaat, Anda dapat mendukung pengembangnya secara sukarela."));
+    ui.label(tl!("Warkah gratis digunakan. Jika bermanfaat, Anda dapat mendukung pengembangnya secara sukarela."));
     ui.add_space(8.0);
     // The wallets' names are shown as they are in every language, but go through the catalog
     // like all interface text.
@@ -54,8 +54,8 @@ mod tests {
             .build_ui(super::support_ui);
         h.run_steps(2);
         for text in [
-            "Dukung pengembangan WordKu",
-            "WordKu gratis digunakan. Jika bermanfaat, Anda dapat mendukung pengembangnya secara sukarela.",
+            "Dukung pengembangan Warkah",
+            "Warkah gratis digunakan. Jika bermanfaat, Anda dapat mendukung pengembangnya secara sukarela.",
             "GoPay:",
             "DANA:",
             "a.n. Andri Yanto",
@@ -89,7 +89,7 @@ mod tests {
             a,
         );
         h.run_steps(4);
-        assert!(h.query_by_label("Dukung pengembangan WordKu").is_some(), "the page shows");
+        assert!(h.query_by_label("Dukung pengembangan Warkah").is_some(), "the page shows");
         assert!(h.query_all_by_label("Dukungan").next().is_some(), "the tab is there");
         assert!(h.query_by_label("Contributors").is_some(), "beside the other tabs");
     }
@@ -115,7 +115,7 @@ mod tests {
         for store in [false, true] {
             let mut a = crate::WordApp::new(warkah_engine::Session::new(warkah_doc::Document::new()), Default::default());
             if store {
-                a.set_store_page("https://apps.microsoft.com/detail/9N821WJWN3VZ");
+                a.set_store_page("https://apps.microsoft.com/detail/9PJCKBZF2HKK");
             }
             a.ui.language = "en".into();
             a.run("ui.tab", serde_json::json!({"tab": "Help"})).unwrap();
@@ -134,7 +134,7 @@ mod tests {
             h.state_mut().run("ui.dialog", serde_json::json!({"name": "support"})).unwrap();
             h.run_steps(4);
             assert!(h.query_by_label("Contributors").is_some(), "About is open");
-            assert_eq!(h.query_by_label("Dukung pengembangan WordKu").is_some(), !store, "the page, store: {store}");
+            assert_eq!(h.query_by_label("Dukung pengembangan Warkah").is_some(), !store, "the page, store: {store}");
             assert_eq!(h.query_all_by_label("Dukungan").count(), usize::from(!store), "the tab, store: {store}");
             assert_eq!(h.query_all_by_label("085110534589").count(), if store { 0 } else { 2 });
         }

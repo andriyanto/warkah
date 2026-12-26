@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- WordKu for the Microsoft Store. @VERSION@ is major.minor.patch from Cargo.toml (the fourth part
+<!-- Warkah for the Microsoft Store. @VERSION@ is major.minor.patch from Cargo.toml (the fourth part
      must stay 0); @ARCH@ is x64 or arm64. Name, Publisher and PublisherDisplayName are assigned by
      Partner Center (Product identity) and must match it exactly. -->
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
          xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
          xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
          IgnorableNamespaces="uap rescap">
-  <Identity Name="AndriYanto.WordKu"
+  <Identity Name="AndriYanto.Warkah"
             Publisher="CN=7D79760E-39CC-4AD2-9E33-EBEBF2CB8C99"
             Version="@VERSION@.0"
             ProcessorArchitecture="@ARCH@" />
   <Properties>
-    <DisplayName>WordKu</DisplayName>
+    <DisplayName>Warkah</DisplayName>
     <PublisherDisplayName>Andri Yanto</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
@@ -23,8 +23,8 @@
     <Resource Language="id-id" />
   </Resources>
   <Applications>
-    <Application Id="WordKu" Executable="wordku.exe" EntryPoint="Windows.FullTrustApplication">
-      <uap:VisualElements DisplayName="WordKu"
+    <Application Id="Warkah" Executable="warkah.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="Warkah"
                           Description="Write and design documents; open and save Word files."
                           BackgroundColor="transparent"
                           Square150x150Logo="Assets\Square150x150Logo.png"

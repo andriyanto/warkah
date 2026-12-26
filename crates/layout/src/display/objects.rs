@@ -553,7 +553,7 @@ pub(super) fn object_draws(o: &InlineObject, rect: Rect, outer: Spin, alpha: f32
                 // A Drawing Canvas: its background and outline, then its members clipped to its
                 // frame, all inside its turn.
                 Some(c) => {
-                    // A WordKu canvas's millimetre paper, on screen only, behind its drawing.
+                    // A Warkah canvas's millimetre paper, on screen only, behind its drawing.
                     let mut items = match c.grid.filter(|g| g.show && opts.placeholders) {
                         Some(g) => canvas_grid(rect, &g),
                         None => Vec::new(),

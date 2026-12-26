@@ -1,4 +1,4 @@
-//! `wordku-cli transcribe`: what is said in an audio file, as text, worked out on this computer.
+//! `warkah-cli transcribe`: what is said in an audio file, as text, worked out on this computer.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -40,7 +40,7 @@ fn megabytes(bytes: u64) -> String {
 /// Fetches the model's files with the update crate's download: resumed where it stopped,
 /// through the system's proxy, and checked against the pinned SHA-256 before it is kept.
 fn download(spec: &models::Spec, root: &Path) -> Result<PathBuf, String> {
-    let http = warkah_update::Http::new(&format!("WordKu/{}", env!("CARGO_PKG_VERSION")))?;
+    let http = warkah_update::Http::new(&format!("Warkah/{}", env!("CARGO_PKG_VERSION")))?;
     let stop = warkah_update::http::Stop::default();
     eprintln!("Downloading {} ({}) from huggingface.co/{} …", spec.name, megabytes(spec.size()), spec.repository);
     let mut shown = u64::MAX;

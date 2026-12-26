@@ -1,11 +1,11 @@
-//! A reader that closes stdout early (`wordku-cli commands --json | head`) must end the CLI
+//! A reader that closes stdout early (`warkah-cli commands --json | head`) must end the CLI
 //! quietly with exit 0, never with a panic (#508).
 
 use std::io::{Read, Write};
 use std::process::{Command, Stdio};
 
 fn cli() -> Command {
-    Command::new(env!("CARGO_BIN_EXE_wordku-cli"))
+    Command::new(env!("CARGO_BIN_EXE_warkah-cli"))
 }
 
 #[test]

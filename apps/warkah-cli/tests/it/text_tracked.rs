@@ -1,9 +1,9 @@
-//! #866: `wordku-cli text` omits tracked deletions (it does not go through `document.text`).
+//! #866: `warkah-cli text` omits tracked deletions (it does not go through `document.text`).
 
 use std::process::Command;
 
 fn cli() -> Command {
-    Command::new(env!("CARGO_BIN_EXE_wordku-cli"))
+    Command::new(env!("CARGO_BIN_EXE_warkah-cli"))
 }
 
 #[test]

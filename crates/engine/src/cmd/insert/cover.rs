@@ -1,6 +1,6 @@
 //! Insert › Cover Page: a title page in a section of its own at the start of the document, taken
 //! from a cover template: a one-page .docx (or .dotx) in one of the cover folders (the ones
-//! WordKu installs, and the user's own). It is on the document's paper with the template's
+//! Warkah installs, and the user's own). It is on the document's paper with the template's
 //! margins, shows no header, footer or page number, and the pages after it are numbered from 1.
 //!
 //! Insert › Blank Page puts empty pages of the same kind after the cover (at the top without one),
