@@ -73,7 +73,7 @@ pub fn adopt_old_bookkeeping(doc: &mut warkah_doc::Document) {
 pub const GLOSSARY_CONTENT_TYPE: &str = "application/vnd.openxmlformats-officedocument.wordprocessingml.document.glossary+xml";
 /// `Document::passthrough` key: a fingerprint of `Document::glossary` as read, so a save can tell
 /// an untouched glossary (written back verbatim) from an edited one (written from the model).
-/// Not a package part: WordCraft's own bookkeeping.
+/// Not a package part: Warkah's own bookkeeping.
 pub const GLOSSARY_READ: &str = "warkah:glossary.read";
 /// Most building blocks read from one glossary.
 pub const MAX_GLOSSARY_ENTRIES: usize = 10_000;
@@ -104,7 +104,7 @@ pub fn glossary_fingerprint(glossary: &[warkah_doc::BuildingBlock]) -> String {
 pub const VBA_PROJECT_PART: &str = "word/vbaProject.bin";
 /// `Document::passthrough` key listing the parts the project relates to (VBA data, signatures…),
 /// one `relationship type \t part name \t content type` line each; each part's bytes are kept
-/// under its part name. Not a package part: WordCraft's own bookkeeping.
+/// under its part name. Not a package part: Warkah's own bookkeeping.
 pub const VBA_RELATED: &str = "warkah:vbaProject.related";
 /// Most parts we carry along with a macro project.
 pub const MAX_VBA_RELATED: usize = 64;
@@ -112,7 +112,7 @@ pub const MAX_VBA_RELATED: usize = 64;
 /// `Document::passthrough` key listing the parts that objects read from a file refer to (charts,
 /// SmartArt diagrams, OLE objects: see `warkah_doc::graphic::Embedded`), with their content
 /// types and own relationships, as [`EmbeddedManifest`] lines. Each part's bytes are kept under its
-/// part name. Not a package part: WordCraft's own bookkeeping.
+/// part name. Not a package part: Warkah's own bookkeeping.
 pub const EMBEDDED_PARTS: &str = "warkah:embedded.parts";
 /// The font table kept from a file (read by `Reader::keep_part_tree`), with the fonts it embeds.
 pub const FONT_TABLE_PART: &str = "word/fontTable.xml";
@@ -129,19 +129,19 @@ pub fn font_table_key<V>(parts: &BTreeMap<String, V>) -> Option<&str> {
 /// Their opaque bytes and related parts use the same bounded manifest as embedded objects.
 pub const CUSTOM_XML_ROOTS: &str = "warkah:customXml.roots";
 /// The original `word/settings.xml` when it holds settings the model doesn't (merged into on
-/// save by `write::settings_merge`). Not a package part: WordCraft's own bookkeeping.
+/// save by `write::settings_merge`). Not a package part: Warkah's own bookkeeping.
 pub const SETTINGS_ORIG: &str = "warkah:settings.orig";
 /// Extended properties (`docProps/app.xml`) the model doesn't hold but a save keeps
-/// ([`APP_KEPT_PROPS`]): `name\tvalue` lines. Not a package part: WordCraft's own bookkeeping.
+/// ([`APP_KEPT_PROPS`]): `name\tvalue` lines. Not a package part: Warkah's own bookkeeping.
 pub const APP_KEPT: &str = "warkah:app.kept";
 /// The `docProps/app.xml` properties carried over from the file. Counts (pages, lines,
 /// characters, editing time) and the producing application's version are not: they describe
-/// the file Word saved, not the one WordCraft writes.
+/// the file Word saved, not the one Warkah writes.
 pub const APP_KEPT_PROPS: &[&str] =
     &["Template", "Manager", "Company", "HyperlinkBase", "ScaleCrop", "LinksUpToDate", "SharedDoc", "HyperlinksChanged"];
-/// Parts WordCraft doesn't model, carried verbatim: `owner\ttype\tpart` lines (owner `P` for
+/// Parts Warkah doesn't model, carried verbatim: `owner\ttype\tpart` lines (owner `P` for
 /// the package, `D` for the main document), with their bytes and relationships in the
-/// [`EmbeddedManifest`]. Not a package part: WordCraft's own bookkeeping.
+/// [`EmbeddedManifest`]. Not a package part: Warkah's own bookkeeping.
 pub const UNMODELLED_ROOTS: &str = "warkah:unmodelled.roots";
 /// Most parts we carry along for a file's embedded objects.
 pub const MAX_EMBEDDED_PARTS: usize = 4096;

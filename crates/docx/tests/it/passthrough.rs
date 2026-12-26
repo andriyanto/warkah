@@ -1,5 +1,5 @@
 //! What a save keeps from a Word file beyond the document model (settings: `settings_merge.rs`):
-//! package parts WordCraft doesn't write (carried verbatim),
+//! package parts Warkah doesn't write (carried verbatim),
 //! comment durable ids and UTC dates, localized default styles, latent styles, list identities
 //! and extended properties. Hand-written fixtures (from the spec), no files produced by Word.
 

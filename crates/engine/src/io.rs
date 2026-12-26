@@ -4,7 +4,7 @@ use warkah_doc::Document;
 
 mod safe_save;
 
-/// Formats WordCraft opens.
+/// Formats Warkah opens.
 pub const OPEN_EXTS: &[&str] = &[
     "docx",
     "docm",
@@ -30,7 +30,7 @@ pub const OPEN_EXTS: &[&str] = &[
     "wcraft.json",
     "json",
 ];
-/// Formats WordCraft saves (Save As).
+/// Formats Warkah saves (Save As).
 pub const SAVE_EXTS: &[&str] =
     &["docx", "docm", "dotx", "dotm", "pdf", "txt", "md", "html", "rtf", "odt", "ott", "fodt", "tex", "png", "json", "xml"];
 
@@ -386,7 +386,7 @@ fn looks_like_web_page(bytes: &[u8]) -> bool {
     tag("<!doctype html") || tag("<html")
 }
 
-/// A file whose extension names no format WordCraft knows (`.m3u`, `.log`, `.ini`, none…),
+/// A file whose extension names no format Warkah knows (`.m3u`, `.log`, `.ini`, none…),
 /// opened by what it holds, as Word does: a Word document or RTF file by its signature, a Word
 /// XML Document by its root element, a web page under a Word or RTF name as one
 /// (#2853), any other text through the plain-text import with encoding detection (#569).

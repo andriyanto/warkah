@@ -279,7 +279,7 @@ mod tests {
     /// Organizer copies a style from it into the document and Close goes back.
     #[test]
     fn templates_dialog_attaches_and_organizer_copies() {
-        let dir = std::env::temp_dir().join(format!("wordcraft-ui-templates-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("warkah-ui-templates-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("House.dotx");

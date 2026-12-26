@@ -91,14 +91,14 @@ modules:
           - '  esac'
           - 'fi'
           - 'exec "/app/libexec/cups/${0##*/}" "$@"'
-  - name: wordcraft
+  - name: warkah
     buildsystem: simple
     build-options:
       env:
-        CARGO_HOME: /run/build/wordcraft/cargo
+        CARGO_HOME: /run/build/warkah/cargo
         CARGO_NET_OFFLINE: 'true'
         # The interface translations (the wordku-support source below), embedded by build.rs.
-        CRAFT_I18N_DIR: /run/build/wordcraft/wordku-support
+        CRAFT_I18N_DIR: /run/build/warkah/wordku-support
         CRAFT_I18N_REQUIRED: '1'
     build-commands:
       - cargo --offline build --release --locked -p warkah -p warkah-cli
@@ -126,6 +126,6 @@ modules:
       # keeps the two equal).
       - type: git
         url: https://github.com/andriyanto/warkah-support
-        commit: d8e2566137eec7d89d98e37ca180aae1c0f166ac
+        commit: 1cb3b7f52c9f810aba8e133cd30d5b2430fd2d7f
         dest: wordku-support
       - cargo-sources.json

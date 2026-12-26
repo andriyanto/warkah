@@ -149,7 +149,7 @@ echo '{{"type":"result","subtype":"success","is_error":false,"result":"The title
     assert_eq!(std::fs::read_to_string(dir.join("prompt")).unwrap(), "Make the title bold");
     let config: Value = serde_json::from_str(&std::fs::read_to_string(dir.join("work").join("mcp.json")).unwrap()).unwrap();
     assert_eq!(config["mcpServers"]["warkah"]["args"], json!(["mcp", "--connect", "127.0.0.1:45678"]));
-    assert_eq!(config["mcpServers"]["warkah"]["env"]["WORDCRAFT_CONTROL_REPLY_SECS"], "1800");
+    assert_eq!(config["mcpServers"]["warkah"]["env"]["WARKAH_CONTROL_REPLY_SECS"], "1800");
 
     // What it asks of the document, as the MCP server would.
     let tx = requests.borrow().clone().expect("the channel was opened");

@@ -222,7 +222,7 @@ pub struct ShapeExtra {
     pub outline_fill: Option<crate::fill::Fill>,
     /// An ODF custom shape's geometry as read (its `draw:enhanced-geometry`, equations and
     /// handles), whose path the shape's freeform was worked out from: saved back as it was, so
-    /// LibreOffice draws its own shape (or a preset WordCraft draws as a rectangle: kept with
+    /// LibreOffice draws its own shape (or a preset Warkah draws as a rectangle: kept with
     /// it). Dropped when the shape is made another kind.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub odf_geometry: Option<std::sync::Arc<String>>,
@@ -231,9 +231,9 @@ pub struct ShapeExtra {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hr: Option<HorizontalRule>,
     /// The DrawingML preset geometry as a file gave it, when it says more than the shape's kind
-    /// does: a preset WordCraft draws as another shape (a hexagon as a rectangle, an eight-point
+    /// does: a preset Warkah draws as another shape (a hexagon as a rectangle, an eight-point
     /// star as a five-point one), or adjust values. Saved back as it was, so Word draws its own
-    /// shape instead of the one WordCraft showed. Dropped when the shape is made another kind.
+    /// shape instead of the one Warkah showed. Dropped when the shape is made another kind.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub preset: Option<std::sync::Arc<PresetGeom>>,
     /// On a text box that is a connector's label: the drawing id of that connector. The box is

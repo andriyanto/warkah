@@ -104,11 +104,11 @@ pub(crate) fn observe_ime(app: &mut WordApp, ctx: &egui::Context, geometry: Opti
 fn ime_target(app: &WordApp) -> egui::ImeTarget {
     let document = app.session.document_id();
     if let Some(math) = &app.session.math {
-        egui::ImeTarget::new(egui::Id::unique(("wordcraft-ime-equation", document)), math.session)
+        egui::ImeTarget::new(egui::Id::unique(("warkah-ime-equation", document)), math.session)
     } else {
         // A body replaced under the same document id (setText, version restore, compare,
         // Undo/Redo) advances the epoch, so the platform clears the old composition.
-        egui::ImeTarget::new(egui::Id::unique(("wordcraft-ime-body", document, app.session.sel.focus.story)), app.session.ime_body_epoch())
+        egui::ImeTarget::new(egui::Id::unique(("warkah-ime-body", document, app.session.sel.focus.story)), app.session.ime_body_epoch())
     }
 }
 

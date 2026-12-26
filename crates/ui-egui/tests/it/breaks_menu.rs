@@ -4,7 +4,7 @@ use serde_json::json;
 use warkah_engine::Session;
 use warkah_ui_egui::{Services, WordApp};
 
-/// A WordCraft window on the Layout tab, ready for ribbon clicks.
+/// A Warkah window on the Layout tab, ready for ribbon clicks.
 fn layout_tab() -> egui_kittest::Harness<'static, WordApp> {
     let mut app = WordApp::new(Session::new(warkah_doc::Document::from_text("one\ntwo")), Services::default());
     // The labels below are English; an integration test otherwise follows the machine's language.

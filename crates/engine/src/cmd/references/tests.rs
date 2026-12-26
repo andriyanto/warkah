@@ -548,7 +548,7 @@ fn caption_for_an_object_in_a_cell_stays_in_the_cell() {
 /// A fresh scratch directory for the file-name tests below.
 fn filename_scratch_dir(tag: &str) -> std::path::PathBuf {
     let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let dir = std::env::temp_dir().join(format!("wordcraft-filename-field-{tag}-{}-{nanos}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("warkah-filename-field-{tag}-{}-{nanos}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }

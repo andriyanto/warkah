@@ -139,7 +139,7 @@ pub(crate) fn read_within<T: Send + 'static>(
     // The folders the command may read (automation roots) hold on the reader's thread too.
     let read = crate::file_access::carried(read);
     let handle = std::thread::Builder::new()
-        .name("wordcraft-open".into())
+        .name("warkah-open".into())
         .stack_size(STACK)
         .spawn(move || {
             let _ = tx.send(read());

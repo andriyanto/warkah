@@ -55,7 +55,7 @@ pub(super) fn has_text_shape(s: &Session) -> Option<&'static str> {
 
 /// Whether typing now goes into the selected shape instead of replacing it ([`enter_text`]).
 /// The shape `name` stands for in `insert.shape` and `shape.change`: a [`ShapeKind`]'s own name
-/// (`rectangle`, `ellipse`…), or a DrawingML preset of the shape gallery or one WordCraft draws
+/// (`rectangle`, `ellipse`…), or a DrawingML preset of the shape gallery or one Warkah draws
 /// (`hexagon`, `flowChartDocument`…), which is its nearest kind keeping that preset.
 pub fn named_shape(name: &str) -> Result<NamedShape, CmdError> {
     if let Some(kind) = warkah_doc::preset::kind_of_name(name) {

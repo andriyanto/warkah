@@ -1205,10 +1205,10 @@ fn about_dialog(ui: &mut Ui, d: &mut Dialog, store: bool) -> bool {
         4 if !store => crate::support::support_ui(ui),
         _ => {
             ui.label(egui::RichText::new(tl!("Warkah")).font(semibold(22.0)));
-            let build = option_env!("WORDCRAFT_BUILD_SHA").map(|s| s.get(..8).unwrap_or(s)).unwrap_or(tl!("development build"));
+            let build = option_env!("WARKAH_BUILD_SHA").map(|s| s.get(..8).unwrap_or(s)).unwrap_or(tl!("development build"));
             ui.label(crate::i18n::fmt(tl!("Version {version} ({build})"), &[("version", env!("CARGO_PKG_VERSION")), ("build", build)]));
             ui.label(tl!("A free, open-source word processor written from scratch in Rust."));
-            ui.label(tl!("Warkah is a modified version of WordCraft, by andriyanto."));
+            ui.label(tl!("Warkah is a modified version of Warkah, by andriyanto."));
             ui.add_space(6.0);
             ui.hyperlink_to(tl!("Warkah on GitHub: github.com/andriyanto/warkah"), crate::REPO_URL);
             ui.hyperlink_to(tl!("Downloads: github.com/andriyanto/warkah-release/releases"), crate::RELEASES_URL);

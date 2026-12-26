@@ -157,7 +157,7 @@ pub fn specs() -> Vec<CommandSpec> {
         })
         .key("Mod+Alt+S")
         .pure(),
-        // View › Window across WordCraft windows (#322): the desktop app's native windows
+        // View › Window across Warkah windows (#322): the desktop app's native windows
         // perform these (see `Windows`), elsewhere they are disabled.
         CommandSpec::new("view.arrangeAll", "Arrange All", "View › Window", |s, _| {
             s.ui_requests.push(json!({"windows": "arrange"}));
@@ -226,7 +226,7 @@ pub struct Windows {
     pub sync_scroll: bool,
 }
 
-/// Another open WordCraft window.
+/// Another open Warkah window.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct OtherWindow {
     pub id: u64,

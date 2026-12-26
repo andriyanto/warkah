@@ -1261,7 +1261,7 @@ mod tests {
     }
 
     /// The test root declares egui's `default_fonts` and `monochrome_emoji_fonts` features
-    /// explicitly (kittest's own dev-dependencies do not propagate). WordCraft inserts Inter at
+    /// explicitly (kittest's own dev-dependencies do not propagate). Warkah inserts Inter at
     /// the front and SourceSans after egui's complete default fallback block, including the
     /// monochrome emoji faces. Production keeps only `default_fonts` through eframe.
     /// An installed Arabic font is read for an Arabic interface only (`system_arabic`), and the

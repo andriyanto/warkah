@@ -123,7 +123,7 @@ copy_docs "$APP/Contents/Resources"
 # Where the app looks for its installed covers: ../Resources/Cover Pages from the program.
 copy_covers "$APP/Contents/Resources/Cover Pages"
 sed -e "s/@VERSION@/$VERSION/g" -e "s/@SHORT_VERSION@/$SHORT_VERSION/g" \
-  -e "s/@BUILD_SHA@/${WORDCRAFT_BUILD_SHA:-unknown}/g" \
+  -e "s/@BUILD_SHA@/${WARKAH_BUILD_SHA:-unknown}/g" \
   "$HERE/Info.plist.in" >"$APP/Contents/Info.plist"
 plutil -lint "$APP/Contents/Info.plist"
 printf 'APPL????' >"$APP/Contents/PkgInfo"

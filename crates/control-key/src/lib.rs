@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 /// The app's settings folder (preferences, logs, key files): macOS
 /// `~/Library/Application Support/Warkah`, Windows `%APPDATA%\Warkah`, otherwise
-/// `$XDG_CONFIG_HOME/warkah` or `~/.config/warkah`. `WORDCRAFT_PROFILE_DIR` overrides the entire
+/// `$XDG_CONFIG_HOME/warkah` or `~/.config/warkah`. `WARKAH_PROFILE_DIR` overrides the entire
 /// folder for isolated runs.
 pub fn settings_dir() -> Option<PathBuf> {
     if let Some(path) = profile_override() {
@@ -16,7 +16,7 @@ pub fn settings_dir() -> Option<PathBuf> {
 }
 
 /// The settings folder of WordKu 2.1.0 and earlier, the name this program had: what
-/// [`adopt_old_settings`] copies from. `None` in an isolated run (`WORDCRAFT_PROFILE_DIR`), which
+/// [`adopt_old_settings`] copies from. `None` in an isolated run (`WARKAH_PROFILE_DIR`), which
 /// has no earlier folder.
 pub fn old_settings_dir() -> Option<PathBuf> {
     if profile_override().is_some() {
@@ -26,7 +26,7 @@ pub fn old_settings_dir() -> Option<PathBuf> {
 }
 
 fn profile_override() -> Option<PathBuf> {
-    std::env::var_os("WORDCRAFT_PROFILE_DIR").filter(|p| !p.is_empty()).map(PathBuf::from)
+    std::env::var_os("WARKAH_PROFILE_DIR").filter(|p| !p.is_empty()).map(PathBuf::from)
 }
 
 /// The per-user settings folder called `proper` on macOS and Windows and `lower` elsewhere.
@@ -162,7 +162,7 @@ mod tests {
 
     #[test]
     fn key_file_per_instance() {
-        let dir = Path::new("/settings/wordcraft");
+        let dir = Path::new("/settings/warkah");
         assert_eq!(key_path_for(dir, Some("1234"), 7981), dir.join("control-key.1234"));
         assert_eq!(key_path_for(dir, None, 7981), dir.join("control-key.local-7981"));
         assert_eq!(key_path_for(dir, None, 7982), dir.join("control-key.local-7982"));

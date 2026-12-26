@@ -365,7 +365,7 @@ fn non_latin_file_name_is_drawn_in_the_caption() {
 fn non_latin_names_in_the_recover_list_get_a_face() {
     let with_copy = |name: &str| {
         let root = std::env::temp_dir().join(format!(
-            "wordcraft-recover-fonts-{}-{}",
+            "warkah-recover-fonts-{}-{}",
             std::process::id(),
             std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
         ));
@@ -3147,7 +3147,7 @@ fn every_cut_entry_point_publishes_to_the_clipboard() {
 
 /// A fresh scratch folder for one test.
 fn scratch(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("wordcraft-ui-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("warkah-ui-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -3214,7 +3214,7 @@ fn a_command_line_file_still_asks_for_its_password_after_the_startup_document_is
     assert!(body_text(&a).contains("Locked away"), "{}", body_text(&a));
 }
 
-/// A template WordCraft can be handed, saved by the engine with `text` (and `password`).
+/// A template Warkah can be handed, saved by the engine with `text` (and `password`).
 fn template_file(path: &std::path::Path, text: &str, password: Option<&str>) -> Vec<u8> {
     let mut s = Session::new(warkah_doc::Document::from_text(text));
     s.run("file.save", &json!({"path": path.to_string_lossy(), "password": password})).unwrap();
@@ -3807,7 +3807,7 @@ fn ui_print_needs_the_hosts_print_hook() {
     assert!(a.status_msg.as_ref().is_some_and(|(m, _)| m.contains("blocked by the browser")), "the status bar says why");
 }
 
-/// Make WordCraft the default… (#295) goes through the host's hook and reports the outcome in
+/// Make Warkah the default… (#295) goes through the host's hook and reports the outcome in
 /// the status bar; without a hook (web, macOS) it's an error and nothing runs.
 #[test]
 fn make_default_app_needs_the_hosts_hook_and_reports_the_outcome() {
@@ -4136,7 +4136,7 @@ fn the_print_preview_fills_the_pane_zooms_and_scrolls_both_ways() {
     assert!((again.height() - fit.height()).abs() < 1.0, "One Page fits the page again: {fit:?} vs {again:?}");
 }
 
-/// File › Options shows Make WordCraft the default… only when the host can do it (#295), and
+/// File › Options shows Make Warkah the default… only when the host can do it (#295), and
 /// the button runs the host's hook.
 #[test]
 fn the_default_app_button_shows_only_with_the_hosts_hook() {
@@ -7754,7 +7754,7 @@ impl egui::DroppedFile for DroppedText {
 #[test]
 fn a_drop_before_font_warm_up_is_not_lost() {
     let (mut app, ctx) = (app(), egui::Context::default());
-    let path = std::env::temp_dir().join(format!("wordcraft-drop-warmup-{}.txt", std::process::id()));
+    let path = std::env::temp_dir().join(format!("warkah-drop-warmup-{}.txt", std::process::id()));
     std::fs::write(&path, b"dropped text").expect("write the dropped document");
     let mut raw = shot_raw(egui::vec2(640.0, 480.0), false);
     raw.dropped_files.push(std::sync::Arc::new(DroppedText(path.clone())));
@@ -7776,7 +7776,7 @@ fn a_drop_before_font_warm_up_is_not_lost() {
 fn a_drop_behind_a_modal_dialog_does_nothing() {
     let (mut app, ctx) = (app(), egui::Context::default());
     app.dialog = dialogs::Dialog::open("font", &mut app);
-    let path = std::env::temp_dir().join(format!("wordcraft-drop-modal-{}.txt", std::process::id()));
+    let path = std::env::temp_dir().join(format!("warkah-drop-modal-{}.txt", std::process::id()));
     std::fs::write(&path, b"dropped text").expect("write the dropped document");
     let mut raw = shot_raw(egui::vec2(640.0, 480.0), false);
     raw.dropped_files.push(std::sync::Arc::new(DroppedText(path.clone())));
@@ -7880,7 +7880,7 @@ fn screenshot_callbacks_complete_out_of_order() {
 #[test]
 fn a_late_screenshot_callback_never_writes_or_replies() {
     let (mut app, ctx) = screenshot_app(egui::vec2(640.0, 480.0));
-    let path = std::env::temp_dir().join(format!("wordcraft-late-shot-{}.png", std::process::id()));
+    let path = std::env::temp_dir().join(format!("warkah-late-shot-{}.png", std::process::id()));
     let _ = std::fs::remove_file(&path);
     let replies = admit(&mut app, &ctx, Some(path.to_string_lossy().to_string()));
     let callbacks = issue_ready(&mut app, &ctx, egui::vec2(640.0, 480.0));
@@ -7954,7 +7954,7 @@ fn screenshot_geometry_uses_the_current_raw_screen_rect_on_wayland() {
 #[test]
 fn screenshot_success_writes_the_requested_path_and_correlates_the_token() {
     let (mut app, ctx) = screenshot_app(egui::vec2(640.0, 480.0));
-    let path = std::env::temp_dir().join(format!("wordcraft-shot-ok-{}.png", std::process::id()));
+    let path = std::env::temp_dir().join(format!("warkah-shot-ok-{}.png", std::process::id()));
     let _ = std::fs::remove_file(&path);
     let replies = admit(&mut app, &ctx, Some(path.to_string_lossy().to_string()));
     let token = app.shots.requests[0].token;
@@ -7974,7 +7974,7 @@ fn screenshot_success_writes_the_requested_path_and_correlates_the_token() {
 #[test]
 fn screenshot_document_switch_cancels_instead_of_rebinding() {
     let (mut app, ctx) = screenshot_app(egui::vec2(640.0, 480.0));
-    let path = std::env::temp_dir().join(format!("wordcraft-shot-doc-switch-{}.png", std::process::id()));
+    let path = std::env::temp_dir().join(format!("warkah-shot-doc-switch-{}.png", std::process::id()));
     let _ = std::fs::remove_file(&path);
     let replies = admit(&mut app, &ctx, Some(path.to_string_lossy().to_string()));
     let document = app.session.document_id();

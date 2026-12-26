@@ -13,10 +13,10 @@
   <img src="docs/images/wordku.png" alt="Warkah di Windows dengan tab Home terbuka di atas laporan berbahasa Indonesia yang memuat daftar isi. Panel AI Agent di kanan menampilkan perintah yang diizinkan dan jawaban agen." width="100%">
 </p>
 
-> **Semua rilis ada di [andriyanto/warkah-release](https://github.com/andriyanto/warkah-release/releases).**
-> Rilis pertama bernama Warkah adalah v1.1.0; rilis v1.0.0 sampai v1.0.2 masih bernama WordCraft,
-> dan Warkah terpasang sebagai aplikasi baru di sampingnya. Rilis sampai v1.4.0 semula terbit di
-> repo ini dan dipindahkan ke sana pada Desember 2026.
+> **Rilis Warkah ada di [andriyanto/warkah-release](https://github.com/andriyanto/warkah-release/releases).**
+> Warkah adalah nama baru WordKu sejak 26 Desember 2026. Rilis yang masih bernama WordKu (v1.1.0
+> sampai v2.1.0) dan WordCraft (v1.0.0 sampai v1.0.2) ada di
+> [andriyanto/wordku-release](https://github.com/andriyanto/wordku-release/releases).
 
 ## Apa yang bisa dilakukan
 
@@ -105,8 +105,8 @@ Installer Windows memasang Warkah ke folder `Produktivitas\Warkah`:
 | Hanya untuk saya (bawaan, tanpa hak administrator) | `%LOCALAPPDATA%\Programs\Produktivitas\Warkah` |
 | Untuk semua pengguna | `C:\Program Files\Produktivitas\Warkah` |
 
-Warkah adalah aplikasi tersendiri: ia bisa terpasang berdampingan dengan WordCraft dan tidak
-memakai pengaturan WordCraft. Pengaturan dan log Warkah ada di `%APPDATA%\Warkah` (Windows),
+Pemasang Warkah menggantikan WordKu yang terpasang, dan pengaturan WordKu ikut dibawa saat Warkah
+pertama kali dijalankan. Pengaturan dan log Warkah ada di `%APPDATA%\Warkah` (Windows),
 `~/Library/Application Support/Warkah` (macOS), atau `~/.config/warkah` (Linux).
 
 Berkas rilis repo ini **belum ditandatangani (code signing)**, jadi Windows SmartScreen dan macOS
@@ -145,10 +145,9 @@ export CRAFT_I18N_DIR="$PWD/../wordku-support" CRAFT_FONTS_DIR="$PWD/../wordku-s
 cargo run --release -p warkah -- --sample
 ```
 
-Paket dan pustaka di dalam kode masih bernama `wordcraft` dan `wordcraft-*`, begitu juga variabel
-lingkungan `WORDCRAFT_*`. Itu nama internal dan tidak tampil ke pengguna; program yang dihasilkan
-bernama `warkah` dan `warkah-cli`. `cargo xtask ci` menjalankan format, clippy, tes, pemeriksaan
-atribusi aset, dan build wasm.
+Paket dan pustaka di dalam kode bernama `warkah` dan `warkah-*`, variabel lingkungannya
+`WARKAH_*`, dan program yang dihasilkan `warkah` dan `warkah-cli`. `cargo xtask ci` menjalankan
+format, clippy, tes, pemeriksaan atribusi aset, dan pemeriksaan lapisan.
 
 ## Baris perintah dan agen AI
 

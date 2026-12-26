@@ -38,7 +38,7 @@ function Invoke-Native([string] $What, [scriptblock] $Block) {
 }
 
 # The version lives in one place: [workspace.package] version in the root Cargo.toml.
-$Version = $env:WORDCRAFT_VERSION
+$Version = $env:WARKAH_VERSION
 if (-not $Version) {
   $inPkg = $false
   foreach ($line in Get-Content (Join-Path $Root 'Cargo.toml')) {
@@ -55,8 +55,8 @@ $Dist = if ($env:DIST) { $env:DIST } else { Join-Path $Root 'dist\release' }
 $TargetDir = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $Root 'target' }
 New-Item -ItemType Directory -Force -Path $Dist | Out-Null
 
-if (-not $env:WORDCRAFT_BUILD_SHA) { $env:WORDCRAFT_BUILD_SHA = (git -C $Root rev-parse HEAD 2>$null) }
-if (-not $env:WORDCRAFT_BUILD_DATE) { $env:WORDCRAFT_BUILD_DATE = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd') }
+if (-not $env:WARKAH_BUILD_SHA) { $env:WARKAH_BUILD_SHA = (git -C $Root rev-parse HEAD 2>$null) }
+if (-not $env:WARKAH_BUILD_DATE) { $env:WARKAH_BUILD_DATE = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd') }
 
 Write-Output "Warkah $Version for Windows $Arch ($Target)"
 
@@ -66,7 +66,7 @@ if (-not $SkipBuild) {
   $flagVar = 'CARGO_TARGET_' + ($Target.ToUpper() -replace '-', '_') + '_RUSTFLAGS'
   [Environment]::SetEnvironmentVariable($flagVar, '-C target-feature=+crt-static')
   # Fail the build (rather than warn) if the icon/VERSIONINFO can't be embedded.
-  $env:WORDCRAFT_REQUIRE_WINRES = '1'
+  $env:WARKAH_REQUIRE_WINRES = '1'
   Invoke-Native "cargo build ($Target)" { cargo build --release --locked -p warkah -p warkah-cli --target $Target }
 }
 
@@ -142,7 +142,7 @@ function ConvertTo-RtfText([string] $Text) {
 }
 $paragraphs = [System.Collections.Generic.List[string]]::new()
 $paragraphs.Add('\b Warkah\b0')
-$paragraphs.Add((ConvertTo-RtfText 'Warkah is free software under the GNU General Public License, version 3 or (at your option) any later version; it comes without any warranty. The parts that come from WordCraft were published under the MIT License or the Apache License, Version 2.0. The three license texts follow. Bundled fonts and other third-party material keep their own open licenses, listed in NOTICE and ATTRIBUTION.md at https://github.com/andriyanto/warkah.'))
+$paragraphs.Add((ConvertTo-RtfText 'Warkah is free software under the GNU General Public License, version 3 or (at your option) any later version; it comes without any warranty. The parts that come from Warkah were published under the MIT License or the Apache License, Version 2.0. The three license texts follow. Bundled fonts and other third-party material keep their own open licenses, listed in NOTICE and ATTRIBUTION.md at https://github.com/andriyanto/warkah.'))
 foreach ($file in 'LICENSE', 'LICENSE-MIT', 'LICENSE-APACHE') {
   $title = $true  # each file opens with its license's name: show it bold
   foreach ($para in ((Get-Content -Raw (Join-Path $Root $file)) -split '\r?\n\s*\r?\n')) {
@@ -157,12 +157,12 @@ $rtf = '{\rtf1\ansi\ansicpg1252\deff0{\fonttbl{\f0\fswiss\fcharset0 Tahoma;}}\vi
   ($paragraphs -join "\par`r`n") + "\par`r`n}`r`n"
 [System.IO.File]::WriteAllText($LicenseRtf, $rtf, [System.Text.Encoding]::ASCII)
 
-# One MSI from one dual-scope source (see wordcraft.wxs and install-policy.wxi): per user by default into
+# One MSI from one dual-scope source (see warkah.wxs and install-policy.wxi): per user by default into
 # %LOCALAPPDATA%\Programs\Produktivitas\Warkah (#39), per machine into Program Files\Produktivitas on request.
 # The plain name is the one every sibling app, the launcher and the shared windows-arm64 workflow expect.
 $Msi = Join-Path $Dist "warkah-$Version-windows-$Arch.msi"
 Invoke-Native "wix build" {
-  wix build (Join-Path $PSScriptRoot 'wordcraft.wxs') -arch $Arch `
+  wix build (Join-Path $PSScriptRoot 'warkah.wxs') -arch $Arch `
     -ext WixToolset.UI.wixext -ext WixToolset.Util.wixext `
     -d "Version=$MsiVersion" -d "BinDir=$Stage" -d "IconPath=$(Join-Path $Root 'assets\app-icon\warkah.ico')" `
     -d "LicenseRtf=$LicenseRtf" `

@@ -31,7 +31,7 @@
 //! The result must be the pages a walk from the first block gives: the tests lay documents out
 //! both ways after every one of a long run of random edits ([`crate::verify_against_full`]), and
 //! the crate's own tests can all be run resuming from the middle of each layout
-//! (`WORDCRAFT_LAYOUT_RESUME=1`).
+//! (`WARKAH_LAYOUT_RESUME=1`).
 
 use std::cell::Cell;
 use std::collections::BTreeMap;

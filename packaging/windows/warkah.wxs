@@ -11,8 +11,8 @@
     <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of Warkah is already installed." />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
-    <Icon Id="WordcraftIcon.ico" SourceFile="$(var.IconPath)" />
-    <Property Id="ARPPRODUCTICON" Value="WordcraftIcon.ico" />
+    <Icon Id="WarkahIcon.ico" SourceFile="$(var.IconPath)" />
+    <Property Id="ARPPRODUCTICON" Value="WarkahIcon.ico" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/andriyanto/warkah" />
     <Property Id="ARPURLUPDATEINFO" Value="https://github.com/andriyanto/warkah-release/releases" />
     <Property Id="ARPHELPLINK" Value="https://github.com/andriyanto/warkah" />
@@ -40,11 +40,11 @@
     <WixVariable Id="WixUILicenseRtf" Value="$(var.LicenseRtf)" />
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch Warkah" />
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
-    <Property Id="WixShellExecTarget" Value="[#WordcraftExe]" />
-    <CustomAction Id="LaunchWordcraft" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixShellExec" Impersonate="yes" Return="ignore" />
+    <Property Id="WixShellExecTarget" Value="[#WarkahExe]" />
+    <CustomAction Id="LaunchWarkah" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixShellExec" Impersonate="yes" Return="ignore" />
     <UI>
       <ui:WixUI Id="WixUI_Minimal" />
-      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchWordcraft" Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchWarkah" Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" />
       <Dialog Id="DesktopShortcutDlg" Width="370" Height="220" Title="[ProductName] Setup" NoMinimize="yes">
         <Control Id="Title" Type="Text" X="20" Y="15" Width="330" Height="30" Text="{\CraftScopeTitle}Shortcuts" />
         <Control Id="Info" Type="Text" X="20" Y="50" Width="330" Height="30" Text="{\CraftScopeText}Warkah is always added to the Start menu. It can go on the desktop too." />
@@ -84,7 +84,7 @@
       <?if $(var.HasCovers) = 1 ?>
       <ComponentGroupRef Id="CoverPages" />
       <?endif?>
-      <ComponentGroupRef Id="WordcraftFiles" />
+      <ComponentGroupRef Id="WarkahFiles" />
     </Feature>
   </Package>
 
@@ -102,13 +102,13 @@
       <Files Include="$(var.DocsDir)\**" />
     </ComponentGroup>
     <?endif?>
-    <ComponentGroup Id="WordcraftFiles" Directory="INSTALLFOLDER">
-      <Component Id="WordcraftApp" Guid="69EB4549-06B3-465F-A424-45DBE4126A8B">
-        <File Id="WordcraftExe" Source="$(var.BinDir)\warkah.exe" KeyPath="yes">
-          <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="Warkah" Description="Warkah word processor" WorkingDirectory="INSTALLFOLDER" Advertise="yes" Icon="WordcraftIcon.ico" IconIndex="0" />
+    <ComponentGroup Id="WarkahFiles" Directory="INSTALLFOLDER">
+      <Component Id="WarkahApp" Guid="69EB4549-06B3-465F-A424-45DBE4126A8B">
+        <File Id="WarkahExe" Source="$(var.BinDir)\warkah.exe" KeyPath="yes">
+          <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="Warkah" Description="Warkah word processor" WorkingDirectory="INSTALLFOLDER" Advertise="yes" Icon="WarkahIcon.ico" IconIndex="0" />
         </File>
 
-        <RegistryValue Root="HKMU" Key="Software\Microsoft\Windows\CurrentVersion\App Paths\warkah.exe" Value="[#WordcraftExe]" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Microsoft\Windows\CurrentVersion\App Paths\warkah.exe" Value="[#WarkahExe]" Type="string" />
       <RegistryValue Root="HKMU" Key="Software\Warkah" Name="InstallDir" Value="[INSTALLFOLDER]" Type="string" />
       </Component>
 
@@ -119,75 +119,75 @@
            makes it the default (File › Options › General opens that page). Nothing here sets an
            extension's default: the installer never takes over .docx from another app. Markdown and
            plain text are only "Open with" candidates. Removed again on uninstall. -->
-      <Component Id="WordcraftFileTypes" Guid="34C75776-4FE5-4E5D-A32D-1DF2D035EF64">
+      <Component Id="WarkahFileTypes" Guid="34C75776-4FE5-4E5D-A32D-1DF2D035EF64">
         <RegistryValue Root="HKMU" Key="Software\RegisteredApplications" Name="Warkah" Value="Software\Warkah\Capabilities" Type="string" KeyPath="yes" />
         <RegistryValue Root="HKMU" Key="Software\Warkah\Capabilities" Name="ApplicationName" Value="Warkah" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Warkah\Capabilities" Name="ApplicationDescription" Value="Write and design documents; open and save Word files." Type="string" />
-        <RegistryValue Root="HKMU" Key="Software\Warkah\Capabilities" Name="ApplicationIcon" Value="&quot;[#WordcraftExe]&quot;,0" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Warkah\Capabilities" Name="ApplicationIcon" Value="&quot;[#WarkahExe]&quot;,0" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\Applications\warkah.exe" Name="FriendlyAppName" Value="Warkah" Type="string" />
-        <RegistryValue Root="HKMU" Key="Software\Classes\Applications\warkah.exe\shell\open\command" Value="&quot;[#WordcraftExe]&quot; &quot;%1&quot;" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\Applications\warkah.exe\shell\open\command" Value="&quot;[#WarkahExe]&quot; &quot;%1&quot;" Type="string" />
 
-        <ProgId Id="Warkah.Document" Description="Word Document" Icon="WordcraftExe" IconIndex="1" />
-        <RegistryValue Root="HKMU" Key="Software\Classes\Warkah.Document\shell\open\command" Value="&quot;[#WordcraftExe]&quot; &quot;%1&quot;" Type="string" />
+        <ProgId Id="Warkah.Document" Description="Word Document" Icon="WarkahExe" IconIndex="1" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\Warkah.Document\shell\open\command" Value="&quot;[#WarkahExe]&quot; &quot;%1&quot;" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\.docx\OpenWithProgids" Name="Warkah.Document" Value="" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\Applications\warkah.exe\SupportedTypes" Name=".docx" Value="" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Warkah\Capabilities\FileAssociations" Name=".docx" Value="Warkah.Document" Type="string" />
 
-        <ProgId Id="Warkah.DocumentMacroEnabled" Description="Word Macro-Enabled Document" Icon="WordcraftExe" IconIndex="1" />
-        <RegistryValue Root="HKMU" Key="Software\Classes\Warkah.DocumentMacroEnabled\shell\open\command" Value="&quot;[#WordcraftExe]&quot; &quot;%1&quot;" Type="string" />
+        <ProgId Id="Warkah.DocumentMacroEnabled" Description="Word Macro-Enabled Document" Icon="WarkahExe" IconIndex="1" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\Warkah.DocumentMacroEnabled\shell\open\command" Value="&quot;[#WarkahExe]&quot; &quot;%1&quot;" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\.docm\OpenWithProgids" Name="Warkah.DocumentMacroEnabled" Value="" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\Applications\warkah.exe\SupportedTypes" Name=".docm" Value="" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Warkah\Capabilities\FileAssociations" Name=".docm" Value="Warkah.DocumentMacroEnabled" Type="string" />
 
-        <ProgId Id="Warkah.Template" Description="Word Template" Icon="WordcraftExe" IconIndex="1" />
-        <RegistryValue Root="HKMU" Key="Software\Classes\Warkah.Template\shell\open\command" Value="&quot;[#WordcraftExe]&quot; &quot;%1&quot;" Type="string" />
+        <ProgId Id="Warkah.Template" Description="Word Template" Icon="WarkahExe" IconIndex="1" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\Warkah.Template\shell\open\command" Value="&quot;[#WarkahExe]&quot; &quot;%1&quot;" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\.dotx\OpenWithProgids" Name="Warkah.Template" Value="" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\Applications\warkah.exe\SupportedTypes" Name=".dotx" Value="" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Warkah\Capabilities\FileAssociations" Name=".dotx" Value="Warkah.Template" Type="string" />
 
-        <ProgId Id="Warkah.TemplateMacroEnabled" Description="Word Macro-Enabled Template" Icon="WordcraftExe" IconIndex="1" />
-        <RegistryValue Root="HKMU" Key="Software\Classes\Warkah.TemplateMacroEnabled\shell\open\command" Value="&quot;[#WordcraftExe]&quot; &quot;%1&quot;" Type="string" />
+        <ProgId Id="Warkah.TemplateMacroEnabled" Description="Word Macro-Enabled Template" Icon="WarkahExe" IconIndex="1" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\Warkah.TemplateMacroEnabled\shell\open\command" Value="&quot;[#WarkahExe]&quot; &quot;%1&quot;" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\.dotm\OpenWithProgids" Name="Warkah.TemplateMacroEnabled" Value="" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\Applications\warkah.exe\SupportedTypes" Name=".dotm" Value="" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Warkah\Capabilities\FileAssociations" Name=".dotm" Value="Warkah.TemplateMacroEnabled" Type="string" />
 
-        <ProgId Id="Warkah.LegacyDocument" Description="Legacy Word Document" Icon="WordcraftExe" IconIndex="1" />
-        <RegistryValue Root="HKMU" Key="Software\Classes\Warkah.LegacyDocument\shell\open\command" Value="&quot;[#WordcraftExe]&quot; &quot;%1&quot;" Type="string" />
+        <ProgId Id="Warkah.LegacyDocument" Description="Legacy Word Document" Icon="WarkahExe" IconIndex="1" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\Warkah.LegacyDocument\shell\open\command" Value="&quot;[#WarkahExe]&quot; &quot;%1&quot;" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\.doc\OpenWithProgids" Name="Warkah.LegacyDocument" Value="" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\Applications\warkah.exe\SupportedTypes" Name=".doc" Value="" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Warkah\Capabilities\FileAssociations" Name=".doc" Value="Warkah.LegacyDocument" Type="string" />
 
-        <ProgId Id="Warkah.LegacyTemplate" Description="Legacy Word Template" Icon="WordcraftExe" IconIndex="1" />
-        <RegistryValue Root="HKMU" Key="Software\Classes\Warkah.LegacyTemplate\shell\open\command" Value="&quot;[#WordcraftExe]&quot; &quot;%1&quot;" Type="string" />
+        <ProgId Id="Warkah.LegacyTemplate" Description="Legacy Word Template" Icon="WarkahExe" IconIndex="1" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\Warkah.LegacyTemplate\shell\open\command" Value="&quot;[#WarkahExe]&quot; &quot;%1&quot;" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\.dot\OpenWithProgids" Name="Warkah.LegacyTemplate" Value="" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\Applications\warkah.exe\SupportedTypes" Name=".dot" Value="" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Warkah\Capabilities\FileAssociations" Name=".dot" Value="Warkah.LegacyTemplate" Type="string" />
 
-        <ProgId Id="Warkah.RichText" Description="Rich Text Document" Icon="WordcraftExe" IconIndex="1" />
-        <RegistryValue Root="HKMU" Key="Software\Classes\Warkah.RichText\shell\open\command" Value="&quot;[#WordcraftExe]&quot; &quot;%1&quot;" Type="string" />
+        <ProgId Id="Warkah.RichText" Description="Rich Text Document" Icon="WarkahExe" IconIndex="1" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\Warkah.RichText\shell\open\command" Value="&quot;[#WarkahExe]&quot; &quot;%1&quot;" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\.rtf\OpenWithProgids" Name="Warkah.RichText" Value="" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\Applications\warkah.exe\SupportedTypes" Name=".rtf" Value="" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Warkah\Capabilities\FileAssociations" Name=".rtf" Value="Warkah.RichText" Type="string" />
 
-        <ProgId Id="Warkah.OpenDocumentText" Description="OpenDocument Text" Icon="WordcraftExe" IconIndex="1" />
-        <RegistryValue Root="HKMU" Key="Software\Classes\Warkah.OpenDocumentText\shell\open\command" Value="&quot;[#WordcraftExe]&quot; &quot;%1&quot;" Type="string" />
+        <ProgId Id="Warkah.OpenDocumentText" Description="OpenDocument Text" Icon="WarkahExe" IconIndex="1" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\Warkah.OpenDocumentText\shell\open\command" Value="&quot;[#WarkahExe]&quot; &quot;%1&quot;" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\.odt\OpenWithProgids" Name="Warkah.OpenDocumentText" Value="" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\Applications\warkah.exe\SupportedTypes" Name=".odt" Value="" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Warkah\Capabilities\FileAssociations" Name=".odt" Value="Warkah.OpenDocumentText" Type="string" />
 
-        <ProgId Id="Warkah.Markdown" Description="Markdown Document" Icon="WordcraftExe" IconIndex="1" />
-        <RegistryValue Root="HKMU" Key="Software\Classes\Warkah.Markdown\shell\open\command" Value="&quot;[#WordcraftExe]&quot; &quot;%1&quot;" Type="string" />
+        <ProgId Id="Warkah.Markdown" Description="Markdown Document" Icon="WarkahExe" IconIndex="1" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\Warkah.Markdown\shell\open\command" Value="&quot;[#WarkahExe]&quot; &quot;%1&quot;" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\.md\OpenWithProgids" Name="Warkah.Markdown" Value="" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\Applications\warkah.exe\SupportedTypes" Name=".md" Value="" Type="string" />
 
-        <ProgId Id="Warkah.PlainText" Description="Text Document" Icon="WordcraftExe" IconIndex="1" />
-        <RegistryValue Root="HKMU" Key="Software\Classes\Warkah.PlainText\shell\open\command" Value="&quot;[#WordcraftExe]&quot; &quot;%1&quot;" Type="string" />
+        <ProgId Id="Warkah.PlainText" Description="Text Document" Icon="WarkahExe" IconIndex="1" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\Warkah.PlainText\shell\open\command" Value="&quot;[#WarkahExe]&quot; &quot;%1&quot;" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\.txt\OpenWithProgids" Name="Warkah.PlainText" Value="" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\Applications\warkah.exe\SupportedTypes" Name=".txt" Value="" Type="string" />
       </Component>
 
-      <Component Id="WordcraftCli">
-        <File Id="WordcraftCliExe" Source="$(var.BinDir)\warkah-cli.exe" KeyPath="yes" />
+      <Component Id="WarkahCli">
+        <File Id="WarkahCliExe" Source="$(var.BinDir)\warkah-cli.exe" KeyPath="yes" />
       </Component>
 
       <!-- Persist both on and off, independently of the optional shortcut. AppSearch reads
@@ -196,7 +196,7 @@
         <RegistryValue Root="HKMU" Key="Software\Warkah\Installer" Name="DesktopShortcut" Value="[DESKTOPSHORTCUT]" Type="string" KeyPath="yes" />
       </Component>
       <Component Id="DesktopShortcutComponent" Directory="DesktopFolder" Condition="DESKTOPSHORTCUT = &quot;1&quot;">
-        <Shortcut Id="DesktopShortcut" Name="Warkah" Description="Warkah word processor" Target="[#WordcraftExe]" WorkingDirectory="INSTALLFOLDER" Icon="WordcraftIcon.ico" IconIndex="0" />
+        <Shortcut Id="DesktopShortcut" Name="Warkah" Description="Warkah word processor" Target="[#WarkahExe]" WorkingDirectory="INSTALLFOLDER" Icon="WarkahIcon.ico" IconIndex="0" />
         <!-- HKMU resolves to HKLM for a per-machine install, so another account can uninstall
              the marker too. MSI root -1 also satisfies ICE43 for this shortcut. -->
         <RegistryValue Root="HKMU" Key="Software\Warkah\Installer" Name="DesktopShortcutComponent" Value="1" Type="integer" KeyPath="yes" />

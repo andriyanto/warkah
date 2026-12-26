@@ -249,19 +249,19 @@ pub enum Pick {
 
 /// Stable storage id for the Recent Colors list.
 fn recent_id() -> Id {
-    Id::unique("wordcraft.recentColors")
+    Id::unique("warkah.recentColors")
 }
 
 /// Storage id for the pending More Colors request of the window being drawn. It is the window's
 /// own: kept once for all windows, the request a dialog's field made was taken by whichever
 /// window drew next, and the Colors dialog opened over another document.
 fn request_id(ctx: &egui::Context) -> Id {
-    Id::unique("wordcraft.moreColorsRequest").with(ctx.viewport_id())
+    Id::unique("warkah.moreColorsRequest").with(ctx.viewport_id())
 }
 
 /// Storage id for the Colors dialog's open flag in the window being drawn.
 fn open_flag_id(ctx: &egui::Context) -> Id {
-    Id::unique("wordcraft.colorsDialogOpen").with(ctx.viewport_id())
+    Id::unique("warkah.colorsDialogOpen").with(ctx.viewport_id())
 }
 
 /// Removes and returns a temporary value.
@@ -458,7 +458,7 @@ pub fn show(app: &mut WordApp, ctx: &egui::Context) {
         ctx.data_mut(|m| m.insert_temp(flag, false));
         return;
     };
-    let resp = egui::Modal::new(Id::unique("wordcraft.colorsDialog")).show(ctx, |ui| body(ui, &mut d));
+    let resp = egui::Modal::new(Id::unique("warkah.colorsDialog")).show(ctx, |ui| body(ui, &mut d));
     // egui's Modal blocks the window behind it, but not the document's keyboard.
     crate::dialogs::release_keyboard(app, ctx);
     crate::dialogs::drag_by_title_bar(ctx, &resp.backdrop_response, resp.response.rect);

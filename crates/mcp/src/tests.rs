@@ -365,7 +365,7 @@ fn insert_table_fills_a_table_and_survives_docx() {
     let mut s = Server::new(Box::new(Headless::default()));
     tool(&mut s, "new_document", json!({}));
     tool(&mut s, "insert_table", json!({"values": [["Month", "Cases"], ["January", 12], ["February", 7]], "header": true, "style": "TableGrid"}));
-    let path = std::env::temp_dir().join(format!("wordcraft-mcp-table-{}.docx", std::process::id()));
+    let path = std::env::temp_dir().join(format!("warkah-mcp-table-{}.docx", std::process::id()));
     let path_str = path.to_str().expect("utf-8 path").to_string();
     tool(&mut s, "save_document", json!({"path": path_str}));
     let mut s2 = Server::new(Box::new(Headless::default()));

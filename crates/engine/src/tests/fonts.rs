@@ -229,7 +229,7 @@ fn doc_of(paras: Vec<warkah_doc::Paragraph>) -> warkah_doc::Document {
 #[test]
 fn fonts_that_are_not_installed_are_reported_with_the_font_shown_instead() {
     // A family no system has, with no Serif/Mono in its name: it's drawn in a sans substitute.
-    const MISSING: &str = "Wordcraft Nowhere Face";
+    const MISSING: &str = "Warkah Nowhere Face";
     let mut s = Session::new(warkah_doc::Document::new());
     s.run("document.setText", &json!({"text": "Bundled\nMissing"})).unwrap();
     s.run("select.all", &json!({})).unwrap();
@@ -255,7 +255,7 @@ fn a_font_only_a_style_names_is_not_reported_missing() {
     let mut s = Session::new(warkah_doc::Document::new());
     s.run("document.setText", &json!({"text": "Body"})).unwrap();
     s.run("styles.create", &json!({"name": "Unused Look"})).unwrap();
-    s.run("styles.modify", &json!({"style": "Unused Look", "chr": {"font": "Wordcraft Style Only Face"}})).unwrap();
+    s.run("styles.modify", &json!({"style": "Unused Look", "chr": {"font": "Warkah Style Only Face"}})).unwrap();
     // Creating a style applies it, as in Word: put the text back in Normal.
     s.run("para.style", &json!({"style": "Normal"})).unwrap();
     s.run("select.all", &json!({})).unwrap();
@@ -265,46 +265,46 @@ fn a_font_only_a_style_names_is_not_reported_missing() {
     let mut s = Session::new(warkah_doc::Document::new());
     s.run("document.setText", &json!({"text": "Body"})).unwrap();
     s.run("styles.create", &json!({"name": "Used Look"})).unwrap();
-    s.run("styles.modify", &json!({"style": "Used Look", "chr": {"font": "Wordcraft Style Only Face"}})).unwrap();
+    s.run("styles.modify", &json!({"style": "Used Look", "chr": {"font": "Warkah Style Only Face"}})).unwrap();
     s.run("para.style", &json!({"style": "Used Look"})).unwrap();
     let list = missing_list(&mut s);
-    assert!(list.iter().any(|f| f.starts_with("Wordcraft Style Only Face>")), "{list:?}");
+    assert!(list.iter().any(|f| f.starts_with("Warkah Style Only Face>")), "{list:?}");
 }
 
 #[test]
 fn missing_fonts_are_what_layout_drew_in_shown_text() {
     let mut doc = doc_of(vec![
-        para_in("one", "Wordcraft Nowhere Face"),
-        para_in("two", "wordcraft nowhere face"),
+        para_in("one", "Warkah Nowhere Face"),
+        para_in("two", "warkah nowhere face"),
         para_in("three", "JetBrains Mono"),
         // Spaces, a picture's placeholder and zero-width characters show no font.
-        para_in(" \u{FFFC}\t\u{200B}\u{FEFF}\u{FE0F}\u{3164}\u{034F}", "Wordcraft Blank Face"),
+        para_in(" \u{FFFC}\t\u{200B}\u{FEFF}\u{FE0F}\u{3164}\u{034F}", "Warkah Blank Face"),
     ]);
     // Hidden text isn't laid out.
     doc.body.push(warkah_doc::para_block(warkah_doc::Paragraph::with_text(
         "secret",
-        warkah_doc::CharProps { font: Some("Wordcraft Hidden Face".into()), hidden: Some(true), ..Default::default() },
+        warkah_doc::CharProps { font: Some("Warkah Hidden Face".into()), hidden: Some(true), ..Default::default() },
     )));
     // A text box story nothing shows any more (deleted, not yet pruned).
     doc.parts.insert(
         77,
         warkah_doc::Part {
             kind: warkah_doc::PartKind::TextBox,
-            blocks: vec![warkah_doc::para_block(para_in("gone", "Wordcraft Orphan Face"))],
+            blocks: vec![warkah_doc::para_block(para_in("gone", "Warkah Orphan Face"))],
             body: Default::default(),
         },
     );
     let names: Vec<String> = missing_in(doc).into_iter().map(|f| f.font).collect();
     assert_eq!(names.len(), 1, "one font whatever its case, and nothing else: {names:?}");
-    assert!(names[0].eq_ignore_ascii_case("Wordcraft Nowhere Face"));
+    assert!(names[0].eq_ignore_ascii_case("Warkah Nowhere Face"));
 }
 
 #[test]
 fn metric_twins_are_listed_but_flagged_compatible() {
     // A twin by name, installed or not here: "Liberation Sans" stands in for Arial wherever it's
     // the substitute; a made-up family's substitute is never its twin.
-    let m = missing_in(doc_of(vec![para_in("Text 😀", "Arial"), para_in("Text", "Wordcraft Nowhere Face")]));
-    let nowhere = m.iter().find(|f| f.font == "Wordcraft Nowhere Face").expect("listed");
+    let m = missing_in(doc_of(vec![para_in("Text 😀", "Arial"), para_in("Text", "Warkah Nowhere Face")]));
+    let nowhere = m.iter().find(|f| f.font == "Warkah Nowhere Face").expect("listed");
     assert!(!nowhere.metric_compatible, "{nowhere:?}");
     match crate::cmd::font::shown_as(&warkah_doc::Document::new(), "Arial") {
         // Arial is installed: not listed.
@@ -321,7 +321,7 @@ fn metric_twins_are_listed_but_flagged_compatible() {
 fn a_missing_roman_font_drawn_in_cambria_is_reported() {
     // Word draws a missing font the font table classes as roman in Cambria (#1613): installed or
     // not, Cambria isn't the font the document asks for.
-    const ROMAN: &str = "Wordcraft Roman Gone";
+    const ROMAN: &str = "Warkah Roman Gone";
     let mut doc = doc_of(vec![para_in("Text", ROMAN)]);
     doc.settings.roman_fonts = vec![ROMAN.into()];
     let m = missing_in(doc.clone());
@@ -337,10 +337,10 @@ fn a_missing_roman_font_drawn_in_cambria_is_reported() {
 
 #[test]
 fn a_missing_east_asian_font_is_reported_for_cjk_text_only() {
-    let props = warkah_doc::CharProps { font: Some("JetBrains Mono".into()), font_ea: Some("Wordcraft Nowhere Mincho".into()), ..Default::default() };
+    let props = warkah_doc::CharProps { font: Some("JetBrains Mono".into()), font_ea: Some("Warkah Nowhere Mincho".into()), ..Default::default() };
     let m = missing_in(doc_of(vec![warkah_doc::Paragraph::with_text("abc 日本語", props.clone())]));
     assert_eq!(m.len(), 1, "{m:?}");
-    assert_eq!(m[0].font, "Wordcraft Nowhere Mincho");
+    assert_eq!(m[0].font, "Warkah Nowhere Mincho");
     assert!(!m[0].shown_as.is_empty() && !m[0].metric_compatible, "{m:?}");
     // Without CJK text the East Asian font draws nothing.
     assert!(missing_in(doc_of(vec![warkah_doc::Paragraph::with_text("abc", props)])).is_empty());
@@ -362,18 +362,18 @@ fn symbol_fonts_are_shown_as_unicode_without_a_missing_font() {
 
 #[test]
 fn missing_fonts_from_command_search_say_so_in_the_status_line() {
-    let mut s = Session::new(doc_of(vec![para_in("Text", "Wordcraft Nowhere Face")]));
+    let mut s = Session::new(doc_of(vec![para_in("Text", "Warkah Nowhere Face")]));
     s.run("font.missing", &json!({})).unwrap();
-    assert!(s.status.contains("Wordcraft Nowhere Face"), "{}", s.status);
+    assert!(s.status.contains("Warkah Nowhere Face"), "{}", s.status);
     // Thousands of missing fonts: a few named, the rest counted.
-    let mut s = Session::new(doc_of((0..40).map(|i| para_in("x", &format!("Wordcraft Many Face {i}"))).collect()));
+    let mut s = Session::new(doc_of((0..40).map(|i| para_in("x", &format!("Warkah Many Face {i}"))).collect()));
     s.run("font.missing", &json!({})).unwrap();
     assert!(s.status.ends_with(" and 35 more") && s.status.len() < 300, "{}", s.status);
 }
 
 #[test]
 fn a_huge_font_name_is_kept_short() {
-    let name = format!("Wordcraft {}", "é".repeat(100_000));
+    let name = format!("Warkah {}", "é".repeat(100_000));
     let m = missing_in(doc_of(vec![para_in("Text", &name)]));
     assert_eq!(m.len(), 1);
     assert!(m[0].font.chars().count() <= 256, "{}", m[0].font.len());
@@ -381,24 +381,23 @@ fn a_huge_font_name_is_kept_short() {
 
 #[test]
 fn symbol_fonts_drawn_as_unicode_are_not_reported() {
-    // Word's bullets are Symbol characters; WordCraft draws them as their Unicode equivalents.
+    // Word's bullets are Symbol characters; Warkah draws them as their Unicode equivalents.
     let m = missing_in(doc_of(vec![para_in("\u{F0B7}", "Symbol"), para_in("\u{F0FC}", "Wingdings")]));
     assert!(m.is_empty(), "{m:?}");
 }
 
 #[test]
 fn cjk_text_is_reported_under_its_east_asian_font_not_the_latin_one() {
-    let props =
-        warkah_doc::CharProps { font: Some("Wordcraft Latin Gone".into()), font_ea: Some("Wordcraft Asian Gone".into()), ..Default::default() };
+    let props = warkah_doc::CharProps { font: Some("Warkah Latin Gone".into()), font_ea: Some("Warkah Asian Gone".into()), ..Default::default() };
     let names = |text: &str| -> Vec<String> {
         missing_in(doc_of(vec![warkah_doc::Paragraph::with_text(text, props.clone())])).into_iter().map(|f| f.font).collect()
     };
-    assert_eq!(names("日本語"), ["Wordcraft Asian Gone"], "no character asks for the Latin font");
-    assert_eq!(names("abc 日本語"), ["Wordcraft Asian Gone", "Wordcraft Latin Gone"]);
+    assert_eq!(names("日本語"), ["Warkah Asian Gone"], "no character asks for the Latin font");
+    assert_eq!(names("abc 日本語"), ["Warkah Asian Gone", "Warkah Latin Gone"]);
     // Without an East Asian font the CJK text asks for the Latin one.
-    let latin_only = warkah_doc::CharProps { font: Some("Wordcraft Latin Gone".into()), ..Default::default() };
+    let latin_only = warkah_doc::CharProps { font: Some("Warkah Latin Gone".into()), ..Default::default() };
     let m = missing_in(doc_of(vec![warkah_doc::Paragraph::with_text("日本語", latin_only)]));
-    assert_eq!(m.iter().map(|f| f.font.as_str()).collect::<Vec<_>>(), ["Wordcraft Latin Gone"]);
+    assert_eq!(m.iter().map(|f| f.font.as_str()).collect::<Vec<_>>(), ["Warkah Latin Gone"]);
 }
 
 #[test]
@@ -409,7 +408,7 @@ fn a_symbol_font_named_for_complex_script_text_is_not_reported() {
 
 #[test]
 fn a_hostile_number_of_missing_fonts_stays_bounded() {
-    let paras = (0..3000).map(|i| para_in("x", &format!("Wordcraft Hostile Face {i}"))).collect();
+    let paras = (0..3000).map(|i| para_in("x", &format!("Warkah Hostile Face {i}"))).collect();
     let m = missing_in(doc_of(paras));
     assert!(!m.is_empty() && m.len() <= warkah_layout::MAX_SUBSTITUTED, "{}", m.len());
 }
@@ -417,7 +416,7 @@ fn a_hostile_number_of_missing_fonts_stays_bounded() {
 #[test]
 fn a_font_key_matches_the_listed_name_however_long_or_padded() {
     // Leading spaces and more than 256 characters: layout keeps 256, the list trims them.
-    let name = format!("   Wordcraft {}", "x".repeat(400));
+    let name = format!("   Warkah {}", "x".repeat(400));
     let m = missing_in(doc_of(vec![para_in("Text", &name)]));
     assert_eq!(m.len(), 1);
     assert_eq!(crate::cmd::font::font_key(&name), crate::cmd::font::font_key(&m[0].font));
@@ -458,7 +457,7 @@ fn a_padded_name_is_judged_by_the_face_its_text_is_drawn_in() {
 fn an_east_asian_font_is_shown_as_the_face_its_text_is_drawn_in() {
     // MS Mincho is roman in many font tables, but Cambria is the run's font's substitute: an
     // East Asian font's text goes to the run's font or a fallback face, as the list says.
-    const MINCHO: &str = "Wordcraft Mincho Gone";
+    const MINCHO: &str = "Warkah Mincho Gone";
     let props = warkah_doc::CharProps { font: Some("JetBrains Mono".into()), font_ea: Some(MINCHO.into()), ..Default::default() };
     let mut doc = doc_of(vec![warkah_doc::Paragraph::with_text("日", props)]);
     doc.settings.roman_fonts = vec![MINCHO.into()];

@@ -55,7 +55,7 @@ static I18N: LazyLock<I18n> = LazyLock::new(|| {
 /// The `language` setting that follows the system.
 pub const AUTO: &str = "auto";
 
-/// One interface language WordCraft offers: what the app needs beyond the catalogs. Its name and
+/// One interface language Warkah offers: what the app needs beyond the catalogs. Its name and
 /// translations come from craft-i18n.
 pub struct LangInfo {
     /// BCP 47 code, lowercase (`ja`, `zh-hans`). Also the `language` setting's value and the
@@ -64,11 +64,11 @@ pub struct LangInfo {
     /// Which CJK interface face comes first (Chinese text wants the Chinese face).
     pub prefer_hans: bool,
     /// The language (BCP 47) new blank documents are written in with this interface, for
-    /// languages WordCraft can proof; `None` keeps WordCraft's default, US English.
+    /// languages Warkah can proof; `None` keeps Warkah's default, US English.
     pub editing_lang: Option<&'static str>,
 }
 
-/// The languages WordCraft offers, when their catalogs are embedded. English first: it is the
+/// The languages Warkah offers, when their catalogs are embedded. English first: it is the
 /// fallback and the source language.
 pub static LANGUAGES: [LangInfo; 28] = [
     LangInfo { code: "en", prefer_hans: false, editing_lang: None },
@@ -92,7 +92,7 @@ pub static LANGUAGES: [LangInfo; 28] = [
     // Serbian, Latin script; `sr-Latn-*` resolves here; a script is never
     // crossed, so Latin Serbian never shows Cyrillic.
     LangInfo { code: "sr-latn", prefer_hans: false, editing_lang: None },
-    // Polish; `pl`, `pl-PL` and `pl_PL.UTF-8` resolve here. WordCraft proofs Polish (spelling,
+    // Polish; `pl`, `pl-PL` and `pl_PL.UTF-8` resolve here. Warkah proofs Polish (spelling,
     // grammar, hyphenation), so new documents are written in Polish with this interface.
     LangInfo { code: "pl", prefer_hans: false, editing_lang: Some("pl-PL") },
     LangInfo { code: "cs", prefer_hans: false, editing_lang: Some("cs-CZ") },
@@ -207,7 +207,7 @@ impl Lang {
         self.name().chars().any(|c| ('\u{2E80}'..='\u{9FFF}').contains(&c) || ('\u{AC00}'..='\u{D7AF}').contains(&c))
     }
 
-    /// The embedded catalogs (shared, then WordCraft's) this language reads; none for English.
+    /// The embedded catalogs (shared, then Warkah's) this language reads; none for English.
     fn catalog_texts(self) -> impl Iterator<Item = &'static str> {
         let code = self.code();
         CRAFT_I18N.iter().filter(move |(c, ..)| c.eq_ignore_ascii_case(code)).flat_map(|(_, shared, app)| [*shared, *app])
@@ -278,7 +278,7 @@ pub fn normalize_pref(pref: &str) -> Option<&'static str> {
     Lang::from_code(pref).map(Lang::code)
 }
 
-/// Portuguese other than Brazil's (`pt`, `pt-PT`, `pt_AO.UTF-8`): WordCraft has no catalog for
+/// Portuguese other than Brazil's (`pt`, `pt-PT`, `pt_AO.UTF-8`): Warkah has no catalog for
 /// it (the European vocabulary differs), so it stays English rather than falling to `pt-br` as the
 /// crate's matching would.
 fn non_brazilian_portuguese(tag: &str) -> bool {
@@ -296,7 +296,7 @@ pub fn lang_from_tag(tag: &str) -> Option<Lang> {
     I18N.match_tag(tag).and_then(|lang| Lang::from_code(I18N.code(lang)))
 }
 
-/// The first of the system's preferred languages WordCraft has, in the user's order: someone
+/// The first of the system's preferred languages Warkah has, in the user's order: someone
 /// who prefers French, then Japanese, gets Japanese rather than English.
 pub fn first_supported<'a>(tags: impl IntoIterator<Item = &'a str>) -> Option<Lang> {
     tags.into_iter().find_map(lang_from_tag)
@@ -315,7 +315,7 @@ pub fn system_lang() -> Lang {
 fn detect_system_lang() -> Lang {
     // An explicit override, then the platform's preferred UI languages (Windows display language,
     // macOS preferred languages, `LC_ALL`/`LC_MESSAGES`/`LANG` on Unix, the browser on the web).
-    if let Some(l) = std::env::var("WORDCRAFT_LANGUAGE").ok().and_then(|v| lang_from_tag(&v)) {
+    if let Some(l) = std::env::var("WARKAH_LANGUAGE").ok().and_then(|v| lang_from_tag(&v)) {
         return l;
     }
     let tags: Vec<String> = sys_locale::get_locales().take(16).collect();
@@ -351,48 +351,14 @@ pub fn current() -> Lang {
 
 /// Does `lang` have a translation for this string? (English never does: it is the source.)
 pub fn has(lang: Lang, s: &str) -> bool {
-    lang.i18n().get(lang.lang, "", s).is_some() || catalog_source(s).is_some_and(|source| lang.i18n().get(lang.lang, "", &source).is_some())
+    lang.i18n().get(lang.lang, "", s).is_some()
 }
 
 /// The app's name as the interface says it.
 pub const APP_NAME: &str = "Warkah";
-/// The app's name in the craft-i18n catalogs, which are shared with WordCraft, the project Warkah
-/// started from: their sources and translations say this name wherever the interface says
-/// [`APP_NAME`].
-const CATALOG_NAME: &str = "WordCraft";
-
-/// `s` as the catalogs spell it, when it names the app: the source to look up for it.
-fn catalog_source(s: &str) -> Option<String> {
-    s.contains(APP_NAME).then(|| s.replace(APP_NAME, CATALOG_NAME))
-}
-
-/// A catalog's translation with the app's own name in it.
-fn own_name(translated: &str) -> &str {
-    if translated.contains(CATALOG_NAME) { kept(translated.replace(CATALOG_NAME, APP_NAME)) } else { translated }
-}
-
-/// The translation of `s` that `look` finds under the catalogs' name for the app, with the
-/// app's own name put back: `s` itself when there is none.
-fn by_catalog_name(s: &str, look: impl Fn(&str) -> Option<String>) -> &str {
-    match catalog_source(s).and_then(|source| look(&source).filter(|found| *found != source)) {
-        Some(translated) => kept(translated.replace(CATALOG_NAME, APP_NAME)),
-        None => s,
-    }
-}
-
-/// `text` for the life of the process, one copy per distinct text: a translation that names the
-/// app is rewritten once (there is one per sentence that names it, per language), so callers keep
-/// getting a `&str`.
-fn kept(text: String) -> &'static str {
-    static KEPT: LazyLock<std::sync::Mutex<std::collections::HashSet<&'static str>>> = LazyLock::new(Default::default);
-    let mut kept = KEPT.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    if let Some(known) = kept.get(text.as_str()) {
-        return known;
-    }
-    let leaked: &'static str = Box::leak(text.into_boxed_str());
-    kept.insert(leaked);
-    leaked
-}
+// The catalogs name the app the same way since 27 December 2026. They said WordCraft before, the
+// name of the project Warkah started from, and every text was looked up and shown through a swap
+// of the two names.
 
 /// `s` in the current language ([`tr`] with [`current`]).
 pub fn t(s: &str) -> &str {
@@ -408,13 +374,7 @@ pub fn tn(n: u64, one: &str, other: &str) -> String {
         return I18N.trn(craft_i18n::Lang::PSEUDO, n, one, other);
     }
     let lang = current();
-    let said = lang.i18n().trn(lang.lang, n, one, other);
-    if !one.contains(APP_NAME) && !other.contains(APP_NAME) {
-        return said.replace(CATALOG_NAME, APP_NAME);
-    }
-    // Forms that name the app are in the catalogs under their name for it.
-    let (one_c, other_c) = (one.replace(APP_NAME, CATALOG_NAME), other.replace(APP_NAME, CATALOG_NAME));
-    lang.i18n().trn(lang.lang, n, &one_c, &other_c).replace(CATALOG_NAME, APP_NAME)
+    lang.i18n().trn(lang.lang, n, one, other)
 }
 
 /// `s` in the current language as worded for `context` (`preview`, `template`), falling back to
@@ -429,11 +389,7 @@ pub fn trc<'a>(lang: Lang, context: &str, s: &'a str) -> &'a str {
     if pseudo::on() {
         return I18N.tc(craft_i18n::Lang::PSEUDO, context, s);
     }
-    let found = lang.i18n().tc(lang.lang, context, s);
-    if found != s {
-        return own_name(found);
-    }
-    by_catalog_name(s, |source| Some(lang.i18n().tc(lang.lang, context, source).to_owned()))
+    lang.i18n().tc(lang.lang, context, s)
 }
 
 /// `s`'s translation for `context` in the current language, with no fallback to the plain row
@@ -445,12 +401,7 @@ pub fn get<'a>(context: &str, s: &'a str) -> Option<&'a str> {
         return I18N.get(craft_i18n::Lang::PSEUDO, context, s);
     }
     let lang = current();
-    match lang.i18n().get(lang.lang, context, s) {
-        Some(found) => Some(own_name(found)),
-        None => {
-            catalog_source(s).and_then(|source| lang.i18n().get(lang.lang, context, &source).map(|found| kept(found.replace(CATALOG_NAME, APP_NAME))))
-        }
-    }
+    lang.i18n().get(lang.lang, context, s)
 }
 
 /// Lowercase translated interface labels and UI search queries in the current language.
@@ -478,12 +429,7 @@ pub fn tr(lang: Lang, s: &str) -> &str {
     if pseudo::on() {
         return I18N.t(craft_i18n::Lang::PSEUDO, s);
     }
-    let found = lang.i18n().t(lang.lang, s);
-    if found != s {
-        return own_name(found);
-    }
-    // A sentence that names the app is in the catalogs under their name for it.
-    by_catalog_name(s, |source| Some(lang.i18n().t(lang.lang, source).to_owned()))
+    lang.i18n().t(lang.lang, s)
 }
 
 /// Left-to-right mark: it keeps what it touches from joining a right-to-left run next to it.
@@ -567,7 +513,7 @@ pub fn prefixed(prefix: &str, rest: &str) -> String {
     fmt(t(&format!("{prefix} {{action}}")), &[("action", t(rest))])
 }
 
-/// A test language whose WordCraft catalog is `source` (catalog format), so tests of lookup code
+/// A test language whose Warkah catalog is `source` (catalog format), so tests of lookup code
 /// don't depend on the embedded catalogs' wording. `code` selects code-specific rules such as
 /// Turkish casing.
 #[cfg(test)]

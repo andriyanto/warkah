@@ -69,7 +69,7 @@ fn the_side_menu_edge_is_not_a_resize_handle() {
 fn opening_a_missing_recent_file_keeps_file_open_with_the_error() {
     let mut app = WordApp::new(warkah_engine::Session::new(warkah_doc::Document::new()), Services::default());
     app.ui.backstage = true;
-    let missing = std::env::temp_dir().join(format!("wordcraft-missing-{}.docx", std::process::id()));
+    let missing = std::env::temp_dir().join(format!("warkah-missing-{}.docx", std::process::id()));
     let err = super::open_recent(&mut app, &missing.to_string_lossy()).unwrap_err();
     assert!(!err.is_empty());
     assert!(app.ui.backstage, "File stays open");
@@ -89,7 +89,7 @@ fn back_chevron_keeps_clear_of_traffic_lights_only_windowed() {
 #[cfg(not(target_arch = "wasm32"))]
 fn recovery_fixture() -> (WordApp, std::path::PathBuf) {
     let root = std::env::temp_dir().join(format!(
-        "wordcraft-recovery-ui-{}-{}",
+        "warkah-recovery-ui-{}-{}",
         std::process::id(),
         std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
     ));
@@ -598,7 +598,7 @@ fn home_and_new_show_different_sections() {
 fn templates_and_recent_documents_are_named_buttons() {
     use egui::accesskit::Role;
     let mut a = WordApp::new(warkah_engine::Session::new(warkah_doc::Document::new()), Services::default());
-    let dir = std::env::temp_dir().join("wordcraft-3176-missing");
+    let dir = std::env::temp_dir().join("warkah-3176-missing");
     let path = |folder: &str, file: &str| dir.join(folder).join(file).to_string_lossy().into_owned();
     let (spring, autumn) = (path("spring", "Report.docx"), path("autumn", "Report.docx"));
     a.ui.recent = vec![path("notes", "Quarterly notes.docx"), spring.clone(), autumn.clone()];
@@ -925,7 +925,7 @@ fn backstage_save_browse_native_dialog_lands_on_the_document() {
         })),
         ..Default::default()
     };
-    let dir = std::env::temp_dir().join(format!("wordcraft-backstage-save-repro-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("warkah-backstage-save-repro-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("Document1.docx");
@@ -974,7 +974,7 @@ fn backstage_save_browse_write_failure_shows_on_the_save_as_page() {
         })),
         ..Default::default()
     };
-    let dir = std::env::temp_dir().join(format!("wordcraft-backstage-save-error-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("warkah-backstage-save-error-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     // `dir` is deliberately never created, so the write fails: its parent doesn't exist.
     let bogus = dir.join("missing").join("out.docx");
@@ -1217,7 +1217,7 @@ fn an_export_returns_to_the_document_and_says_where_the_file_went() {
         })),
         ..Default::default()
     };
-    let dir = std::env::temp_dir().join(format!("wordcraft-backstage-export-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("warkah-backstage-export-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let out = dir.join("report.txt");

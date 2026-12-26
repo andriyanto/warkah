@@ -1060,7 +1060,7 @@ mod tests {
         assert_eq!(super::language_of("ar", "العربية"), "Arabic");
         assert_eq!(super::language_of("nn", "Norsk nynorsk"), "Norwegian (Nynorsk)");
         assert_eq!(super::language_of("es-cu", ""), "Spanish (Cuba)");
-        // A locale WordCraft has no name for keeps the pack's own name.
+        // A locale Warkah has no name for keeps the pack's own name.
         assert_eq!(super::language_of("xq", "Xq name"), "Xq name");
     }
 

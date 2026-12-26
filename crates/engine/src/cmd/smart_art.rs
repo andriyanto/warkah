@@ -2,7 +2,7 @@
 //! Text Pane, Add Shape, Promote, Demote), change its layout and colours, reset it.
 //!
 //! A SmartArt graphic is an inline [`InlineObject::Graphic`] whose graphic keeps its model
-//! ([`SmartArtSpec`]); WordCraft lays it out and draws it (see `warkah_docx::smart_art_items`)
+//! ([`SmartArtSpec`]); Warkah lays it out and draws it (see `warkah_docx::smart_art_items`)
 //! and saves it as diagram parts. SmartArt made by other programs is shown as it is; these
 //! commands only edit graphics with a model. Each command is one undo step.
 

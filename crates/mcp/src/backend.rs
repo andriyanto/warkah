@@ -26,7 +26,7 @@ pub trait Backend {
 /// Looks up the control key for an address (`HOST:PORT`).
 type KeyFinder = Box<dyn Fn(&str) -> Result<String, String> + Send>;
 
-/// A running WordCraft app, reached through its loopback control port.
+/// A running Warkah app, reached through its loopback control port.
 pub struct Remote {
     addr: String,
     conn: Option<(BufReader<TcpStream>, TcpStream)>,
@@ -40,26 +40,26 @@ pub struct Remote {
     find_key: KeyFinder,
 }
 
-/// The control key: `env` (`WORDCRAFT_CONTROL_KEY`) when set, else the app's key file for
+/// The control key: `env` (`WARKAH_CONTROL_KEY`) when set, else the app's key file for
 /// `port` in `settings`. The error says where it looked.
 fn lookup_key(env: Option<String>, settings: Option<&Path>, port: Option<u16>) -> Result<String, String> {
     if let Some(k) = env.map(|k| k.trim().to_string()).filter(|k| !k.is_empty()) {
         return Ok(k);
     }
     let (Some(settings), Some(port)) = (settings, port) else {
-        return Err("no control key: set WORDCRAFT_CONTROL_KEY (no settings folder or port to find the key file)".to_string());
+        return Err("no control key: set WARKAH_CONTROL_KEY (no settings folder or port to find the key file)".to_string());
     };
     let path = warkah_control_key::key_path(settings, port);
     match std::fs::read_to_string(&path).map(|k| k.trim().to_string()) {
         Ok(k) if !k.is_empty() => Ok(k),
-        _ => Err(format!("no control key: set WORDCRAFT_CONTROL_KEY, or start the app with --control {port} (it writes {})", path.display())),
+        _ => Err(format!("no control key: set WARKAH_CONTROL_KEY, or start the app with --control {port} (it writes {})", path.display())),
     }
 }
 
 /// The key for the app at `addr`, from the environment or the app's key file.
 fn find_key(addr: &str) -> Result<String, String> {
     let port = addr.rsplit_once(':').and_then(|(_, p)| p.parse().ok());
-    lookup_key(std::env::var("WORDCRAFT_CONTROL_KEY").ok(), warkah_control_key::settings_dir().as_deref(), port)
+    lookup_key(std::env::var("WARKAH_CONTROL_KEY").ok(), warkah_control_key::settings_dir().as_deref(), port)
 }
 
 /// The only address the app's control server binds (`apps/warkah/src/control_server.rs`).
@@ -159,7 +159,7 @@ impl Remote {
                     // The AI Agent's channel answers only once the user allowed a change: its
                     // MCP server is started with a longer wait (seconds, at most a day).
                     let wait =
-                        std::env::var("WORDCRAFT_CONTROL_REPLY_SECS").ok().and_then(|v| v.parse::<u64>().ok()).map_or(90, |v| v.clamp(90, 86_400));
+                        std::env::var("WARKAH_CONTROL_REPLY_SECS").ok().and_then(|v| v.parse::<u64>().ok()).map_or(90, |v| v.clamp(90, 86_400));
                     s.set_read_timeout(Some(Duration::from_secs(wait))).ok();
                     self.send_key = may_send_key(&self.addr, s.peer_addr().ok());
                     let read = s.try_clone()?;
@@ -310,12 +310,7 @@ impl Backend for Remote {
         } else if unauthorized(&v) {
             self.conn = None;
             Err(self.key_warning().map_or_else(
-                || {
-                    format!(
-                        "unauthorized: the Warkah app at {} refused the control key (from WORDCRAFT_CONTROL_KEY or the app's key file)",
-                        self.addr
-                    )
-                },
+                || format!("unauthorized: the Warkah app at {} refused the control key (from WARKAH_CONTROL_KEY or the app's key file)", self.addr),
                 |w| format!("unauthorized: {w}"),
             ))
         } else {
@@ -347,13 +342,13 @@ mod tests {
 
     #[test]
     fn key_from_env_then_key_file() {
-        let dir = std::env::temp_dir().join(format!("wordcraft-mcp-key-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("warkah-mcp-key-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let path = warkah_control_key::key_path(&dir, 7981);
         // Neither: the error names the variable and the file it looked for.
         let e = lookup_key(None, Some(&dir), Some(7981)).unwrap_err();
-        assert!(e.contains("WORDCRAFT_CONTROL_KEY") && e.contains(&path.display().to_string()), "{e}");
+        assert!(e.contains("WARKAH_CONTROL_KEY") && e.contains(&path.display().to_string()), "{e}");
         // The key file, trimmed; an empty variable does not count.
         std::fs::write(&path, "  file-key\n").unwrap();
         assert_eq!(lookup_key(None, Some(&dir), Some(7981)).unwrap(), "file-key");

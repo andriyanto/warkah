@@ -436,7 +436,7 @@ mod tests {
     }
 
     fn save(name: &str, doc: &Document) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("wordcraft-templates-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("warkah-templates-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("Report.dotx");

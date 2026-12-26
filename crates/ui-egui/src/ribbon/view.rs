@@ -212,7 +212,7 @@ pub(super) fn outlining(app: &mut WordApp, ui: &mut Ui) {
     });
 }
 
-/// The other WordCraft windows by title; picking one runs `id` with it.
+/// The other Warkah windows by title; picking one runs `id` with it.
 fn window_list(ui: &mut Ui, app: &mut WordApp, others: &[warkah_engine::cmd::view::OtherWindow], id: &str) {
     if others.is_empty() {
         ui.add_enabled(false, egui::Label::new(tl!("No other Warkah windows are open.")));

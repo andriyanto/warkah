@@ -1,4 +1,4 @@
-//! WordCraft layout: turns a [`Document`] into pages.
+//! Warkah layout: turns a [`Document`] into pages.
 //!
 //! - [`para`]: one paragraph → lines (shaping, first-fit line breaking, tabs, list labels,
 //!   alignment). Results are memoised per paragraph revision in a [`LayoutCache`].
@@ -355,11 +355,11 @@ fn layout_reusing(doc: &Document, cache: &mut LayoutCache, opts: &LayoutOptions)
     crate::test_fonts();
     let l = layout_passes(doc, cache, opts);
     // The crate's own tests can all be run with every layout made a second time, starting from
-    // the middle of the first: `WORDCRAFT_LAYOUT_RESUME=1 cargo test`.
+    // the middle of the first: `WARKAH_LAYOUT_RESUME=1 cargo test`.
     #[cfg(test)]
     {
         static FROM_ENV: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        if *FROM_ENV.get_or_init(|| std::env::var_os("WORDCRAFT_LAYOUT_RESUME").is_some_and(|v| v == "1")) {
+        if *FROM_ENV.get_or_init(|| std::env::var_os("WARKAH_LAYOUT_RESUME").is_some_and(|v| v == "1")) {
             resume::resume_from_the_middle(true);
             let again = layout_passes(doc, cache, opts);
             resume::resume_from_the_middle(false);

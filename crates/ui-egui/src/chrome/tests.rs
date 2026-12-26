@@ -374,7 +374,7 @@ fn undo_list_row_returns_focus_to_the_document() {
 
 /// A saved .docx (so AutoSave can cover it) with the title bar drawn over it.
 fn autosave_harness() -> (egui_kittest::Harness<'static, WordApp>, std::path::PathBuf) {
-    let dir = std::env::temp_dir().join(format!("wordcraft-ui-autosave-label-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("warkah-ui-autosave-label-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("draft.docx");
@@ -418,7 +418,7 @@ fn clicking_the_autosave_label_toggles_autosave() {
 #[test]
 fn the_font_box_warns_where_the_status_bar_does_and_before_typing() {
     let mut a = WordApp::new(warkah_engine::Session::new(warkah_doc::Document::new()), crate::Services::default());
-    let missing = "Wordcraft Nowhere Face";
+    let missing = "Warkah Nowhere Face";
     // An empty paragraph in a missing font: no letters show it yet, still worth a warning.
     a.session.run("select.all", &json!({})).unwrap();
     a.session.run("format.font", &json!({"name": missing})).unwrap();
@@ -434,18 +434,18 @@ fn the_font_box_warns_where_the_status_bar_does_and_before_typing() {
     a.session.run("select.all", &json!({})).unwrap();
     a.session.run("format.font", &json!({"name": "JetBrains Mono"})).unwrap();
     a.session.run("caret.docEnd", &json!({})).unwrap();
-    a.session.run("format.font", &json!({"name": "Wordcraft Just Picked"})).unwrap();
-    assert!(a.font_box_warning("Wordcraft Just Picked").is_some(), "picked at the caret");
+    a.session.run("format.font", &json!({"name": "Warkah Just Picked"})).unwrap();
+    assert!(a.font_box_warning("Warkah Just Picked").is_some(), "picked at the caret");
     // Over a selection the box shows the selected text's font, which the list decides.
     a.session.run("select.all", &json!({})).unwrap();
-    assert!(a.font_box_warning("Wordcraft Half Typed").is_none());
+    assert!(a.font_box_warning("Warkah Half Typed").is_none());
 }
 
 #[test]
 fn the_east_asian_font_box_names_the_face_its_text_is_drawn_in() {
     // MS Mincho is roman in many font tables; the run's font is drawn in Cambria then, but CJK
     // text never is: it goes to the run's font or a fallback face.
-    let mincho = "Wordcraft Mincho Gone";
+    let mincho = "Warkah Mincho Gone";
     let mut doc = warkah_doc::Document::new();
     doc.settings.roman_fonts = vec![mincho.into()];
     let mut a = WordApp::new(warkah_engine::Session::new(doc), crate::Services::default());
@@ -460,7 +460,7 @@ fn a_screen_reader_hears_the_font_box_warning() {
     let mut a = WordApp::new(warkah_engine::Session::new(warkah_doc::Document::new()), crate::Services::default());
     a.session.run("text.insert", &json!({"text": "Hello"})).unwrap();
     a.session.run("select.all", &json!({})).unwrap();
-    a.session.run("format.font", &json!({"name": "Wordcraft Nowhere Face"})).unwrap();
+    a.session.run("format.font", &json!({"name": "Warkah Nowhere Face"})).unwrap();
     let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1440.0, 900.0)).build_ui_state(
         |ui, app: &mut WordApp| {
             let ctx = ui.ctx().clone();
@@ -473,7 +473,7 @@ fn a_screen_reader_hears_the_font_box_warning() {
     let described = h
         .query_all_by_role(egui::accesskit::Role::TextInput)
         .filter_map(|n| n.accesskit_node().description())
-        .any(|d| d.contains("Wordcraft Nowhere Face") && d.contains("isn't installed"));
+        .any(|d| d.contains("Warkah Nowhere Face") && d.contains("isn't installed"));
     assert!(described, "the font box describes its warning");
 }
 
@@ -485,18 +485,18 @@ fn the_font_dialog_warns_for_a_missing_font_over_a_selection() {
     a.session.run("text.insert", &json!({"text": "Hello"})).unwrap();
     a.session.run("select.all", &json!({})).unwrap();
     a.session.run("format.font", &json!({"name": "JetBrains Mono"})).unwrap();
-    assert!(a.east_asian_font_box_warning("Wordcraft Mincho Gone", "JetBrains Mono").is_some(), "the Asian box");
-    assert!(a.font_dialog_warning("Wordcraft Dialog Gone").is_some(), "the Latin box");
+    assert!(a.east_asian_font_box_warning("Warkah Mincho Gone", "JetBrains Mono").is_some(), "the Asian box");
+    assert!(a.font_dialog_warning("Warkah Dialog Gone").is_some(), "the Latin box");
     assert!(a.font_dialog_warning("JetBrains Mono").is_none(), "an installed font");
     // The ribbon's box over the selection shows the selected text's font: the list decides.
-    assert!(a.font_box_warning("Wordcraft Dialog Gone").is_none());
+    assert!(a.font_box_warning("Warkah Dialog Gone").is_none());
 }
 
 #[test]
 fn the_asian_box_names_the_face_cjk_text_gets_even_for_a_font_latin_text_uses() {
     // The status bar lists the font with the face its Latin text is drawn in; Chinese, Japanese
     // and Korean text in it would go to the Latin text font or a fallback face instead.
-    let gone = "Wordcraft Both Ways Gone";
+    let gone = "Warkah Both Ways Gone";
     let mut a = WordApp::new(warkah_engine::Session::new(warkah_doc::Document::new()), crate::Services::default());
     a.session.run("text.insert", &json!({"text": "Hello"})).unwrap();
     a.session.run("select.all", &json!({})).unwrap();

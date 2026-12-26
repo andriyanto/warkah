@@ -175,7 +175,7 @@ fn creating_a_header_is_an_undoable_protected_edit() {
 /// brings back after closing is taken away on the next close.
 #[test]
 fn an_empty_new_header_is_never_saved() {
-    let dir = std::env::temp_dir().join(format!("wordcraft-hf960-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("warkah-hf960-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("x.docx");
     let mut s = two_pages();

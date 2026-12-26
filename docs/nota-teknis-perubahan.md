@@ -230,8 +230,8 @@ Sisa sekitar 15 ms bukan lagi paginasi, melainkan pekerjaan per halaman sesudahn
 |---|---|---|
 | Keluaran CLI lama vs baru, byte demi byte | Semua optimasi | Render, jumlah halaman, dan konversi (DOCX, ODT, RTF, HTML, TXT, JSON) tidak berubah; terakhir 136 dari 136 identik |
 | Tes edit acak dengan pembanding | Paginasi inkremental | Setelah tiap edit, layout sama dengan layout dari nol |
-| Mode replay (`WORDCRAFT_LAYOUT_REPLAY=1`) | Tahap 1 | Checkpoint memuat seluruh state |
-| Mode resume (`WORDCRAFT_LAYOUT_RESUME=1`) | Tahap 2 dan 3 | Seluruh tes layout tetap benar bila tiap layout diulang dari mark di tengah |
+| Mode replay (`WARKAH_LAYOUT_REPLAY=1`) | Tahap 1 | Checkpoint memuat seluruh state |
+| Mode resume (`WARKAH_LAYOUT_RESUME=1`) | Tahap 2 dan 3 | Seluruh tes layout tetap benar bila tiap layout diulang dari mark di tengah |
 | Bug yang sengaja ditanam | Tahap 0, 2, 3 | Tesnya benar-benar menangkap kesalahan |
 | Berkas rusak hasil mutasi (85 berkas) | Pembaca DOCX | Tidak crash dan tidak hang |
 

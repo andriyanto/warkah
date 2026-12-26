@@ -7,7 +7,7 @@
 //! language's proofing tools.
 //!
 //! Search order: the folder set with [`set_dictionary_dir`], the directory in
-//! `WORDCRAFT_DICTIONARIES`, WordCraft's own `dictionaries` folder under the user's application
+//! `WARKAH_DICTIONARIES`, the app's own `dictionaries` folder under the user's application
 //! data (on every desktop system), then an installed Language pack ([`crate::packs`]), then the
 //! usual system locations. On the web there are only the first and the packs.
 
@@ -74,7 +74,7 @@ pub fn search_dirs(lo_exts: Option<&[String]>) -> Vec<PathBuf> {
 }
 
 /// [`search_dirs`] in two tiers: the dictionaries folders (the one set with
-/// [`set_dictionary_dir`], `WORDCRAFT_DICTIONARIES` and WordCraft's own folder under the user's
+/// [`set_dictionary_dir`], `WARKAH_DICTIONARIES` and the app's own folder under the user's
 /// application data), then the system's Hunspell and LibreOffice folders. Installed Language
 /// packs ([`crate::packs`]) are searched between the two.
 fn search_tiers(lo_exts: Option<&[String]>) -> (Vec<PathBuf>, Vec<PathBuf>) {
@@ -86,8 +86,11 @@ fn search_tiers(lo_exts: Option<&[String]>) -> (Vec<PathBuf>, Vec<PathBuf>) {
     if cfg!(target_arch = "wasm32") {
         return (dirs, system);
     }
-    if let Some(d) = std::env::var_os("WORDCRAFT_DICTIONARIES").filter(|v| !v.is_empty()) {
-        dirs.push(PathBuf::from(d));
+    // `WARKAH_DICTIONARIES`, and the name it had before Warkah, which is still honoured.
+    for var in ["WARKAH_DICTIONARIES", "WORDCRAFT_DICTIONARIES"] {
+        if let Some(d) = std::env::var_os(var).filter(|v| !v.is_empty()) {
+            dirs.push(PathBuf::from(d));
+        }
     }
     // LibreOffice keeps each language under `…/share/extensions/<dict-xx>`.
     let lo_dirs =
@@ -96,6 +99,9 @@ fn search_tiers(lo_exts: Option<&[String]>) -> (Vec<PathBuf>, Vec<PathBuf>) {
     if cfg!(windows) {
         for var in ["LOCALAPPDATA", "APPDATA"] {
             if let Some(base) = std::env::var_os(var).filter(|v| !v.is_empty()).map(PathBuf::from) {
+                // The folder under the name the app had before is still searched: dictionaries put
+                // there keep working.
+                dirs.push(base.join("Warkah").join("dictionaries"));
                 dirs.push(base.join("WordCraft").join("dictionaries"));
                 system.push(base.join("hunspell"));
             }
@@ -108,8 +114,9 @@ fn search_tiers(lo_exts: Option<&[String]>) -> (Vec<PathBuf>, Vec<PathBuf>) {
         system.extend(lo_drive_dirs(lo_exts, || LO_DRIVE_BASES.get_or_init(|| lo_drive_bases(Path::is_dir))));
     } else if cfg!(target_os = "macos") {
         if let Some(h) = &home {
-            // An app started from Finder or the Dock doesn't see `WORDCRAFT_DICTIONARIES`; this
+            // An app started from Finder or the Dock doesn't see `WARKAH_DICTIONARIES`; this
             // folder needs no setting (#1063).
+            dirs.push(h.join("Library/Application Support/Warkah/dictionaries"));
             dirs.push(h.join("Library/Application Support/WordCraft/dictionaries"));
             system.push(h.join("Library/Spelling"));
         }
@@ -120,6 +127,7 @@ fn search_tiers(lo_exts: Option<&[String]>) -> (Vec<PathBuf>, Vec<PathBuf>) {
     } else {
         // Nor does one started from a desktop launcher (#1063).
         if let Some(data) = xdg_data_home(std::env::var_os("XDG_DATA_HOME"), home.as_deref()) {
+            dirs.push(data.join("warkah").join("dictionaries"));
             dirs.push(data.join("wordcraft").join("dictionaries"));
         }
         if let Some(h) = &home {
@@ -234,17 +242,21 @@ pub fn user_candidates(names: &[&str]) -> Vec<(PathBuf, PathBuf)> {
     candidates_in(&user_dirs(), names)
 }
 
-/// The folders of [`search_dirs`] the user keeps dictionaries in for WordCraft: the one set with
-/// [`set_dictionary_dir`], `WORDCRAFT_DICTIONARIES`, and WordCraft's own `dictionaries` folder
+/// The folders of [`search_dirs`] the user keeps dictionaries in for the app: the one set with
+/// [`set_dictionary_dir`], `WARKAH_DICTIONARIES`, and the app's own `dictionaries` folder
 /// under the user's application data. The rest are the system's (and LibreOffice's).
 pub fn user_dirs() -> Vec<PathBuf> {
     let extra = EXTRA_DIR.read().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
-    let env = std::env::var_os("WORDCRAFT_DICTIONARIES").filter(|v| !v.is_empty()).map(PathBuf::from);
-    let wordcraft_own = |d: &Path| {
+    let env: Vec<PathBuf> = ["WARKAH_DICTIONARIES", "WORDCRAFT_DICTIONARIES"]
+        .iter()
+        .filter_map(|var| std::env::var_os(var).filter(|v| !v.is_empty()).map(PathBuf::from))
+        .collect();
+    // The app's own folder, under its name or the one it had before.
+    let app_own = |d: &Path| {
         d.file_name().is_some_and(|n| n == "dictionaries")
-            && d.parent().and_then(Path::file_name).is_some_and(|n| n.eq_ignore_ascii_case("wordcraft"))
+            && d.parent().and_then(Path::file_name).is_some_and(|n| n.eq_ignore_ascii_case("warkah") || n.eq_ignore_ascii_case("wordcraft"))
     };
-    search_dirs(None).into_iter().filter(|d| Some(d) == extra.as_ref() || Some(d) == env.as_ref() || wordcraft_own(d)).collect()
+    search_dirs(None).into_iter().filter(|d| Some(d) == extra.as_ref() || env.contains(d) || app_own(d)).collect()
 }
 
 /// [`candidates`] in `dirs`.
@@ -740,14 +752,16 @@ mod tests {
         }
         let dirs = search_dirs(None);
         let at = |suffix: &str| dirs.iter().position(|d| d.ends_with(suffix));
-        let (app, shared) = if cfg!(windows) {
-            ("WordCraft/dictionaries", "hunspell")
+        let (app, old, shared) = if cfg!(windows) {
+            ("Warkah/dictionaries", "WordCraft/dictionaries", "hunspell")
         } else if cfg!(target_os = "macos") {
-            ("Application Support/WordCraft/dictionaries", "/Library/Spelling")
+            ("Application Support/Warkah/dictionaries", "Application Support/WordCraft/dictionaries", "/Library/Spelling")
         } else {
-            ("wordcraft/dictionaries", "/usr/share/hunspell")
+            ("warkah/dictionaries", "wordcraft/dictionaries", "/usr/share/hunspell")
         };
-        assert!(matches!((at(app), at(shared)), (Some(app), Some(shared)) if app < shared), "{dirs:?}");
+        // The folder under today's name comes first, the one under the earlier name is still
+        // searched, and both come before the system's.
+        assert!(matches!((at(app), at(old), at(shared)), (Some(app), Some(old), Some(shared)) if app < old && old < shared), "{dirs:?}");
     }
 
     /// `$XDG_DATA_HOME` counts only as an absolute path; otherwise (unset, empty or relative) the

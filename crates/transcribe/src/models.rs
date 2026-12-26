@@ -134,10 +134,10 @@ static HEAVY: Spec = Spec {
 /// Where models are kept unless told otherwise: with the app's local data, not with settings
 /// that follow the user from computer to computer (a model is gigabytes). Windows
 /// `%LOCALAPPDATA%\Warkah\models`, macOS `~/Library/Application Support/Warkah/models`, otherwise
-/// `$XDG_DATA_HOME/warkah/models` or `~/.local/share/warkah/models`. `WORDCRAFT_PROFILE_DIR`
+/// `$XDG_DATA_HOME/warkah/models` or `~/.local/share/warkah/models`. `WARKAH_PROFILE_DIR`
 /// moves it with the rest of the profile, for isolated runs.
 pub fn default_root() -> Option<PathBuf> {
-    if let Some(profile) = var("WORDCRAFT_PROFILE_DIR") {
+    if let Some(profile) = var("WARKAH_PROFILE_DIR") {
         return Some(profile.join("models"));
     }
     named_root("Warkah", "warkah")
@@ -146,7 +146,7 @@ pub fn default_root() -> Option<PathBuf> {
 /// [`default_root`] as WordKu 2.1.0 and earlier, the name this program had, kept it: what
 /// [`adopt_old_models`] moves from. `None` in an isolated run.
 pub fn old_default_root() -> Option<PathBuf> {
-    if var("WORDCRAFT_PROFILE_DIR").is_some() {
+    if var("WARKAH_PROFILE_DIR").is_some() {
         return None;
     }
     named_root("WordKu", "wordku")
