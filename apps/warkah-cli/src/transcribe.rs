@@ -83,7 +83,14 @@ pub(super) fn run(rest: &[String], file: Option<&Path>) -> Result<(), Failure> {
     };
     let root = match value(rest, "--models")? {
         Some(dir) => PathBuf::from(dir),
-        None => models::default_root().ok_or("transcribe: there is no folder to keep models in; name one with --models")?,
+        None => {
+            let root = models::default_root().ok_or("transcribe: there is no folder to keep models in; name one with --models")?;
+            // The models WordKu, the name this program had, downloaded: moved here once, not fetched again.
+            if let Some(old) = models::old_default_root() {
+                models::adopt_old_models(&root, &old);
+            }
+            root
+        }
     };
     // The file first: a mistyped name is said before a model of hundreds of megabytes is asked for.
     std::fs::File::open(&audio).map_err(|e| escape_text(&format!("{}: {e}", audio.display()), false))?;

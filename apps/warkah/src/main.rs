@@ -572,6 +572,14 @@ fn main() -> eframe::Result {
         let _ = std::io::Write::write_fmt(&mut std::io::stderr(), format_args!("warkah: --control needs a port number from 1 to 65535{got}\n"));
         std::process::exit(2);
     }
+    // Before anything is written to the settings folder: bring the settings of WordKu, the name
+    // this program had, to the folder under the new name, once (`adopt_old_settings`).
+    if prefs_enabled()
+        && let (Some(new), Some(old)) = (warkah_control_key::settings_dir(), warkah_control_key::old_settings_dir())
+        && let Some(done) = warkah_control_key::adopt_old_settings(&new, &old)
+    {
+        log::info!("WordKu's settings were brought along: {} files copied, {} left behind", done.files, done.skipped);
+    }
     // The log file lives in the settings directory, next to the preferences; opened after the
     // arguments, so `--version` leaves no file behind. Records logged until now are written to it
     // first. Runs without preferences (agents' test runs) log to standard error only, so they
