@@ -395,10 +395,10 @@ fn open_by_content(name: &str, ext: &str, bytes: &[u8], password: Option<&str>, 
     let (mut doc, encrypted) = if bytes.starts_with(OLE_SIG) && warkah_docx::is_encrypted(bytes) {
         (read_docx(bytes, password).map_err(|e| e.to_string())?, true)
     } else if bytes.starts_with(ZIP_SIG) {
-        (read_docx(bytes, None).map_err(|e| format!("{name}: not a document WordKu can open ({e})"))?, false)
+        (read_docx(bytes, None).map_err(|e| format!("{name}: not a document Warkah can open ({e})"))?, false)
     } else if bytes.starts_with(OLE_SIG) {
         open_binary_doc(bytes, password)
-            .map_err(|e| if needs_password(&e) || wrong_password(&e) { e } else { format!("{name}: not a document WordKu can open ({e})") })?
+            .map_err(|e| if needs_password(&e) || wrong_password(&e) { e } else { format!("{name}: not a document Warkah can open ({e})") })?
     } else if bytes.starts_with(b"{\\rtf") {
         (warkah_formats::rtf::import(bytes)?, false)
     } else if is_word_xml(bytes) {
@@ -412,7 +412,7 @@ fn open_by_content(name: &str, ext: &str, bytes: &[u8], password: Option<&str>, 
     } else if warkah_formats::txt::is_text(bytes) {
         (warkah_formats::txt::import_on(bytes, page), false)
     } else if ext.is_empty() {
-        return Err(format!("{name}: not a document or text file WordKu can open"));
+        return Err(format!("{name}: not a document or text file Warkah can open"));
     } else {
         return Err(format!("{name}: unsupported format `.{ext}` (not a document or text file)"));
     };

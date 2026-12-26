@@ -1,4 +1,4 @@
-//! Formulas (Insert › Formula): display equations WordKu calculates (`warkah_doc::math_calc`).
+//! Formulas (Insert › Formula): display equations Warkah calculates (`warkah_doc::math_calc`).
 //! A formula sits alone in a paragraph of the body (tables included; not headers, footers, text
 //! boxes or notes). Consecutive formula paragraphs in one container form a block: Enter in a
 //! formula starts the block's next line, Enter on an empty last line leaves the block (the empty
@@ -263,7 +263,7 @@ pub(super) fn justify(s: &mut Session, at: &Pos, jc: warkah_doc::math::MathJc) -
 /// Most formula lines calculated in one document; a document with more calculates the first ones.
 pub const MAX_FORMULAS: usize = 10_000;
 
-/// The decimal separator formulas read and write: the region's (the one chosen in WordKu, else
+/// The decimal separator formulas read and write: the region's (the one chosen in Warkah, else
 /// the system's).
 pub(crate) fn decimal(s: &Session) -> char {
     let r = s.region();

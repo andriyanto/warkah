@@ -206,7 +206,7 @@ fn wav(samples: &[f32], rate: u32, channels: u16) -> Vec<u8> {
 }
 
 fn file(name: &str, bytes: &[u8]) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("wordku-transcribe-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("warkah-transcribe-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join(name);
     std::fs::write(&path, bytes).unwrap();
@@ -388,7 +388,7 @@ fn a_damaged_configuration_is_refused() {
     }
     assert!(super::check(&config()).is_ok());
     // And a folder that holds no model says which file is missing.
-    let dir = std::env::temp_dir().join(format!("wordku-transcribe-none-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("warkah-transcribe-none-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     match super::Model::load(&dir) {
         Err(Error::Model(said)) => assert!(said.starts_with("config.json"), "{said}"),
@@ -429,7 +429,7 @@ fn the_models_are_pinned() {
 #[test]
 fn a_model_is_installed_file_by_file() {
     use super::models::{Tier, install};
-    let root = std::env::temp_dir().join(format!("wordku-transcribe-models-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("warkah-transcribe-models-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let spec = Tier::Light.spec();
     assert!(!spec.installed(&root));

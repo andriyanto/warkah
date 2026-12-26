@@ -1,4 +1,4 @@
-//! WordKu canvas (Insert › Canvas): a Drawing Canvas as wide as the text, on millimetre paper,
+//! Warkah canvas (Insert › Canvas): a Drawing Canvas as wide as the text, on millimetre paper,
 //! with a numbered caption below it ("Gambar 1"). The paper ([`CanvasGrid`]) is drawn on screen
 //! only: printed, exported and in Word the canvas is an ordinary Drawing Canvas, and the caption
 //! an ordinary caption (`SEQ`), so Table of Figures and cross-references find it.
@@ -20,7 +20,7 @@ pub(crate) fn mm(v: f32) -> f32 {
     v * 72.0 / 25.4
 }
 
-/// The selected WordKu canvas (or the one whose member is picked): its position, the canvas and
+/// The selected Warkah canvas (or the one whose member is picked): its position, the canvas and
 /// its paper.
 pub fn selected_paper(s: &Session) -> Option<(Pos, &InlineObject, CanvasGrid)> {
     let (pos, o) = selected_canvas(s)?;
@@ -157,7 +157,7 @@ pub fn snap_frame(g: &CanvasGrid, old: [f32; 4], new: [f32; 4], min: f32) -> [f3
     [l, t, (r - l).max(least(ow)), (b - t).max(least(oh))]
 }
 
-/// With a WordKu canvas selected, put `obj` (already sized as drawn) where it was drawn: at page
+/// With a Warkah canvas selected, put `obj` (already sized as drawn) where it was drawn: at page
 /// point (`x`, `y`) on `page`, on the grid when it snaps. `None` when no such canvas is selected
 /// or the point isn't on it (insert as usual).
 pub fn add_member_at(s: &mut Session, obj: &InlineObject, page: usize, x: f32, y: f32) -> Result<Option<usize>, CmdError> {

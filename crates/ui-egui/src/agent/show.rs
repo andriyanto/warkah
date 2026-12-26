@@ -1,4 +1,4 @@
-//! A presentation the agent made, looked at in WordKu: small in the pane, and as a slide show
+//! A presentation the agent made, looked at in Warkah: small in the pane, and as a slide show
 //! over the whole screen of the window whose agent made it.
 
 use std::sync::Arc;

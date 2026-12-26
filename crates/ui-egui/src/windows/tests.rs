@@ -1042,7 +1042,7 @@ fn each_window_has_an_agent_of_its_own() {
     use crate::agent::{self, AgentChannel, Entry, SignedIn};
     use std::os::unix::fs::PermissionsExt;
     use std::sync::mpsc::Sender;
-    let dir = std::env::temp_dir().join(format!("wordku-agent-windows-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("warkah-agent-windows-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     // A Claude Code that repeats the request once the test lets that one go on: the file is

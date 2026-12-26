@@ -1482,11 +1482,11 @@ fn rotated_drawing_canvas_round_trips() {
     assert_eq!(spins, [(30.0, true, false), (0.0, false, false)]);
 }
 
-/// A WordKu canvas (Insert › Canvas): its millimetre paper rides in our `wpc:extLst`
+/// A Warkah canvas (Insert › Canvas): its millimetre paper rides in our `wpc:extLst`
 /// extension, next to a turn's, and comes back; an ordinary canvas gets none. A file whose
 /// extension has a hostile step gets one within range.
 #[test]
-fn wordku_canvas_paper_round_trips() {
+fn warkah_canvas_paper_round_trips() {
     use warkah_doc::para::{CanvasGrid, CanvasStyle};
     let canvas = |grid: Option<CanvasGrid>, rot: f32| InlineObject::Group {
         w: 300.0,

@@ -1,4 +1,4 @@
-//! Formulas: equations WordKu calculates, in the manner of a worksheet. A formula defines a
+//! Formulas: equations Warkah calculates, in the manner of a worksheet. A formula defines a
 //! variable (`x := 5`, `y := 2·x + 1`) or a function (`f(x) := x² + 1`, `M(q; L) := q·L²/8`), or
 //! shows a value (`y =`, `f(3) =`), whose result is written after the `=`. Formulas are calculated
 //! in document order, so a formula sees the variables and functions defined above it.

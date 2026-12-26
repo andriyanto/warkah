@@ -1,4 +1,4 @@
-//! Insert › Cover Page: the cover templates in the cover folders (the ones WordKu installs and
+//! Insert › Cover Page: the cover templates in the cover folders (the ones Warkah installs and
 //! the user's own), each as a thumbnail of its one page. One is picked, and Insert puts it at
 //! the start of the document.
 //!

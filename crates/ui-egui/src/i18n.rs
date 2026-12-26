@@ -355,8 +355,8 @@ pub fn has(lang: Lang, s: &str) -> bool {
 }
 
 /// The app's name as the interface says it.
-pub const APP_NAME: &str = "WordKu";
-/// The app's name in the craft-i18n catalogs, which are shared with WordCraft, the project WordKu
+pub const APP_NAME: &str = "Warkah";
+/// The app's name in the craft-i18n catalogs, which are shared with WordCraft, the project Warkah
 /// started from: their sources and translations say this name wherever the interface says
 /// [`APP_NAME`].
 const CATALOG_NAME: &str = "WordCraft";

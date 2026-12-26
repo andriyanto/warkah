@@ -1,4 +1,4 @@
-//! Windows only: embed the app icon and version info (VERSIONINFO) into `wordku.exe`, so it
+//! Windows only: embed the app icon and version info (VERSIONINFO) into `warkah.exe`, so it
 //! shows in Explorer, the taskbar, the Start menu and Alt-Tab.
 //!
 //! On every other target this does nothing. A missing resource compiler is a warning, so a
@@ -18,17 +18,17 @@ fn main() {
     // installer's `ProgId`s name it, packaging/windows/wordcraft.wxs).
     res.set_icon("../../assets/app-icon/warkah.ico")
         .set_icon_with_id("../../assets/app-icon/warkah-document.ico", "2")
-        .set("ProductName", "WordKu")
-        .set("FileDescription", "WordKu word processor")
+        .set("ProductName", "Warkah")
+        .set("FileDescription", "Warkah word processor")
         .set("CompanyName", "andriyanto")
-        .set("LegalCopyright", "Copyright (c) ArtCraft Team and the WordCraft contributors; WordKu modifications by andriyanto. GPL-3.0-or-later.")
-        .set("OriginalFilename", "wordku.exe")
-        .set("InternalName", "wordku");
+        .set("LegalCopyright", "Copyright (c) ArtCraft Team and the WordCraft contributors; Warkah modifications by andriyanto. GPL-3.0-or-later.")
+        .set("OriginalFilename", "warkah.exe")
+        .set("InternalName", "warkah");
     if let Err(e) = res.compile() {
         if std::env::var_os("WORDCRAFT_REQUIRE_WINRES").is_some() {
             eprintln!("embedding Windows resources failed: {e}");
             std::process::exit(1);
         }
-        println!("cargo:warning=wordku.exe built without icon/version resources: {e}");
+        println!("cargo:warning=warkah.exe built without icon/version resources: {e}");
     }
 }

@@ -3609,7 +3609,7 @@ fn set_author_refuses_blank_names_and_clamps_long_ones() {
     let mut s = s();
     for bad in [json!(null), json!({}), json!({"name": 5}), json!({"name": ""}), json!({"name": " \t\n "}), json!({"name": "\u{0}\u{7}"})] {
         assert!(s.run("file.setAuthor", &bad).is_err(), "{bad} should be refused");
-        assert_eq!(s.author, "WordKu User", "a refused name leaves the author alone");
+        assert_eq!(s.author, "Warkah User", "a refused name leaves the author alone");
     }
     run(&mut s, "file.setAuthor", json!({"name": "Ada\u{0}\u{1b} Lovelace"}));
     assert_eq!(s.author, "Ada Lovelace", "control characters can't reach the saved XML");
@@ -14298,11 +14298,11 @@ fn body_drawings(s: &Session) -> Vec<(String, Vec<u8>)> {
     out
 }
 
-/// Pictures and shapes copied in one WordKu paste whole into another (another process, which has
+/// Pictures and shapes copied in one Warkah paste whole into another (another process, which has
 /// none of the first's copy): the copy puts them on the system clipboard as a Word XML document
-/// (`wordku`), which Paste reads back as a file. HTML alone would carry the picture, not the shape.
+/// (`warkah`), which Paste reads back as a file. HTML alone would carry the picture, not the shape.
 #[test]
-fn pictures_and_shapes_copied_in_one_wordku_paste_into_another() {
+fn pictures_and_shapes_copied_in_one_warkah_paste_into_another() {
     let red = png_of([200, 30, 30]);
     let mut a = Session::new(warkah_doc::Document::from_text("A"));
     insert_selected_picture(&mut a, &red);
@@ -14312,29 +14312,29 @@ fn pictures_and_shapes_copied_in_one_wordku_paste_into_another() {
     let after = a.sel.ordered().1;
     run(&mut a, "select.range", json!({"anchor": {"block": 0, "off": end.off - warkah_doc::para::OBJ.len_utf8()}, "focus": after}));
     let copy = run(&mut a, "edit.copy", json!({}));
-    let wordku = copy["wordku"].as_str().expect("a copy of drawings goes whole").to_string();
-    assert_eq!(a.clipboard_wordku, wordku);
+    let warkah = copy["warkah"].as_str().expect("a copy of drawings goes whole").to_string();
+    assert_eq!(a.clipboard_warkah, warkah);
     let html = copy["html"].as_str().unwrap_or("").to_string();
 
-    // Another WordKu: the system clipboard's text, HTML and WordKu's format.
+    // Another Warkah: the system clipboard's text, HTML and Warkah's format.
     let mut b = Session::new(warkah_doc::Document::from_text("B"));
     run(&mut b, "select.all", json!({}));
     run(&mut b, "select.collapse", json!({"end": true}));
-    run(&mut b, "edit.paste", json!({"text": "\u{FFFC}\u{FFFC}", "html": html, "wordku": wordku}));
+    run(&mut b, "edit.paste", json!({"text": "\u{FFFC}\u{FFFC}", "html": html, "warkah": warkah}));
     let got = body_drawings(&b);
     assert_eq!(got.len(), 2, "{got:?}");
     assert_eq!(got[0], ("picture".to_string(), red.clone()), "the picture, with its bytes");
     assert!(got[1].0.to_ascii_lowercase().contains("star"), "the shape, as a shape: {got:?}");
     // Paste Special lists it as Formatted Text and pastes it.
-    let r = run(&mut b, "edit.pasteSpecial", json!({"text": "x", "wordku": wordku}));
+    let r = run(&mut b, "edit.pasteSpecial", json!({"text": "x", "warkah": warkah}));
     assert!(r["formats"].as_array().unwrap().iter().any(|f| f["id"] == "formatted"));
-    run(&mut b, "edit.pasteSpecial", json!({"as": "formatted", "text": "x", "wordku": wordku}));
+    run(&mut b, "edit.pasteSpecial", json!({"as": "formatted", "text": "x", "warkah": warkah}));
     assert_eq!(body_drawings(&b).len(), 4);
 
     // Not a Word XML document, or not one at all: the text is pasted as without it.
     let mut c = Session::new(warkah_doc::Document::from_text("C"));
-    run(&mut c, "edit.paste", json!({"text": "plain", "wordku": "<x/>"}));
-    run(&mut c, "edit.paste", json!({"text": "!", "wordku": "\u{1}junk"}));
+    run(&mut c, "edit.paste", json!({"text": "plain", "warkah": "<x/>"}));
+    run(&mut c, "edit.paste", json!({"text": "!", "warkah": "\u{1}junk"}));
     assert!(body_drawings(&c).is_empty());
     assert!(c.doc.plain_text(warkah_doc::StoryRef::Body).contains("plain!"));
 
@@ -14342,8 +14342,8 @@ fn pictures_and_shapes_copied_in_one_wordku_paste_into_another() {
     run(&mut a, "select.all", json!({}));
     run(&mut a, "select.range", json!({"anchor": {"block": 0, "off": 0}, "focus": {"block": 0, "off": 1}}));
     let copy = run(&mut a, "edit.copy", json!({}));
-    assert!(copy.get("wordku").is_none());
-    assert!(a.clipboard_wordku.is_empty());
+    assert!(copy.get("warkah").is_none());
+    assert!(a.clipboard_warkah.is_empty());
 }
 
 /// Enter in the text between the anchors of a connector and the shapes it joins moves some of

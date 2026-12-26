@@ -85,11 +85,11 @@ mod windows {
 
     /// Settings › Default apps, on the page of the app registered as `WordCraft` under
     /// `HKLM\Software\RegisteredApplications` (the MSI writes it).
-    const SETTINGS_URI: &str = "ms-settings:defaultapps?registeredAppMachine=WordKu";
+    const SETTINGS_URI: &str = "ms-settings:defaultapps?registeredAppMachine=Warkah";
 
     /// The same page for the Microsoft Store's copy, which Windows knows by its package: the
     /// Package Family Name from Partner Center, `!`, and the manifest's application id.
-    const STORE_SETTINGS_URI: &str = "ms-settings:defaultapps?registeredAUMID=AndriYanto.WordKu_svk12xe6b7vvw%21WordKu";
+    const STORE_SETTINGS_URI: &str = "ms-settings:defaultapps?registeredAUMID=AndriYanto.Warkah_svk12xe6b7vvw%21Warkah";
 
     pub(super) fn open_default_apps() -> Result<DefaultApp, String> {
         let page = if crate::store::is_store_copy() { STORE_SETTINGS_URI } else { SETTINGS_URI };
@@ -111,7 +111,7 @@ mod xdg {
 
     pub(super) fn make_default() -> Result<DefaultApp, String> {
         if std::env::var_os("FLATPAK_ID").is_some() || std::path::Path::new("/.flatpak-info").exists() {
-            return Err("the Flatpak sandbox can't change default apps; choose WordKu under Open With in your file manager or system settings".into());
+            return Err("the Flatpak sandbox can't change default apps; choose Warkah under Open With in your file manager or system settings".into());
         }
         let var = |k: &str| std::env::var(k).ok();
         let dirs = application_dirs(var("XDG_DATA_HOME").as_deref(), var("XDG_DATA_DIRS").as_deref(), var("HOME").as_deref());
@@ -165,7 +165,7 @@ mod tests {
         for t in WORD_MIME_TYPES {
             assert!(declared.contains(t), "{t} missing from MimeType=");
         }
-        assert!(entry.lines().any(|l| l == "Exec=wordku %F"), "files are passed on the command line");
+        assert!(entry.lines().any(|l| l == "Exec=warkah %F"), "files are passed on the command line");
     }
 
     /// Declaring `text/plain` makes WordCraft a handler for every config, script and log on systems with no default set.

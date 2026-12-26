@@ -9601,7 +9601,7 @@ fn rotated_canvas_draws_its_clipped_members_inside_the_turn() {
     }
 }
 
-/// A WordKu canvas's millimetre paper is drawn on screen only, behind its members, inside the
+/// A Warkah canvas's millimetre paper is drawn on screen only, behind its members, inside the
 /// canvas's clip: a line every millimetre, the 5 mm and 10 mm lines stronger and drawn last.
 /// Printed (no placeholders) or with the paper hidden, nothing.
 #[test]

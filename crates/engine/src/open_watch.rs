@@ -150,7 +150,7 @@ pub(crate) fn read_within<T: Send + 'static>(
         Err(mpsc::RecvTimeoutError::Timeout) => {
             log::warn!("reading {name} took longer than {} s; stopped waiting", limit.as_secs());
             Err(format!(
-                "{TIMED_OUT} {} seconds: WordKu couldn't finish reading {}. The file may be damaged, or too complex to open.",
+                "{TIMED_OUT} {} seconds: Warkah couldn't finish reading {}. The file may be damaged, or too complex to open.",
                 limit.as_secs(),
                 file_name(name)
             ))
@@ -160,7 +160,7 @@ pub(crate) fn read_within<T: Send + 'static>(
                 Err(panic) => panic.downcast_ref::<&str>().map(|s| (*s).to_string()).or_else(|| panic.downcast_ref::<String>().cloned()),
                 Ok(()) => None,
             };
-            Err(format!("WordKu couldn't read {}: {}", file_name(name), why.unwrap_or_else(|| "the reader stopped".into())))
+            Err(format!("Warkah couldn't read {}: {}", file_name(name), why.unwrap_or_else(|| "the reader stopped".into())))
         }
     }
 }

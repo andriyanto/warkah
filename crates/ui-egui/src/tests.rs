@@ -641,7 +641,7 @@ fn nothing_in_the_interface_leads_to_discord() {
     a.run("ui.dialog", json!({"name": "about"})).unwrap();
     let mut h = harness(a);
     h.run_steps(3);
-    assert!(h.query_by_label("WordKu on GitHub: github.com/andriyanto/wordku").is_some(), "About is drawn");
+    assert!(h.query_by_label("Warkah on GitHub: github.com/andriyanto/warkah").is_some(), "About is drawn");
     assert!(h.query_by_label_contains("Discord").is_none(), "About");
 
     assert!(app().ui_command("ui.discord", &json!({})).is_none(), "the command is gone");
@@ -658,8 +658,8 @@ fn the_community_and_discussions_open_from_help_backstage_and_about() {
         a.run(id, json!({})).unwrap();
         assert_eq!(a.canvas.open_url.as_deref(), Some(url), "{id}");
     }
-    assert_eq!(crate::COMMUNITY_URL, "https://github.com/andriyanto/wordku#komunitas");
-    assert_eq!(crate::DISCUSSIONS_URL, "https://github.com/andriyanto/wordku/discussions");
+    assert_eq!(crate::COMMUNITY_URL, "https://github.com/andriyanto/warkah#komunitas");
+    assert_eq!(crate::DISCUSSIONS_URL, "https://github.com/andriyanto/warkah/discussions");
 
     let mut a = app();
     a.run("ui.backstage", json!({"value": true})).unwrap();
@@ -673,7 +673,7 @@ fn the_community_and_discussions_open_from_help_backstage_and_about() {
     let mut h = harness(a);
     h.run_steps(3);
     assert!(h.query_by_label("Join the community (WhatsApp group)").is_some(), "About links the community");
-    assert!(h.query_by_label("Discussions: github.com/andriyanto/wordku/discussions").is_some(), "About links Discussions");
+    assert!(h.query_by_label("Discussions: github.com/andriyanto/warkah/discussions").is_some(), "About links Discussions");
 }
 
 /// The community button lands on the README's community section: GitHub turns the heading into
@@ -832,7 +832,7 @@ fn start_screen_shows_file_home_and_esc_leaves_no_document() {
     let a = h.state_mut();
     assert!(!a.ui.backstage, "Esc leaves the Start screen");
     assert!(!a.has_document(), "for an empty window, not a blank document");
-    assert_eq!(a.sent_title, "WordKu", "the window is titled with the app alone");
+    assert_eq!(a.sent_title, "Warkah", "the window is titled with the app alone");
     // The ribbon's commands are off, but Help, the File tab and the settings work.
     for id in ["format.bold", "text.insert", "file.save", "file.saveAs", "file.print", "edit.paste", "insert.table", "ui.print"] {
         assert!(!widgets::enabled(a, id), "{id} is off with no document");
@@ -989,7 +989,7 @@ fn a_file_that_wont_open_says_which_file_and_why() {
 #[test]
 fn open_problems_are_said_in_a_dialog() {
     let mut a = app();
-    let error = "Reading stopped after 60 seconds: WordKu couldn't finish reading Loop.docx. The file may be damaged, or too complex to open.";
+    let error = "Reading stopped after 60 seconds: Warkah couldn't finish reading Loop.docx. The file may be damaged, or too complex to open.";
     assert!(warkah_engine::open_watch::is_time_limit(error));
     let msg = a.report_open_failure("/docs/Loop.docx", error);
     match &a.dialog {
@@ -4141,7 +4141,7 @@ fn the_print_preview_fills_the_pane_zooms_and_scrolls_both_ways() {
 #[test]
 fn the_default_app_button_shows_only_with_the_hosts_hook() {
     use egui_kittest::kittest::Queryable;
-    const LABEL: &str = "Make WordKu the default for Word documents…";
+    const LABEL: &str = "Make Warkah the default for Word documents…";
     for hook in [false, true] {
         let calls = std::rc::Rc::new(std::cell::Cell::new(0));
         let mut a = app();
@@ -8336,12 +8336,12 @@ fn recent_list_edits_work_without_a_document() {
     assert_eq!(a.run("ui.recentClear", json!({})).unwrap()["removed"], 0);
 }
 
-/// Two WordKu programs, one system clipboard: a picture or shape copied in one pastes whole in
+/// Two Warkah programs, one system clipboard: a picture or shape copied in one pastes whole in
 /// the other (its copy goes there in WordKu's own format beside the HTML), with Ctrl+V and with
 /// the ribbon's Paste; and a program whose own last copy was a picture pastes the other's newer
 /// copy, not its own.
 #[test]
-fn a_copied_shape_pastes_into_another_wordku() {
+fn a_copied_shape_pastes_into_another_warkah() {
     use crate::system_clipboard::OBJECT_TEXT;
     use std::cell::RefCell;
     use std::rc::Rc;
@@ -8349,14 +8349,14 @@ fn a_copied_shape_pastes_into_another_wordku() {
     struct System {
         text: String,
         html: String,
-        wordku: String,
+        warkah: String,
     }
     let system = Rc::new(RefCell::new(System::default()));
     let program = || {
         let mut a = typed();
         let s = system.clone();
         a.services.set_clipboard_rich = Some(Box::new(move |c: &crate::RichCopy<'_>| {
-            *s.borrow_mut() = System { text: c.text.into(), html: c.html.into(), wordku: c.wordku.into() };
+            *s.borrow_mut() = System { text: c.text.into(), html: c.html.into(), warkah: c.warkah.into() };
             true
         }));
         let s = system.clone();
@@ -8364,7 +8364,7 @@ fn a_copied_shape_pastes_into_another_wordku() {
         let s = system.clone();
         a.services.clipboard_html = Some(Box::new(move || Some(s.borrow().html.clone()).filter(|h| !h.is_empty())));
         let s = system.clone();
-        a.services.clipboard_wordku = Some(Box::new(move || Some(s.borrow().wordku.clone()).filter(|d| !d.is_empty())));
+        a.services.clipboard_warkah = Some(Box::new(move || Some(s.borrow().warkah.clone()).filter(|d| !d.is_empty())));
         a.services.clipboard_picture = Some(Box::new(|| None));
         a.ctx = Some(egui::Context::default());
         a
@@ -8382,13 +8382,13 @@ fn a_copied_shape_pastes_into_another_wordku() {
     second.run("insert.picture", json!({"data": data})).unwrap();
     second.run("edit.copy", json!({})).unwrap();
 
-    // The first copies a shape: the system clipboard gets its HTML and WordKu's format.
+    // The first copies a shape: the system clipboard gets its HTML and Warkah's format.
     first.run("select.collapse", json!({"end": true})).unwrap();
     first.run("insert.shape", json!({"kind": "star", "width": 60, "height": 60})).unwrap();
     assert!(crate::objects::selected(&first).is_some());
     first.run("edit.copy", json!({})).unwrap();
     assert_eq!(system.borrow().text, OBJECT_TEXT);
-    assert!(!system.borrow().wordku.is_empty(), "WordKu's format is on the clipboard");
+    assert!(!system.borrow().warkah.is_empty(), "Warkah's format is on the clipboard");
 
     // Ctrl+V in the second: the shape, not its own picture.
     let before = object_count(&mut second);

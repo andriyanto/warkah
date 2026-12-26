@@ -62,8 +62,8 @@ copy_docs() {
 copy_covers() {
   local dest="$1" f
   mkdir -p "$dest"
-  printf '%s\n' "Cover page templates for WordKu (Insert > Cover Page): one-page .docx files." \
-    "Put your own in the Cover Pages folder of WordKu's settings folder, not here: an update replaces this folder." >"$dest/README.txt"
+  printf '%s\n' "Cover page templates for Warkah (Insert > Cover Page): one-page .docx files." \
+    "Put your own in the Cover Pages folder of Warkah's settings folder, not here: an update replaces this folder." >"$dest/README.txt"
   [[ -n "${CRAFT_FONTS_DIR:-}" ]] || return 0
   for f in "$CRAFT_FONTS_DIR"/covers/*.docx "$CRAFT_FONTS_DIR"/covers/*.dotx; do
     if [[ -f "$f" ]]; then cp "$f" "$dest/"; fi

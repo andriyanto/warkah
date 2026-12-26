@@ -28,7 +28,7 @@ fn own_object_copy(app: &WordApp) -> bool {
     app.session.clipboard.is_some() && app.session.clipboard_text.is_empty()
 }
 
-/// The commands that read another WordKu's copy of pictures or shapes (not Keep Text Only).
+/// The commands that read another Warkah's copy of pictures or shapes (not Keep Text Only).
 fn reads_copies(id: &str) -> bool {
     matches!(id, "edit.paste" | "edit.pasteMerge" | "edit.pasteSpecial")
 }
@@ -48,10 +48,10 @@ pub(crate) fn fill(app: &mut WordApp, id: &str, params: &mut Value) -> Option<Re
     }
     let own_object = own_object_copy(app);
     let o = params.as_object_mut()?;
-    // Pictures or shapes another WordKu copied (or we did), whole.
-    let wordku = match o.get("wordku") {
+    // Pictures or shapes another Warkah copied (or we did), whole.
+    let warkah = match o.get("warkah") {
         Some(_) => None,
-        None if reads_copies(id) => app.services.clipboard_wordku.as_ref().and_then(|f| f()).filter(|d| !d.is_empty()),
+        None if reads_copies(id) => app.services.clipboard_warkah.as_ref().and_then(|f| f()).filter(|d| !d.is_empty()),
         None => None,
     };
     let text = match o.get("text") {
@@ -60,13 +60,13 @@ pub(crate) fn fill(app: &mut WordApp, id: &str, params: &mut Value) -> Option<Re
     };
     // Our copy of a picture or shape, on the system clipboard as OBJECT_TEXT (a Mod+V paste event
     // carries it, the ribbon's Paste reads it): paste the copy itself, not that character. Unless
-    // the clipboard's copy of pictures or shapes isn't ours: another WordKu copied since.
-    if own_object && text.as_deref() == Some(OBJECT_TEXT) && wordku.as_ref().is_none_or(|d| *d == app.session.clipboard_wordku) {
+    // the clipboard's copy of pictures or shapes isn't ours: another Warkah copied since.
+    if own_object && text.as_deref() == Some(OBJECT_TEXT) && warkah.as_ref().is_none_or(|d| *d == app.session.clipboard_warkah) {
         o.remove("text");
         return None;
     }
-    if let Some(d) = wordku {
-        o.insert("wordku".into(), Value::String(d));
+    if let Some(d) = warkah {
+        o.insert("warkah".into(), Value::String(d));
     }
     if !o.contains_key("text")
         && let Some(text) = text.filter(|t| !t.is_empty())
@@ -129,7 +129,7 @@ pub(crate) fn put(app: &WordApp, ctx: &egui::Context, copy: &RichCopy<'_>) {
 /// Put what Copy or Cut returned on the system clipboard (see [`put`]).
 pub(crate) fn put_result(app: &WordApp, ctx: &egui::Context, r: &Value) {
     let s = |k: &str| r.get(k).and_then(Value::as_str).unwrap_or("");
-    put(app, ctx, &RichCopy { text: s("text"), html: s("html"), rtf: s("rtf"), mathml: s("mathml"), wordku: s("wordku") });
+    put(app, ctx, &RichCopy { text: s("text"), html: s("html"), rtf: s("rtf"), mathml: s("mathml"), warkah: s("warkah") });
 }
 
 /// Format names worth showing: not the clipboard protocol's own bookkeeping targets.

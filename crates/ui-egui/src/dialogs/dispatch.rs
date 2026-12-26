@@ -1204,18 +1204,18 @@ fn about_dialog(ui: &mut Ui, d: &mut Dialog, store: bool) -> bool {
         3 => crate::language_packs::about_tab(ui),
         4 if !store => crate::support::support_ui(ui),
         _ => {
-            ui.label(egui::RichText::new(tl!("WordKu")).font(semibold(22.0)));
+            ui.label(egui::RichText::new(tl!("Warkah")).font(semibold(22.0)));
             let build = option_env!("WORDCRAFT_BUILD_SHA").map(|s| s.get(..8).unwrap_or(s)).unwrap_or(tl!("development build"));
             ui.label(crate::i18n::fmt(tl!("Version {version} ({build})"), &[("version", env!("CARGO_PKG_VERSION")), ("build", build)]));
             ui.label(tl!("A free, open-source word processor written from scratch in Rust."));
-            ui.label(tl!("WordKu is a modified version of WordCraft, by andriyanto."));
+            ui.label(tl!("Warkah is a modified version of WordCraft, by andriyanto."));
             ui.add_space(6.0);
-            ui.hyperlink_to(tl!("WordKu on GitHub: github.com/andriyanto/wordku"), crate::REPO_URL);
-            ui.hyperlink_to(tl!("Downloads: github.com/andriyanto/wordku-release/releases"), crate::RELEASES_URL);
+            ui.hyperlink_to(tl!("Warkah on GitHub: github.com/andriyanto/warkah"), crate::REPO_URL);
+            ui.hyperlink_to(tl!("Downloads: github.com/andriyanto/warkah-release/releases"), crate::RELEASES_URL);
             ui.hyperlink_to(tl!("Original project: github.com/storytold/wordcraft"), "https://github.com/storytold/wordcraft");
             ui.add_space(6.0);
             ui.hyperlink_to(tl!("Join the community (WhatsApp group)"), crate::COMMUNITY_URL);
-            ui.hyperlink_to(tl!("Discussions: github.com/andriyanto/wordku/discussions"), crate::DISCUSSIONS_URL);
+            ui.hyperlink_to(tl!("Discussions: github.com/andriyanto/warkah/discussions"), crate::DISCUSSIONS_URL);
             ui.add_space(6.0);
             // The licences ask that the original copyright notice stay with the program.
             ui.label(
@@ -1226,7 +1226,7 @@ fn about_dialog(ui: &mut Ui, d: &mut Dialog, store: bool) -> bool {
                 .weak(),
             );
             ui.add_space(6.0);
-            ui.label(egui::RichText::new(tl!("WordKu is not an official ArtCraft release and is not endorsed by the ArtCraft team.")).small().weak());
+            ui.label(egui::RichText::new(tl!("Warkah is not an official ArtCraft release and is not endorsed by the ArtCraft team.")).small().weak());
         }
     }
     // One Close button: About has nothing to cancel.
@@ -1404,7 +1404,7 @@ fn encrypt_password_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bo
     });
     ui.label(
         egui::RichText::new(tl!(
-            "Keep the password somewhere safe: without it nobody, WordKu included, can open the document. Leave both boxes empty to remove the password."
+            "Keep the password somewhere safe: without it nobody, Warkah included, can open the document. Leave both boxes empty to remove the password."
         ))
         .small()
         .weak(),

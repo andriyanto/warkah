@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Regenerate the Microsoft Store package's logos in packaging/msix/Assets from assets/app-icon:
-# the app icon, and the document icon for the file types WordKu opens. The outputs are committed.
+# the app icon, and the document icon for the file types Warkah opens. The outputs are committed.
 #
 # Needs: rsvg-convert (librsvg).
 #

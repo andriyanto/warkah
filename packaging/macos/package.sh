@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Build, sign and (optionally) notarize the macOS release artifacts:
 #
-#   $DIST/wordku-<version>-macos-<arch>.dmg          WordKu.app on a drag-to-Applications DMG
-#   $DIST/wordku-cli-<version>-macos-<arch>.zip      the headless CLI
+#   $DIST/warkah-<version>-macos-<arch>.dmg          Warkah.app on a drag-to-Applications DMG
+#   $DIST/warkah-cli-<version>-macos-<arch>.zip      the headless CLI
 #
 # Usage: packaging/macos/package.sh [--arch universal|aarch64|x86_64] [--skip-build]
 #
@@ -39,9 +39,9 @@ export MACOSX_DEPLOYMENT_TARGET=11.0
 IDENTITY="${MACOS_SIGN_IDENTITY:--}"
 SHORT_VERSION="${VERSION%%-*}"
 WORK="$CARGO_TARGET_DIR/macos-package"
-APP="$WORK/WordKu.app"
-DMG="$DIST/wordku-$VERSION-macos-$ARCH.dmg"
-CLI_ZIP="$DIST/wordku-cli-$VERSION-macos-$ARCH.zip"
+APP="$WORK/Warkah.app"
+DMG="$DIST/warkah-$VERSION-macos-$ARCH.dmg"
+CLI_ZIP="$DIST/warkah-cli-$VERSION-macos-$ARCH.zip"
 
 NOTARIZE=0
 if [[ "$IDENTITY" = "-" ]]; then
@@ -52,7 +52,7 @@ else
   warn "macOS: APPLE_ID / APPLE_PASSWORD / APPLE_TEAM_ID incomplete; signed but not notarized"
 fi
 
-echo "==> WordKu $VERSION for macOS ($ARCH), identity: $IDENTITY, notarize: $NOTARIZE"
+echo "==> Warkah $VERSION for macOS ($ARCH), identity: $IDENTITY, notarize: $NOTARIZE"
 
 # ---- build -------------------------------------------------------------------------------------
 if [[ "$SKIP_BUILD" = 0 ]]; then
@@ -63,7 +63,7 @@ fi
 
 rm -rf "$WORK"
 mkdir -p "$WORK/bin"
-for bin in wordku wordku-cli; do
+for bin in warkah warkah-cli; do
   inputs=()
   for t in "${TARGETS[@]}"; do inputs+=("$CARGO_TARGET_DIR/$t/release/$bin"); done
   lipo -create -output "$WORK/bin/$bin" "${inputs[@]}"
@@ -112,12 +112,12 @@ notarize() {
   fi
 }
 
-# ---- WordKu.app ----------------------------------------------------------------------------
+# ---- Warkah.app ----------------------------------------------------------------------------
 echo "==> assembling $APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 # Executable and icon carry the display name (CFBundleExecutable / CFBundleIconFile).
-cp "$WORK/bin/wordku" "$APP/Contents/MacOS/WordKu"
-cp "$ROOT/assets/app-icon/warkah.icns" "$APP/Contents/Resources/WordKu.icns"
+cp "$WORK/bin/warkah" "$APP/Contents/MacOS/Warkah"
+cp "$ROOT/assets/app-icon/warkah.icns" "$APP/Contents/Resources/Warkah.icns"
 # Licences of the embedded craft-fonts fonts (only when built with CRAFT_FONTS_DIR).
 copy_docs "$APP/Contents/Resources"
 # Where the app looks for its installed covers: ../Resources/Cover Pages from the program.
@@ -134,13 +134,13 @@ printf 'APPL????' >"$APP/Contents/PkgInfo"
 xattr -cr "$APP"
 # Sign inside-out: nested code first, then the bundle itself (no --deep on the final signature).
 # Today the only nested code is the main executable; frameworks/helpers would be signed here too.
-sign --options runtime --entitlements "$HERE/entitlements.plist" "$APP/Contents/MacOS/WordKu"
+sign --options runtime --entitlements "$HERE/entitlements.plist" "$APP/Contents/MacOS/Warkah"
 sign --options runtime --entitlements "$HERE/entitlements.plist" "$APP"
 codesign --verify --strict --deep --verbose=2 "$APP"
 
 if [[ "$NOTARIZE" = 1 ]]; then
-  ditto -c -k --keepParent "$APP" "$WORK/WordKu-notarize.zip"
-  notarize "$WORK/WordKu-notarize.zip"
+  ditto -c -k --keepParent "$APP" "$WORK/Warkah-notarize.zip"
+  notarize "$WORK/Warkah-notarize.zip"
   stapler_retry staple "$APP"
   stapler_retry validate "$APP"
   spctl --assess --type execute -vvv "$APP"
@@ -150,7 +150,7 @@ fi
 echo "==> building $DMG"
 STAGE="$WORK/dmg"
 mkdir -p "$STAGE"
-ditto "$APP" "$STAGE/WordKu.app"
+ditto "$APP" "$STAGE/Warkah.app"
 ln -s /Applications "$STAGE/Applications"
 # Finder window layout: background, icon size and positions (packaging/macos/dmg/README.md).
 mkdir -p "$STAGE/.background"
@@ -180,7 +180,7 @@ hdiutil_retry() {
 # (Finder location -1,-1), so the signed app failed `codesign --verify --deep --strict` inside the
 # mounted DMG and after copying it out (#525). The volume name has no version: .DS_Store finds the
 # background through an alias that includes it.
-hdiutil_retry create -srcfolder "$STAGE" -volname "WordKu" -fs HFS+ -format UDZO \
+hdiutil_retry create -srcfolder "$STAGE" -volname "Warkah" -fs HFS+ -format UDZO \
   -imagekey zlib-level=9 -ov "$DMG"
 sign "$DMG"
 codesign --verify --strict --verbose=2 "$DMG"
@@ -192,21 +192,21 @@ verify_dmg_app() {
   local dmg="$1" mount="$WORK/dmg-check" copy="$WORK/dmg-check-copy" rc=0
   mkdir -p "$mount" "$copy"
   hdiutil_retry attach -readonly -nobrowse -noautoopen -mountpoint "$mount" "$dmg" >/dev/null
-  echo "==> strict signature check of WordKu.app inside $(basename "$dmg")"
-  codesign --verify --deep --strict --verbose=2 "$mount/WordKu.app" || rc=1
+  echo "==> strict signature check of Warkah.app inside $(basename "$dmg")"
+  codesign --verify --deep --strict --verbose=2 "$mount/Warkah.app" || rc=1
   if [[ "$rc" = 0 ]]; then
-    ditto "$mount/WordKu.app" "$copy/WordKu.app" || rc=1
+    ditto "$mount/Warkah.app" "$copy/Warkah.app" || rc=1
   fi
   if [[ "$rc" = 0 ]]; then
     echo "==> strict signature check of a ditto copy of it"
-    codesign --verify --deep --strict --verbose=2 "$copy/WordKu.app" || rc=1
+    codesign --verify --deep --strict --verbose=2 "$copy/Warkah.app" || rc=1
   fi
   if [[ "$rc" = 0 ]] && [[ "$NOTARIZE" = 1 ]]; then
-    spctl --assess --type execute -vvv "$copy/WordKu.app" || rc=1
+    spctl --assess --type execute -vvv "$copy/Warkah.app" || rc=1
   fi
   if [[ "$rc" != 0 ]]; then
-    echo "error: WordKu.app in $(basename "$dmg") fails strict verification; extended attributes:" >&2
-    xattr -lr "$mount/WordKu.app" >&2 || true
+    echo "error: Warkah.app in $(basename "$dmg") fails strict verification; extended attributes:" >&2
+    xattr -lr "$mount/Warkah.app" >&2 || true
   fi
   hdiutil_retry detach "$mount" >/dev/null || hdiutil detach "$mount" -force >/dev/null || rc=1
   rm -rf "$copy"
@@ -222,17 +222,17 @@ fi
 
 # ---- CLI ---------------------------------------------------------------------------------------
 echo "==> building $CLI_ZIP"
-CLI_DIR="$WORK/wordku-cli-$VERSION-macos-$ARCH"
+CLI_DIR="$WORK/warkah-cli-$VERSION-macos-$ARCH"
 mkdir -p "$CLI_DIR"
-cp "$WORK/bin/wordku-cli" "$CLI_DIR/"
+cp "$WORK/bin/warkah-cli" "$CLI_DIR/"
 copy_docs "$CLI_DIR"
-sign --options runtime "$CLI_DIR/wordku-cli"
-codesign --verify --strict --verbose=2 "$CLI_DIR/wordku-cli"
+sign --options runtime "$CLI_DIR/warkah-cli"
+codesign --verify --strict --verbose=2 "$CLI_DIR/warkah-cli"
 rm -f "$CLI_ZIP"
 ditto -c -k --norsrc --noextattr --keepParent "$CLI_DIR" "$CLI_ZIP"
 # A bare Mach-O can't carry a stapled ticket; Gatekeeper looks the notarization up online.
 if [[ "$NOTARIZE" = 1 ]]; then notarize "$CLI_ZIP"; fi
 
-"$WORK/bin/wordku-cli" --version
+"$WORK/bin/warkah-cli" --version
 echo "==> done"
 ls -lh "$DMG" "$CLI_ZIP"

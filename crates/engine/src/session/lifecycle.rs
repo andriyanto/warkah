@@ -103,7 +103,7 @@ impl Session {
             clipboard_text: String::new(),
             clipboard_html: String::new(),
             clipboard_rtf: String::new(),
-            clipboard_wordku: String::new(),
+            clipboard_warkah: String::new(),
             clip_history: Default::default(),
             find,
             goal_x,

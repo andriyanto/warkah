@@ -1,12 +1,12 @@
 //! Whether this copy came from the Microsoft Store (`packaging/msix`).
 //!
-//! The Store installs and updates WordKu itself, so that copy doesn't look for releases on
+//! The Store installs and updates Warkah itself, so that copy doesn't look for releases on
 //! GitHub, and Windows knows it by its package instead of by what the MSI registers.
 
 use std::path::Path;
 
-/// WordKu's page in the Microsoft Store (its Store ID, from Partner Center).
-pub const PAGE: &str = "https://apps.microsoft.com/detail/9N821WJWN3VZ";
+/// Warkah's page in the Microsoft Store (its Store ID, from Partner Center).
+pub const PAGE: &str = "https://apps.microsoft.com/detail/9PJCKBZF2HKK";
 
 /// Every MSIX package has this file at its root, beside the program; no other package of ours has.
 const MANIFEST: &str = "AppxManifest.xml";
@@ -34,7 +34,7 @@ mod tests {
 
     #[test]
     fn a_folder_with_a_package_manifest_is_the_store_copy() {
-        let dir = std::env::temp_dir().join(format!("wordku-store-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("warkah-store-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         assert!(!is_package(&dir), "an MSI or portable folder");
         std::fs::write(dir.join(MANIFEST), "<Package/>").unwrap();
@@ -45,7 +45,7 @@ mod tests {
     /// The Store refuses a package whose identity isn't the one Partner Center assigned.
     #[test]
     fn the_manifest_has_the_identity_partner_center_assigned() {
-        assert!(SOURCE.contains(r#"Name="AndriYanto.WordKu""#));
+        assert!(SOURCE.contains(r#"Name="AndriYanto.Warkah""#));
         assert!(SOURCE.contains(r#"Publisher="CN=7D79760E-39CC-4AD2-9E33-EBEBF2CB8C99""#));
         assert_eq!(values(SOURCE, "PublisherDisplayName"), ["Andri Yanto"]);
         // The fourth part of the version is the Store's own and must be 0.

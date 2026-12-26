@@ -121,7 +121,7 @@ mod tests {
     /// The command writes the file it is asked for and leaves the document alone.
     #[test]
     fn a_presentation_is_written_and_the_document_is_not_changed() {
-        let dir = std::env::temp_dir().join(format!("wordku-presentation-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("warkah-presentation-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let mut s = Session::new(warkah_doc::Document::from_text("Body"));
         let mark = s.undo_mark();
@@ -173,7 +173,7 @@ mod tests {
         let mut s = Session::new(warkah_doc::Document::from_text(""));
         let deck = json!({"title": "x", "slides": [{"title": "a"}]});
         assert!(s.run(CREATE, &deck).unwrap_err().to_string().contains("path"));
-        let base = std::env::temp_dir().join(format!("wordku-presentation-roots-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("warkah-presentation-roots-{}", std::process::id()));
         std::fs::create_dir_all(base.join("out")).unwrap();
         let roots = crate::file_access::AutomationRoots::new(None, Some(&base.join("out"))).unwrap();
         let mut write = |name: &str| {

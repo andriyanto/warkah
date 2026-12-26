@@ -71,7 +71,7 @@ pub const FORMULA_BOOKMARK: &str = "_WarkahFormula";
 /// [`FORMULA_BOOKMARK`] as WordKu 2.1.0 and earlier wrote it. Still read, never written.
 pub const FORMULA_BOOKMARK_OLD: &str = "_WordKuFormula";
 
-/// Is it the name of a formula's bookmark, as written now or by WordKu?
+/// Is it the name of a formula's bookmark, as written now or by Warkah?
 pub fn is_formula_bookmark(name: &str) -> bool {
     let name = name.trim();
     name.starts_with(FORMULA_BOOKMARK) || name.starts_with(FORMULA_BOOKMARK_OLD)

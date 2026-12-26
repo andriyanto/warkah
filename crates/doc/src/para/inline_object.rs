@@ -231,13 +231,13 @@ pub struct CanvasStyle {
     pub stroke: Option<crate::props::Rgb>,
     /// Outline width, points.
     pub stroke_width: f32,
-    /// A WordKu canvas (Insert › Canvas): millimetre paper behind the drawing, on screen only.
+    /// A Warkah canvas (Insert › Canvas): millimetre paper behind the drawing, on screen only.
     /// `None` for an ordinary Drawing Canvas.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub grid: Option<CanvasGrid>,
 }
 
-/// The millimetre paper of a WordKu canvas ([`CanvasStyle::grid`]): drawn on screen behind the
+/// The millimetre paper of a Warkah canvas ([`CanvasStyle::grid`]): drawn on screen behind the
 /// drawing, never printed or exported. A line every `step` millimetres, a stronger one every
 /// 5 and every 10 steps.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -336,7 +336,7 @@ impl InlineObject {
     pub fn is_canvas(&self) -> bool {
         self.canvas_style().is_some()
     }
-    /// A WordKu canvas's millimetre paper (`None` for anything else).
+    /// A Warkah canvas's millimetre paper (`None` for anything else).
     pub fn canvas_grid(&self) -> Option<&CanvasGrid> {
         self.canvas_style()?.grid.as_ref()
     }

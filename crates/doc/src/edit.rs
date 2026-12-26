@@ -40,7 +40,7 @@ impl Fragment {
         d
     }
     /// The fragment as a document of its own with its text boxes and pictures: what a copy of
-    /// pictures or shapes puts on the system clipboard, so another WordKu pastes them whole.
+    /// pictures or shapes puts on the system clipboard, so another Warkah pastes them whole.
     pub fn to_document_with_boxes(&self) -> Document {
         let mut d = self.to_document();
         d.parts.extend(self.parts.iter().map(|(id, p)| (*id, p.clone())));

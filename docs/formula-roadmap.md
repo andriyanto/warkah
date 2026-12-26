@@ -1,6 +1,6 @@
 # Roadmap fitur Formula
 
-Status: 22 Desember 2026. Fitur **Formula** membuat WordKu bisa menghitung rumus di dalam dokumen, seperti lembar kerja Mathcad. Rumus disisipkan lewat **Insert › Formula**, di samping Insert › Equation. Dokumen ini membagi pekerjaannya per tahap. Satu tahap biasanya satu pull request. Tiap tahap mencantumkan hasil, uji, dan syarat selesainya.
+Status: 22 Desember 2026. Fitur **Formula** membuat Warkah bisa menghitung rumus di dalam dokumen, seperti lembar kerja Mathcad. Rumus disisipkan lewat **Insert › Formula**, di samping Insert › Equation. Dokumen ini membagi pekerjaannya per tahap. Satu tahap biasanya satu pull request. Tiap tahap mencantumkan hasil, uji, dan syarat selesainya.
 
 Status tahap: ✅ selesai · 🔄 sedang dikerjakan · ⏳ belum dimulai.
 
@@ -24,10 +24,10 @@ Status tahap: ✅ selesai · 🔄 sedang dikerjakan · ⏳ belum dimulai.
 | Panel Formula | Panel samping dengan dua tab: **Blocks** (daftar semua blok Formula di berkas) dan **Variables** (daftar variabel yang terpakai beserta keterangannya). Muncul otomatis saat kursor masuk blok Formula dan tertutup saat keluar; bisa juga dibuka tetap lewat menu View. |
 | Hitung ulang | Saat dipicu, seluruh Formula di dokumen dihitung ulang dalam langkah undo yang sama. Membuka dokumen dan mengganti wilayah juga memicu. |
 | Penanda | Garis coret di tengah baris: merah untuk rumus yang belum lengkap atau salah, jingga untuk rumus yang ambigu (peringatan). Penanda muncul setelah dipicu, tidak saat mengetik, dan tidak ikut tercetak. |
-| Desimal | Mengikuti wilayah (region) yang dipilih di WordKu, atau wilayah sistem kalau belum dipilih. |
+| Desimal | Mengikuti wilayah (region) yang dipilih di Warkah, atau wilayah sistem kalau belum dipilih. |
 | Angka hasil | Paling banyak 3 angka di belakang koma, tanpa nol di ujung. Angka sangat besar atau kecil ditulis sebagai `1,5·10²⁰`. |
 | Nama variabel | Huruf diikuti huruf/angka adalah satu nama (`ab` bukan a·b). Subskrip termasuk nama (`F₁`). |
-| Di Microsoft Word | Tampil sebagai persamaan biasa dengan hasil terakhir. Hanya WordKu yang menghitung ulang. Penandanya bookmark tersembunyi `_WordKuFormula…`. |
+| Di Microsoft Word | Tampil sebagai persamaan biasa dengan hasil terakhir. Hanya Warkah yang menghitung ulang. Penandanya bookmark tersembunyi `_WordKuFormula…`. |
 | Satuan | Belum di rilis pertama. Nilai disimpan sebagai struct supaya satuan bisa ditambahkan. |
 
 ## Rilis pertama
@@ -59,9 +59,9 @@ Status tahap: ✅ selesai · 🔄 sedang dikerjakan · ⏳ belum dimulai.
   - **Kenapa bukan content control:** rencana awalnya content control (`w:sdt`). Bookmark dipilih karena persamaannya tetap berada di tempat yang dibaca semua aplikasi. Word menyimpan bookmark tersembunyi (yang namanya diawali `_`), dan aplikasi yang membuang bookmark hanya kehilangan tandanya, bukan persamaannya.
   - **Saat dibaca:** bookmark penanda dibuang dari dokumen dan tidak muncul di daftar bookmark. Penanda yang berdiri di luar paragraf atau di sekitar equation inline diabaikan.
 - **Format lain:** ODT, RTF, HTML dan PDF menulis persamaan beserta isinya; penandanya hanya ada di DOCX.
-- **Salin-tempel:** di WordKu yang sama, Formula tetap Formula. Ke WordKu lain, salinan yang berisi Formula ikut dibawa sebagai dokumen utuh, lewat jalur yang sama dengan gambar dan bentuk (PR #75).
+- **Salin-tempel:** di Warkah yang sama, Formula tetap Formula. Ke Warkah lain, salinan yang berisi Formula ikut dibawa sebagai dokumen utuh, lewat jalur yang sama dengan gambar dan bentuk (PR #75).
 - **Formula yang ditempel ke header, footer, kotak teks atau catatan kaki** berlaku sebagai equation biasa di sana.
-- **Uji:** simpan lalu buka kembali tetap Formula dan bloknya utuh; file yang disimpan ulang Word (bookmark bernomor lain) tetap dikenali; bookmark lain tetap bookmark; tanpa penanda tetap equation biasa; salin ke WordKu lain tetap Formula.
+- **Uji:** simpan lalu buka kembali tetap Formula dan bloknya utuh; file yang disimpan ulang Word (bookmark bernomor lain) tetap dikenali; bookmark lain tetap bookmark; tanpa penanda tetap equation biasa; salin ke Warkah lain tetap Formula.
 - **Belum diuji dengan Microsoft Word sungguhan,** karena di lingkungan ini tidak ada Word. LibreOffice di sini juga tidak punya modul Math, jadi tidak bisa membuka persamaan apa pun.
 
 ### Tahap 4. Hitung ulang otomatis ✅ (PR #84)
@@ -70,7 +70,7 @@ Status tahap: ✅ selesai · 🔄 sedang dikerjakan · ⏳ belum dimulai.
 - **Kapan:** saat Enter ditekan di dalam blok Formula, saat kursor keluar dari blok, saat dokumen dibuka, dan saat wilayah diganti. Menghapus, menempel atau memindah blok Formula di luar mode edit juga memicu. Hasil hanya ditulis bila berubah, supaya tata letak tidak dihitung ulang tanpa perlu.
 - **Undo:** pembaruan hasil masuk ke langkah undo yang sama dengan perubahan yang memicunya.
 - **Desimal:** diambil dari `Session::region()`. Hitung ulang juga berjalan bila wilayah diganti. Koma desimal di persamaan saat ini tampil dengan spasi sesudahnya (`2, 5`), karena tata letak persamaan memperlakukan koma sebagai tanda baca; di Formula koma desimal harus tampil rapat (`2,5`).
-- **Batas:** jumlah Formula yang dihitung per dokumen dibatasi supaya dokumen yang sengaja dibuat aneh tidak membuat WordKu macet.
+- **Batas:** jumlah Formula yang dihitung per dokumen dibatasi supaya dokumen yang sengaja dibuat aneh tidak membuat Warkah macet.
 - **Undo:** setelah Enter, hasil masuk ke langkah undo Enter itu. Setelah keluar dari baris lewat klik di luar blok, Escape atau panah, hasil masuk ke langkah undo tersendiri bernama "Calculate Formulas", karena keluar dari baris itu sendiri bukan suntingan. Kalau tidak ada hasil yang berubah, tidak ada langkah undo. Undo dan Redo tidak menghitung ulang; mereka mengembalikan hasil bersama suntingannya.
 - **Di luar editor:** perintah lain yang mengubah daftar Formula (menghapus, memotong, menempel) juga memicu hitung ulang. Mengetik di teks biasa tidak memicu.
 - **Saat dibuka:** hasil ditulis tanpa menandai dokumen berubah, jadi tersimpan pada penyimpanan berikutnya.
@@ -101,14 +101,14 @@ Diputuskan sebelum panel: mesin hitung dilengkapi dulu, lalu pengguna diberi car
 - **Pemisah argumen:** `;` selalu; `,` juga bila desimalnya titik.
 - **Fungsi buatan sendiri:** `f(x) := x² + 1` lalu `f(3) =`; beberapa parameter `M(q; L) := q·L²/8`. Badan fungsi hanya melihat parameternya dan variabel global. Fungsi yang memanggil dirinya sendiri berhenti dengan kesalahan, tidak hang.
 - **Kalkulus:** integral tentu `∫_a^b f(x) dx` (Simpson adaptif), jumlah `∑_(i=1)^n` dan perkalian `∏_(k=1)^n` (paling banyak 100.000 suku), dan turunan `d/dx f(x)` di nilai `x` saat itu.
-- **Batas kerja:** tiap rumus dibatasi jumlah langkah hitungnya, supaya integral di dalam jumlah tidak membuat WordKu macet.
+- **Batas kerja:** tiap rumus dibatasi jumlah langkah hitungnya, supaya integral di dalam jumlah tidak membuat Warkah macet.
 - **Pemilih fungsi:** saat kursor di blok Formula, kotak **Functions** muncul otomatis di kanan baris yang sedang diedit. Kategori di kiri (Roots & Powers, Exponents & Logarithms, Trigonometry, Hyperbolic, Rounding & Values, Minimum & Maximum, Combinatorics, Constants & Angles, Calculus & Series, Your Functions), isinya di kanan. Arahkan tetikus untuk melihat contoh, klik untuk menyisipkan dengan kotak kosong yang tinggal diisi. **Your Functions** berisi fungsi yang didefinisikan di berkas. ✕ menyembunyikannya sampai kursor keluar blok.
 - **Uji:** setiap fungsi, sudut, pemisah argumen, fungsi buatan sendiri, integral, jumlah, perkalian dan turunan; setiap isi pemilih bisa dihitung setelah kotaknya diisi; letak pemilih tetap di dalam layar.
 
 ### Tahap 6. Panel Formula ✅
 
 - **Letak:** di kanan jendela, seperti panel Styles. Bisa dipindah atau dilepas seperti panel lain.
-- **Dua tab:** **Blocks** dan **Variables**. Tab terakhir yang dipilih diingat selama WordKu terbuka.
+- **Dua tab:** **Blocks** dan **Variables**. Tab terakhir yang dipilih diingat selama Warkah terbuka.
 - **Tab Blocks:** semua blok Formula dalam berkas, berurutan, dengan nama **Block n · p. m** (nomor urut dan halaman tempat blok dimulai). Baris-barisnya ditampilkan sebagai teks ringkas (`L := 6`, `M = 11.25`); baris yang salah berwarna merah, yang meragukan jingga, dengan keterangan saat tetikus diarahkan. Blok tempat kursor berada disorot. Klik baris atau blok untuk melompat dan mengeditnya.
 - **Tab Variables:** semua variabel, urut nama, dengan kolom cari. Tiap variabel menampilkan nilainya (definisi terakhir), blok tempat definisinya (bila lebih dari satu, beserta nilainya masing-masing), dan berapa baris yang memakainya. Penanda jingga: **Not used**, **Used above its definition**, **Defined again with another value**. Klik untuk melompat ke definisi pertamanya. Variabel milik ∑ atau ∫ (`i`, `x` dalam `dx`) dan parameter fungsi tidak dihitung sebagai pemakaian.
 - **Muncul otomatis** saat kursor masuk blok Formula dan **tertutup** saat keluar. ✕ menyembunyikannya sampai kursor keluar dari blok itu. **View › Show › Formula Pane** membuatnya tetap terbuka.

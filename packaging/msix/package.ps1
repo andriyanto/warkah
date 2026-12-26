@@ -1,10 +1,10 @@
 <#
 .SYNOPSIS
-  Package WordKu as an MSIX for the Microsoft Store.
+  Package Warkah as an MSIX for the Microsoft Store.
 
 .DESCRIPTION
-  Produces $env:DIST (default: dist/release)\wordku-<version>-windows-<arch>-store.msix from a portable
-  zip of WordKu, so the Store gets the same programs as the MSI and nothing is compiled here.
+  Produces $env:DIST (default: dist/release)\warkah-<version>-windows-<arch>-store.msix from a portable
+  zip of Warkah, so the Store gets the same programs as the MSI and nothing is compiled here.
   Version and architecture are read from the program itself.
 
   The package is not signed: the Store signs it after certification. Without a signature Windows
@@ -13,7 +13,7 @@
   Needs the Windows SDK (makeappx.exe, makepri.exe).
 
 .EXAMPLE
-  pwsh packaging/msix/package.ps1 -Portable dist/release/wordku-2.1.0-windows-x64-portable.zip
+  pwsh packaging/msix/package.ps1 -Portable dist/release/warkah-2.1.0-windows-x64-portable.zip
 #>
 param(
   # The portable zip that packaging/windows/package.ps1 makes, or the folder it unpacks to.
@@ -53,10 +53,10 @@ if (Test-Path -LiteralPath $Source -PathType Leaf) {
   $Source = $unpacked
 }
 # The zip holds one folder; take the folder the program is in.
-$exe = @(Get-ChildItem -LiteralPath $Source -Recurse -File -Filter 'wordku.exe')
-if ($exe.Count -ne 1) { throw "expected one wordku.exe in $Portable, found $($exe.Count)" }
+$exe = @(Get-ChildItem -LiteralPath $Source -Recurse -File -Filter 'warkah.exe')
+if ($exe.Count -ne 1) { throw "expected one warkah.exe in $Portable, found $($exe.Count)" }
 $App = $exe[0].Directory.FullName
-if (-not (Test-Path -LiteralPath (Join-Path $App 'wordku-cli.exe'))) { throw 'wordku-cli.exe is missing: the AI Agent needs it' }
+if (-not (Test-Path -LiteralPath (Join-Path $App 'warkah-cli.exe'))) { throw 'warkah-cli.exe is missing: the AI Agent needs it' }
 
 function Get-PeArch([string] $Path) {
   $bytes = [System.IO.File]::ReadAllBytes($Path)
@@ -67,13 +67,13 @@ function Get-PeArch([string] $Path) {
     default { throw "$Path is for machine 0x$('{0:X}' -f $machine); the Store package is x64 or arm64" }
   }
 }
-$Arch = Get-PeArch (Join-Path $App 'wordku.exe')
-if ((Get-PeArch (Join-Path $App 'wordku-cli.exe')) -ne $Arch) { throw 'wordku.exe and wordku-cli.exe are for different architectures' }
-$Product = (Get-Item -LiteralPath (Join-Path $App 'wordku.exe')).VersionInfo.ProductVersion
+$Arch = Get-PeArch (Join-Path $App 'warkah.exe')
+if ((Get-PeArch (Join-Path $App 'warkah-cli.exe')) -ne $Arch) { throw 'warkah.exe and warkah-cli.exe are for different architectures' }
+$Product = (Get-Item -LiteralPath (Join-Path $App 'warkah.exe')).VersionInfo.ProductVersion
 # Package versions are numeric; the Store keeps the fourth part for itself.
-if ($Product -notmatch '^\s*([1-9]\d*\.\d+\.\d+)') { throw "wordku.exe has no usable version: '$Product'" }
+if ($Product -notmatch '^\s*([1-9]\d*\.\d+\.\d+)') { throw "warkah.exe has no usable version: '$Product'" }
 $Version = $Matches[1]
-Write-Output "WordKu $Version for the Microsoft Store, $Arch"
+Write-Output "Warkah $Version for the Microsoft Store, $Arch"
 
 # ---- the package's folder ----------------------------------------------------------------------
 $Stage = Join-Path $Work $Arch
@@ -97,7 +97,7 @@ Invoke-Native 'makepri new' { & $MakePri new /pr $Stage /cf $config /mn (Join-Pa
 
 # ---- the package -------------------------------------------------------------------------------
 # makeappx checks the manifest against its schema and that every file it names is there.
-$Msix = Join-Path $Dist "wordku-$Version-windows-$Arch-store.msix"
+$Msix = Join-Path $Dist "warkah-$Version-windows-$Arch-store.msix"
 Invoke-Native 'makeappx pack' { & $MakeAppx pack /d $Stage /p $Msix /o }
 Write-Output "To try it without a signature: Add-AppxPackage -Register '$(Join-Path $Stage 'AppxManifest.xml')'"
 Get-Item -LiteralPath $Msix | Format-Table Name, Length

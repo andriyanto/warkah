@@ -1914,3 +1914,30 @@ after every command were read.
   it first appeared in. Closing that window with the offer unanswered is Later; the other
   windows don't take it over.
 - Help ▸ Check for Updates… is unchanged: it checks in any window and says what it found.
+
+## 95. The program and everything a person sees are called Warkah (26 December 2026)
+
+- The programs are `warkah` and `warkah-cli` (`warkah.exe`, `warkah-cli.exe`); they were
+  `wordku` and `wordku-cli`. Release files are `warkah-<version>-…`, the macOS bundle is
+  `Warkah.app`, the Windows installer installs into `Produktivitas\Warkah`.
+- Every text that said WordKu says Warkah: window titles, About, dialogs, messages, the
+  installers, the README, and the names a file carries of the program that wrote it
+  (`Application`, `generator`). The translations still find their rows: the catalogues name the
+  app WordCraft and `i18n::APP_NAME` is put in its place, as before.
+- Windows: the installer keeps its upgrade code, so installing Warkah removes an installed
+  WordKu instead of sitting beside it. The file types are registered as `Warkah.Document` and
+  so on (they were `WordKu.Document`).
+- Microsoft Store: the package is `AndriYanto.Warkah` (family `AndriYanto.Warkah_svk12xe6b7vvw`,
+  Store ID `9PJCKBZF2HKK`), a product of its own beside WordKu's.
+- Links: the repository is `andriyanto/warkah` and releases are downloaded from
+  `andriyanto/warkah-release`.
+- The clipboard format two copies of the program use between them is named for Warkah
+  (`application/x-warkah-document`, "Warkah Document", `id.andriyanto.warkah.document`), and the
+  paste command's parameter is `warkah`. A running WordKu and a running Warkah do not exchange it.
+- Environment variables `WORDKU_COVERS_DIR` and `WORDKU_CLAUDE` are `WARKAH_COVERS_DIR` and
+  `WARKAH_CLAUDE`.
+- Not changed here: the settings folder (still `WordKu`, so nobody's settings are lost; it
+  moves, with what is in it, in the next change), `docs/releasing.md` and the release workflow
+  (still in andriyanto/wordku-release), the macOS disk image's background, the manuals in
+  `docs/manual/`, the screenshot `docs/images/wordku.png`, `crates/update`, and what is still
+  named wordcraft (file names, `WORDCRAFT_*`, comments).

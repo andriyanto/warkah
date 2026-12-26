@@ -6,9 +6,9 @@ Status: 21 Desember 2026, usulan untuk ditinjau sebelum tahap 4 ([`canvas-roadma
 
 | Hal | Aturan |
 |---|---|
-| Asal gambar | Semua simbol digambar dalam kode oleh WordKu, dari konvensi umum gambar teknik dan buku analisis struktur, bukan disalin dari gambar, berkas, atau ikon produk lain (aturan *clean room*). Tidak ada berkas gambar yang ditambahkan ke repositori. |
+| Asal gambar | Semua simbol digambar dalam kode oleh Warkah, dari konvensi umum gambar teknik dan buku analisis struktur, bukan disalin dari gambar, berkas, atau ikon produk lain (aturan *clean room*). Tidak ada berkas gambar yang ditambahkan ke repositori. |
 | Bentuk di dokumen | Satu simbol adalah satu *freeform* (`a:custGeom`) di dalam canvas, sama seperti garis ukur. Geometrinya dibuat ulang dari bingkainya setiap kali anggota canvas berubah, jadi tanda kecil (arsiran, roda, kepala panah) tidak ikut melar saat simbol diperbesar. |
-| Di DOCX | Ditulis sebagai freeform biasa bernama `Symbol <kode>`, misalnya `Symbol support.pin`. Word menggambarnya apa adanya. Saat dibaca kembali, WordKu mengenalinya sebagai simbol lagi. |
+| Di DOCX | Ditulis sebagai freeform biasa bernama `Symbol <kode>`, misalnya `Symbol support.pin`. Word menggambarnya apa adanya. Saat dibaca kembali, Warkah mengenalinya sebagai simbol lagi. |
 | Garis | Tebal 0,35 mm untuk garis simbol, 0,25 mm untuk arsiran, dan 0,7–0,9 mm untuk elemen struktur (balok, kolom). Warnanya hitam (#202020), atau warna garis shape bila diubah. |
 | Isian | Kepala panah, titik buhul, tulangan, dan profil baja diisi warna garis. Bentuk lain tanpa isian. |
 | Snap | Titik acuan simbol menempel ke titik snap. Untuk tumpuan, titik acuannya adalah titik buhul, supaya tumpuan jatuh tepat di ujung balok. |

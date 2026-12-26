@@ -81,7 +81,7 @@ const AGENT_REPLY_WAIT: Duration = Duration::from_secs(1800);
 static AGENT_KEYS: std::sync::Mutex<Vec<KeyFile>> = std::sync::Mutex::new(Vec::new());
 
 /// Start the AI Agent's own control channel on a free port of 127.0.0.1, with its own key
-/// (written where `wordku-cli mcp --connect` looks for that port's). Its requests are not run
+/// (written where `warkah-cli mcp --connect` looks for that port's). Its requests are not run
 /// as they come: the AI Agent pane holds those that change anything until the user allows them
 /// (`warkah_ui_egui::agent`), so a caller may wait as long as that takes. Returns the port
 /// and the requests, or `None` when the channel cannot be opened or its key cannot be written.
@@ -384,7 +384,7 @@ mod tests {
     /// MCP bridge looks for it; the file goes when the app ends.
     #[test]
     fn the_agents_channel_has_a_port_and_a_key_file_of_its_own() {
-        let dir = std::env::temp_dir().join(format!("wordku-agent-channel-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("warkah-agent-channel-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let (port, _requests) = start_agent(egui::Context::default(), Some(&dir)).expect("a channel");
