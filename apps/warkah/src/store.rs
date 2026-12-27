@@ -76,11 +76,11 @@ mod tests {
     fn the_installer_offers_to_launch_the_app_unticked() {
         let wxs = include_str!("../../../packaging/windows/warkah.wxs");
         assert!(
-            wxs.contains(r#"Property="WIXUI_EXITDIALOGOPTIONALCHECKBOX" CheckBoxValue="1" Text="{\CraftScopeText}&amp;Jalankan Warkah sekarang""#),
+            wxs.contains(r#"Property="WARKAHLAUNCHNOW" CheckBoxValue="1" Text="{\CraftScopeText}&amp;Jalankan Warkah sekarang""#),
             "the box is offered"
         );
-        assert!(!wxs.contains(r#"<Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX""#), "and nothing ticks it beforehand");
-        assert!(wxs.contains(r#"Value="LaunchWarkah" Order="1" Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed""#));
+        assert!(!wxs.contains(r#"<Property Id="WARKAHLAUNCHNOW""#), "and nothing ticks it beforehand");
+        assert!(wxs.contains(r#"Value="LaunchWarkah" Order="1" Condition="WARKAHLAUNCHNOW = 1 AND NOT Installed""#));
     }
 
     /// The last page is the installer's own: it takes the place of WiX's, says how to support
@@ -90,7 +90,7 @@ mod tests {
     fn the_installer_ends_on_the_page_about_support() {
         let wxs = include_str!("../../../packaging/windows/warkah.wxs");
         assert!(wxs.contains(r#"<Show Dialog="WarkahExitDlg" OnExit="success" />"#), "it is the page shown at the end");
-        assert!(!wxs.contains(r#"Dialog="ExitDialog""#), "nothing is wired to the page it replaces");
+        assert!(wxs.contains(r#"<Show Dialog="override ExitDialog" After="ExecuteAction" Condition="0" />"#), "and WiX's own is never shown");
         let page = wxs.split(r#"<Dialog Id="WarkahExitDlg""#).nth(1).and_then(|rest| rest.split("</Dialog>").next()).expect("the page");
         assert!(page.contains(r#"Type="Bitmap" X="0" Y="0" Width="370" Height="234" TabSkip="no" Text="WarkahExitBmp""#));
         assert!(wxs.contains(r#"<Binary Id="WarkahExitBmp" SourceFile="$(sys.SOURCEFILEDIR)art\exit.bmp" />"#));

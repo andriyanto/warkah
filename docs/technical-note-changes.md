@@ -2066,7 +2066,10 @@ with the icon at the left, and the page's text on the right.
 At the owner's wish the installer's last page says what Warkah is and how to support it.
 
 - `WarkahExitDlg` in `warkah.wxs` takes the place of WiX's `ExitDialog` at the end of a
-  successful run. It is in Indonesian, like About > Dukungan in the app: a title, three
+  successful run. WiX 5 lets that page's place in the sequence be overridden only under its
+  own name, so `ExitDialog` is moved to a place with a false condition and is never shown;
+  the box to launch has a property of its own (`WARKAHLAUNCHNOW`), as `ExitDialog`, still in
+  the package, owns the one it had. It is in Indonesian, like About > Dukungan in the app: a title, three
   sentences (free and without limits, no personal data collected, suggestions welcome), the
   wallets, number and name that `crates/ui-egui/src/support.rs` holds (a test keeps the two
   the same), and the QRIS code.
