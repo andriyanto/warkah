@@ -1194,6 +1194,8 @@ fn the_result_unit_can_be_chosen_and_set_back() {
 fn formula_settings_of_a_wordku_file_are_read_and_rewritten_under_the_new_name() {
     let mut s = session();
     block(&mut s, &["a:=12500/3", "a="]);
+    // As WordKu left it: the settings under the old name only.
+    s.doc.custom_props.clear();
     s.doc.custom_props.push(warkah_doc::CustomProp {
         name: formula::SETTINGS_PROPERTY_OLD.into(),
         kind: "lpwstr".into(),
@@ -1203,7 +1205,7 @@ fn formula_settings_of_a_wordku_file_are_read_and_rewritten_under_the_new_name()
     assert_eq!((s.formula_settings().digits, s.formula_settings().thousands), (1, false), "read under the old name");
     s.run("formula.settings", &json!({"digits": 2})).unwrap();
     let props: Vec<(&str, &str)> = s.doc.custom_props.iter().map(|p| (p.name.as_str(), p.value.as_str())).collect();
-    assert_eq!(props, [(formula::SETTINGS_PROPERTY, "digits=2;notation=auto;thousands=0")]);
+    assert_eq!(props, [(formula::SETTINGS_PROPERTY, "digits=2;notation=auto;thousands=0;decimal=point")]);
     assert_eq!(s.formula_overview().blocks[0][1].text, "a = 4166.67");
 }
 
@@ -1216,7 +1218,7 @@ fn the_documents_settings_and_a_formulas_own_change_its_result() {
     s.run("formula.settings", &json!({"digits": 1, "thousands": false})).unwrap();
     assert_eq!(text(&s, 1), "a = 4166.7");
     assert_eq!(s.formula_settings().digits, 1);
-    assert!(s.doc.custom_props.iter().any(|p| p.name == formula::SETTINGS_PROPERTY && p.value == "digits=1;notation=auto;thousands=0"));
+    assert!(s.doc.custom_props.iter().any(|p| p.name == formula::SETTINGS_PROPERTY && p.value == "digits=1;notation=auto;thousands=0;decimal=point"));
     // The last line writes its own way.
     s.run("formula.goto", &json!({"line": 2})).unwrap();
     s.run("formula.format", &json!({"digits": 2, "notation": "engineering"})).unwrap();
@@ -1230,7 +1232,11 @@ fn the_documents_settings_and_a_formulas_own_change_its_result() {
     s.run("edit.undo", &json!({})).unwrap();
     s.run("edit.undo", &json!({})).unwrap();
     s.run("edit.undo", &json!({})).unwrap();
-    assert_eq!(s.formula_settings(), formula::FormulaSettings::default());
+    assert_eq!(
+        s.formula_settings(),
+        formula::FormulaSettings { decimal: Some('.'), ..Default::default() },
+        "the separator it was written with stays"
+    );
 }
 
 #[test]
@@ -1727,4 +1733,58 @@ fn a_result_is_written_in_the_unit_chosen_for_it() {
     s.run("formula.goto", &json!({"line": 3})).unwrap();
     s.run("formula.resultUnit", &json!({"unit": "m/s"})).unwrap();
     assert_eq!(s.formula_overview().blocks[0][3].text, "v = 10.053 m/s");
+}
+
+/// A document's formulas are read as they were written and then follow the region: one written
+/// with a decimal point, opened where numbers are written with a comma, calculates the same,
+/// with its numbers and argument separators rewritten and its results left to the calculation.
+#[test]
+fn a_document_written_with_the_other_decimal_separator_still_calculates() {
+    let mut s = session();
+    block(&mut s, &["a:=2.5", "b:=1250.75", "c:=max(a,b)+0.5", "c=", "h:=1/2", "h="]);
+    s.run("formula.input", &json!({"name": "a", "min": 0.5, "max": 9.5})).unwrap();
+    s.run("formula.insertValue", &json!({"name": "c"})).unwrap();
+    assert_eq!(value_fields(&s), ["1,251.25"]);
+    assert_eq!(s.formula_settings().decimal, Some('.'));
+    let bytes = warkah_docx::write(&s.doc).unwrap();
+    let mut t = Session::new(Document::new());
+    t.prefs.region = Some("id-ID".into());
+    t.set_document(warkah_docx::read(&bytes).unwrap());
+    assert_eq!(formula::formula_texts(&t.doc), ["a≔2,5", "b≔1250,75", "c≔max\u{2061}(a;b)+0,5", "c=1.251,25", "h≔1/2", "h=0,5"]);
+    assert!(t.formula_issues.iter().all(|l| l.issue.is_none()), "{:?}", t.formula_issues);
+    assert_eq!(t.formula_settings().decimal, Some(','));
+    t.run("references.updateFields", &json!({})).unwrap();
+    assert_eq!(value_fields(&t), ["1.251,25"]);
+    // An input is filled in the region's way, within limits that are numbers, not text.
+    assert_eq!(t.formula_input_number("3,5"), Some(3.5));
+    t.run("formula.setInput", &json!({"name": "a", "value": 3.5})).unwrap();
+    assert_eq!(formula::formula_texts(&t.doc)[0], "a≔3,5");
+    assert!(t.run("formula.setInput", &json!({"name": "a", "value": 9.75})).is_err());
+    // Back where it came from: a point again.
+    let mut back = Session::new(Document::new());
+    back.set_document(warkah_docx::read(&warkah_docx::write(&t.doc).unwrap()).unwrap());
+    assert_eq!(formula::formula_texts(&back.doc), ["a≔3.5", "b≔1250.75", "c≔max\u{2061}(a,b)+0.5", "c=1,251.25", "h≔1/2", "h=0.5"]);
+}
+
+/// A document from before it said which separator its formulas are written with is taken to be
+/// in the region's, as it always was, and says so from then on. The separator can be named by
+/// hand for a document that was in the other one.
+#[test]
+fn a_document_that_does_not_name_its_decimal_separator_gets_the_regions() {
+    let mut s = session();
+    block(&mut s, &["a:=2.5", "a="]);
+    s.doc.custom_props.clear();
+    let mut t = Session::new(Document::new());
+    t.prefs.region = Some("id-ID".into());
+    t.set_document(s.doc.clone());
+    assert_eq!(t.formula_settings().decimal, Some(','), "taken to be the region's");
+    assert!(t.formula_issues[0].issue.is_some(), "which this one was not: 2.5 is no number with a comma");
+    // Its author says it was written with a point: it is rewritten and calculates.
+    let mut u = Session::new(Document::new());
+    u.prefs.region = Some("id-ID".into());
+    u.doc = s.doc.clone();
+    u.run("formula.settings", &json!({"decimal": "point"})).unwrap();
+    assert_eq!(formula::formula_texts(&u.doc), ["a≔2,5", "a=2,5"]);
+    assert!(u.formula_issues.iter().all(|l| l.issue.is_none()));
+    assert!(u.run("formula.settings", &json!({"decimal": "dash"})).is_err());
 }

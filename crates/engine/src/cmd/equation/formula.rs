@@ -266,6 +266,11 @@ pub const MAX_FORMULAS: usize = 10_000;
 /// The decimal separator formulas read and write: the region's (the one chosen in Warkah, else
 /// the system's).
 pub(crate) fn decimal(s: &Session) -> char {
+    s.formula_settings().decimal.unwrap_or_else(|| region_decimal(s))
+}
+
+/// The decimal separator of the region in effect.
+fn region_decimal(s: &Session) -> char {
     let r = s.region();
     let tag = if r.territory.is_empty() { r.language.clone() } else { format!("{}-{}", r.language, r.territory) };
     warkah_doc::locale_number::decimal_separator(Some(&tag))
@@ -450,8 +455,84 @@ pub(crate) fn refresh_issues(s: &mut Session) {
     calculate_with(s, false);
 }
 
+/// `text` as the other decimal separator writes it: with a comma, `1.5` is `1,5` and the
+/// arguments of `f(1.5, 2)` are parted by `;`; with a point, the other way round.
+fn in_decimal(text: &str, to: char) -> String {
+    text.chars()
+        .map(|c| match (to, c) {
+            (',', '.') => ',',
+            (',', ',') => ';',
+            ('.', ',') => '.',
+            ('.', ';') => ',',
+            (_, c) => c,
+        })
+        .collect()
+}
+
+/// `nodes` with every number and argument separator a person wrote in the decimal separator
+/// `to`. Units and plain text are not numbers.
+fn nodes_in_decimal(nodes: Vec<MNode>, to: char) -> Vec<MNode> {
+    nodes
+        .into_iter()
+        .map(|n| match warkah_doc::math_linear::map_args(n, &|a| nodes_in_decimal(a, to)) {
+            MNode::Run(mut r) if !r.nor && !warkah_doc::math_calc::is_unit_run(&r) => {
+                r.text = in_decimal(&r.text, to);
+                MNode::Run(r)
+            }
+            MNode::Delim { beg, end, sep: Some(sep), grow, shp_match, elems } if sep == ',' || sep == ';' => {
+                let sep = if to == ',' { ';' } else { ',' };
+                MNode::Delim { beg, end, sep: Some(sep), grow, shp_match, elems }
+            }
+            other => other,
+        })
+        .collect()
+}
+
+/// Formulas follow the region's decimal separator, and a document says which one its formulas
+/// are written with. When the two differ (the region was changed, or the document comes from a
+/// computer that writes numbers the other way), what the person wrote in every formula is
+/// rewritten in the region's; the results after an `=` are left to the calculation that
+/// follows. A document that does not say yet is taken to be in the region's, and says so from
+/// now on. True when the document changed.
+fn sync_decimal(s: &mut Session, lines: &[Pos]) -> bool {
+    let mut settings = s.formula_settings();
+    let region = region_decimal(s);
+    match settings.decimal {
+        Some(d) if d == region => return false,
+        Some(_) => {
+            for at in lines {
+                let _ = with_eq(s, at, |math, _| {
+                    let nodes = std::mem::take(&mut math.nodes);
+                    math.nodes = match result_start(&nodes) {
+                        // Up to the `=` that shows the result: the rest is the result itself.
+                        Some((run, end)) => {
+                            let mut tail = nodes;
+                            let mut head: Vec<MNode> = tail.drain(..run.min(tail.len())).collect();
+                            head = nodes_in_decimal(head, region);
+                            if let Some(MNode::Run(r)) = tail.first_mut()
+                                && let (Some(written), Some(result)) = (r.text.get(..end), r.text.get(end..))
+                            {
+                                r.text = format!("{}{result}", in_decimal(written, region));
+                            }
+                            head.extend(tail);
+                            head
+                        }
+                        None => nodes_in_decimal(nodes, region),
+                    };
+                });
+            }
+        }
+        None if lines.is_empty() => return false,
+        None => {}
+    }
+    settings.decimal = Some(region);
+    write_settings(s, &settings);
+    true
+}
+
 fn calculate_with(s: &mut Session, write: bool) -> bool {
     let lines = formula_lines(s);
+    let resynced = write && sync_decimal(s, &lines);
     if lines.is_empty() {
         s.formula_issues.clear();
         // The last formula went: what the text named has no value now.
@@ -461,7 +542,7 @@ fn calculate_with(s: &mut Session, write: bool) -> bool {
     let base = calc_options(s);
     let options: Vec<_> = lines.iter().map(|at| with_format(base, format_at(s, at))).collect();
     let outcomes = warkah_doc::math_calc::calculate_each(&formulas, &options);
-    let mut changed = false;
+    let mut changed = resynced;
     let mut issues = Vec::with_capacity(lines.len());
     for ((at, outcome), nodes) in lines.iter().zip(outcomes).zip(&formulas) {
         // An empty line (one left behind in a block) is not wrong, only empty.
@@ -987,11 +1068,17 @@ pub struct FormulaSettings {
     pub notation: Notation,
     /// Thousands grouped as the region writes them.
     pub thousands: bool,
+    /// The decimal separator the document's formulas are written with (`,` or `.`): the
+    /// region's when they were last calculated. Formulas follow the region; this says what they
+    /// are written with now, so a document opened where numbers are written the other way is
+    /// read as it was written and then rewritten (`sync_decimal`). `None`: a document from
+    /// before this was kept, taken to be in the region's.
+    pub decimal: Option<char>,
 }
 
 impl Default for FormulaSettings {
     fn default() -> Self {
-        FormulaSettings { digits: 3, notation: Notation::Auto, thousands: true }
+        FormulaSettings { digits: 3, notation: Notation::Auto, thousands: true, decimal: None }
     }
 }
 
@@ -1012,10 +1099,25 @@ fn notation_of(name: &str) -> Option<Notation> {
     }
 }
 
+/// A decimal separator by name (`comma`, `point`) or as itself.
+fn decimal_of(name: &str) -> Option<char> {
+    match name.trim() {
+        "comma" | "," => Some(','),
+        "point" | "." => Some('.'),
+        _ => None,
+    }
+}
+
 impl FormulaSettings {
-    /// As kept in the document property: `digits=3;notation=auto;thousands=1`.
+    /// As kept in the document property: `digits=3;notation=auto;thousands=1;decimal=comma`
+    /// (the last part only when the document has its own separator).
     fn text(&self) -> String {
-        format!("digits={};notation={};thousands={}", self.digits, notation_name(self.notation), u8::from(self.thousands))
+        let decimal = match self.decimal {
+            Some(',') => ";decimal=comma",
+            Some(_) => ";decimal=point",
+            None => "",
+        };
+        format!("digits={};notation={};thousands={}{decimal}", self.digits, notation_name(self.notation), u8::from(self.thousands))
     }
 
     /// What [`FormulaSettings::text`] wrote; what can't be read keeps its default.
@@ -1026,6 +1128,7 @@ impl FormulaSettings {
                 Some(("digits", v)) => f.digits = v.parse::<u8>().ok().filter(|d| *d <= 15).unwrap_or(f.digits),
                 Some(("notation", v)) => f.notation = notation_of(v).unwrap_or(f.notation),
                 Some(("thousands", v)) => f.thousands = v != "0",
+                Some(("decimal", v)) => f.decimal = decimal_of(v),
                 _ => {}
             }
         }
@@ -1092,6 +1195,16 @@ pub(super) fn settings(s: &mut Session, v: &Value) -> CmdResult {
     if let Some(t) = v.get("thousands") {
         f.thousands = t.as_bool().ok_or_else(|| CmdError::Params("thousands: true or false".into()))?;
     }
+    if let Some(d) = v.get("decimal") {
+        f.decimal = Some(d.as_str().and_then(decimal_of).ok_or_else(|| CmdError::Params("decimal: comma or point".into()))?);
+    }
+    write_settings(s, &f);
+    recalculate(s);
+    result(s)
+}
+
+/// Keeps `f` as the document's formula settings.
+fn write_settings(s: &mut Session, f: &FormulaSettings) {
     let text = f.text();
     s.doc.custom_props.retain(|p| p.name != SETTINGS_PROPERTY_OLD);
     match s.doc.custom_props.iter_mut().find(|p| p.name == SETTINGS_PROPERTY) {
@@ -1103,8 +1216,6 @@ pub(super) fn settings(s: &mut Session, v: &Value) -> CmdResult {
             ..Default::default()
         }),
     }
-    recalculate(s);
-    result(s)
 }
 
 /// `formula.format`: the own result settings of the formula being edited (`{"digits"?: 0–15 or
