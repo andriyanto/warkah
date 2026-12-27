@@ -2429,3 +2429,10 @@ folder and its row in `ATTRIBUTION.md` were added: the translations, the languag
 fonts are the same files. With it a build from the pin embeds the two sample sheets (section
 119), and CI runs the tests of that section with sheets to open. A third sheet, with multiple
 choice, waits in a pull request there; taking it in is another move of the pin.
+
+## 121. The support pin takes in the multiple-choice sheet (27 December 2026)
+
+`warkah-support.rev` and the Flatpak file's commit move from `bb2f5b0` to `9f5811f`, which
+adds `templates/Latihan TKA Matematika Pilihan Ganda.docx` (section 117) and its lines in the
+templates' README and `ATTRIBUTION.md`; nothing else changed between the two. File › New now
+offers three problem sheets.
