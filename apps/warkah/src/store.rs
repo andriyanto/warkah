@@ -69,4 +69,14 @@ mod tests {
         assert!(!installer.is_empty());
         assert_eq!(package, installer);
     }
+
+    /// The installer's last page offers "Launch Warkah" unticked: the box's property is not given
+    /// a value there, and Finish starts the app only when the person ticked it.
+    #[test]
+    fn the_installer_offers_to_launch_the_app_unticked() {
+        let wxs = include_str!("../../../packaging/windows/warkah.wxs");
+        assert!(wxs.contains(r#"<Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch Warkah" />"#), "the box is offered");
+        assert!(!wxs.contains(r#"<Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX""#), "and nothing ticks it beforehand");
+        assert!(wxs.contains(r#"Value="LaunchWarkah" Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed""#));
+    }
 }
