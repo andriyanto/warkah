@@ -169,7 +169,7 @@ terhitung ulang. Kunci jawaban berada di halaman tersendiri di akhir dokumen.
 |---|---|---|
 | T1 | Nilai Formula di dalam kalimat, dan variabel dokumennya untuk Word (T1b) | ✅ |
 | T2 | Panel Isian: masukan dengan batas nilai dan pemeriksaan antarmasukan | ✅ mesin dan tab Inputs · ⏳ layar untuk penyusun |
-| T3 | Dua templat contoh dari bahan soal pemilik | ⏳ |
+| T3 | Dua templat uji: TKA Matematika (4 soal) dan TKA Fisika (3 soal) | ✅ |
 | T4 | Multi-versi (paket A, B, C) dengan kode versi dan lembar kunci | ⏳ |
 | T5 | Pilihan ganda dengan pengecoh dari rumus, urutan diacak | ⏳ |
 
@@ -226,6 +226,20 @@ terhitung ulang. Kunci jawaban berada di halaman tersendiri di akhir dokumen.
 - **Belum:** layar bagi penyusun untuk menandai masukan dan menulis pemeriksaan (sekarang lewat
   perintah atau AI Agent), dan penolakan otomatis saat pemeriksaan gagal (sekarang hanya
   peringatan, karena dua angka sering harus diganti berurutan).
+
+### T3. Dua templat uji ✅
+
+- **Latihan TKA Matematika** (nilai lomba, model linear yang disusun mundur dari jawabannya,
+  lintasan bola memantul, deret aritmetika) dan **Latihan TKA Fisika** (kalor campuran air,
+  resultan perpindahan, gerak melingkar dengan waktu dalam menit). Soal uraian; pilihan ganda
+  menunggu T5.
+- Halaman pertama soal, halaman kedua kunci dan pembahasan beserta Formula-nya. Tiap angka soal
+  adalah masukan dengan batasnya, dan ada pemeriksaan antarmasukan.
+- Keduanya dibuat hanya dari perintah, oleh uji `problem_templates`
+  (`crates/engine/tests/it/problem_templates.rs`), yang memeriksa kuncinya, mengganti angkanya,
+  dan membukanya di wilayah berpemisah koma. Berkasnya ada di andriyanto/warkah-support,
+  folder `templates/`.
+- Kalimat dan angkanya karya sendiri. Belum ditinjau guru.
 
 ### Persamaan ✅
 
