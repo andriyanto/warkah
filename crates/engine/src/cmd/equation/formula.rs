@@ -607,9 +607,9 @@ fn value_text(v: &warkah_doc::math_calc::Value, options: &warkah_doc::math_calc:
     if unit.is_empty() { number } else { format!("{number} {unit}") }
 }
 
-/// The variable `name`'s last value as a value field writes it (its line's own number format),
-/// from the last calculation; `None` when nothing defines it.
-pub(super) fn variable_text(s: &Session, name: &str) -> Option<String> {
+/// The variable `name`'s last value from the last calculation, and how its line writes
+/// numbers; `None` when nothing defines it.
+pub(super) fn variable_value(s: &Session, name: &str) -> Option<(warkah_doc::math_calc::Value, warkah_doc::math_calc::CalcOptions)> {
     let lines = formula_lines(s);
     if s.formula_issues.len() != lines.len() {
         return None;
@@ -618,8 +618,19 @@ pub(super) fn variable_text(s: &Session, name: &str) -> Option<String> {
     lines.iter().zip(&s.formula_issues).rev().find_map(|(at, line)| {
         let own = line.defines.as_deref().filter(|n| *n == name).and(line.value.as_ref());
         let v = own.or_else(|| line.solved.iter().find(|(n, _)| n == name).map(|(_, v)| v))?;
-        Some(value_text(v, &with_format(base, format_at(s, at))))
+        Some((v.clone(), with_format(base, format_at(s, at))))
     })
+}
+
+/// The variable `name`'s last value as a value field writes it (its line's own number format).
+pub(super) fn variable_text(s: &Session, name: &str) -> Option<String> {
+    variable_value(s, name).map(|(v, options)| value_text(&v, &options))
+}
+
+/// The number `x` (in the unit `unit` is written in) as a formula with `options` writes it.
+pub(super) fn number_text(x: f64, unit: &str, options: &warkah_doc::math_calc::CalcOptions) -> String {
+    let number = warkah_doc::math::to_linear(&warkah_doc::math_calc::format_value(&warkah_doc::math_calc::Value::plain(x), options));
+    if unit.is_empty() { number } else { format!("{number} {unit}") }
 }
 
 /// Writes every value field's result from the last calculation ([`Session::formula_issues`]).
@@ -672,9 +683,12 @@ pub(crate) fn update_value_fields(s: &mut Session) -> bool {
         };
         found.map_or_else(|| no_value(name), |(_, _, text)| text.clone())
     };
+    // A question's options and the letter of its answer are not variables (see `packets`).
+    let mut options = std::collections::BTreeMap::new();
+    let special: Vec<Option<String>> = fields.iter().map(|(_, _, _, name)| super::packets::special_text(s, name, &mut options)).collect();
     let mut changed = false;
-    for (story, path, k, name) in fields {
-        let text = value_at(story, &path, &name);
+    for ((story, path, k, name), special) in fields.into_iter().zip(special) {
+        let text = special.unwrap_or_else(|| value_at(story, &path, &name));
         let Ok(para) = s.doc.para_mut(story, &path) else { continue };
         if let Some(InlineObject::Field { result, dirty, .. }) = para.objects.get_mut(k)
             && (*result != text || *dirty)

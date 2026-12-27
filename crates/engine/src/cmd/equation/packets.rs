@@ -9,9 +9,18 @@
 //! same seed makes the same packets. Each packet is a section with its letter in the title
 //! and in the footer. The key is a table: a row for each answer, a column for each packet.
 //!
-//! Which variables are answers is kept in `WarkahAnswer.<n>` properties (`name|label`,
+//! Which variables are answers is kept in `WarkahAnswer.<n>` properties (`name|label|wrong`,
 //! `formula.answers`). A sheet without them gets a row for every variable its answer pages
 //! show that is not an input.
+//!
+//! **Multiple choice.** A question's five options are value fields too, named
+//! `choice:<answer>:<1 to 5>`, and `key:<answer>` shows the letter of the right one
+//! (`formula.insertChoices`, `formula.insertKey`). The wrong options are first the variables the
+//! author named for the answer (`wrong`: the results of common mistakes, each a formula of its
+//! own), then numbers at even steps around the right one, written like it. Where the right
+//! option stands, and where it falls among the numbers around it, is drawn from the answer's
+//! name and the sheet's `WarkahChoiceSeed` property, so it stays put while the sheet is worked
+//! on, and every packet gets its own.
 
 use std::sync::Arc;
 
@@ -21,7 +30,7 @@ use warkah_doc::props::{Align, CharProps};
 use warkah_doc::section::SectionStart;
 use warkah_doc::{Block, Blocks, Cell, Document, InlineObject, Part, PartKind, SectionProps, StoryRef, Table, para_block};
 
-use super::formula::{formula_lines, recalculate, update_value_fields, value_field_name, variable_text};
+use super::formula::{formula_lines, recalculate, update_value_fields, value_field_name, variable_text, variable_value};
 use super::inputs::{CHECK_PROPERTY, INPUT_PROPERTY, InputSpec};
 use super::sel_result;
 use crate::{CmdError, CmdResult, Session, p};
@@ -40,12 +49,23 @@ const MAX_TEXT: usize = 80;
 /// Nesting depth of tables a packet's values are looked for in.
 const MAX_DEPTH: usize = 32;
 
-/// An answer: the variable, and what its row is called (the question's number).
+/// An answer: the variable, what its row is called (the question's number), and the variables
+/// that are wrong options of its question.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FormulaAnswer {
     pub name: String,
     pub label: String,
+    pub wrong: Vec<String>,
 }
+
+/// How many options a question has.
+pub const CHOICES: usize = 5;
+/// What a value field is named to show an option (`choice:<answer>:<n>`) or the letter of the
+/// right one (`key:<answer>`).
+const CHOICE_FIELD: &str = "choice:";
+const KEY_FIELD: &str = "key:";
+/// The document property the options' order is drawn from, a number.
+pub const SEED_PROPERTY: &str = "WarkahChoiceSeed";
 
 fn name_ok(name: &str) -> bool {
     !name.is_empty() && name.chars().count() <= 64 && !name.contains(['|', ';', '=', '"', '\\']) && !name.chars().any(char::is_control)
@@ -61,12 +81,14 @@ impl Session {
         let mut found: Vec<(usize, FormulaAnswer)> = Vec::new();
         for prop in self.doc.custom_props.iter().filter(|prop| prop.name.starts_with(ANSWER_PROPERTY)) {
             let n = prop.name.get(ANSWER_PROPERTY.len()..).and_then(|n| n.parse::<usize>().ok());
-            let (name, label) = prop.value.split_once('|').unwrap_or((prop.value.as_str(), ""));
+            let mut parts = prop.value.splitn(3, '|');
+            let (name, label, wrong) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""), parts.next().unwrap_or(""));
             if let Some(n) = n
                 && name_ok(name)
             {
                 let label = if label.is_empty() { n.to_string() } else { label.to_string() };
-                found.push((n, FormulaAnswer { name: name.to_string(), label }));
+                let wrong = wrong.split(';').filter(|w| name_ok(w)).take(CHOICES).map(str::to_string).collect();
+                found.push((n, FormulaAnswer { name: name.to_string(), label, wrong }));
             }
         }
         found.sort_by_key(|(n, _)| *n);
@@ -88,18 +110,188 @@ pub(super) fn answers(s: &mut Session, v: &Value) -> CmdResult {
         if !name_ok(name) {
             return Err(CmdError::Params("an answer names a formula variable".into()));
         }
-        named.push((name.to_string(), clean(a.get("label").and_then(Value::as_str).unwrap_or(""))));
+        let mut wrong = Vec::new();
+        for w in a.get("wrong").and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[]) {
+            let w = w.as_str().map(str::trim).unwrap_or("");
+            if !name_ok(w) || wrong.len() >= CHOICES {
+                return Err(CmdError::Params(format!("wrong: at most {CHOICES} formula variables")));
+            }
+            wrong.push(w.to_string());
+        }
+        named.push((name.to_string(), clean(a.get("label").and_then(Value::as_str).unwrap_or("")), wrong));
     }
     s.doc.custom_props.retain(|prop| !prop.name.starts_with(ANSWER_PROPERTY));
-    for (i, (name, label)) in named.into_iter().enumerate() {
+    for (i, (name, label, wrong)) in named.into_iter().enumerate() {
         s.doc.custom_props.push(warkah_doc::CustomProp {
             name: format!("{ANSWER_PROPERTY}{}", i + 1),
             kind: "lpwstr".into(),
-            value: format!("{name}|{label}"),
+            value: format!("{name}|{label}|{}", wrong.join(";")),
             ..Default::default()
         });
     }
+    if let Some(seed) = v.get("seed") {
+        let seed = seed.as_u64().ok_or_else(|| CmdError::Params("seed: a whole number".into()))?;
+        set_seed(&mut s.doc, seed);
+    }
+    super::formula::refresh_value_fields(s);
     sel_result(s)
+}
+
+fn set_seed(doc: &mut Document, seed: u64) {
+    match doc.custom_props.iter_mut().find(|prop| prop.name == SEED_PROPERTY) {
+        Some(prop) => prop.value = seed.to_string(),
+        None => doc.custom_props.push(warkah_doc::CustomProp {
+            name: SEED_PROPERTY.into(),
+            kind: "lpwstr".into(),
+            value: seed.to_string(),
+            ..Default::default()
+        }),
+    }
+}
+
+/// A question's options as written, and which is the right one.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Choices {
+    pub options: Vec<String>,
+    pub correct: usize,
+}
+
+/// The step between the numbers put around the right answer `x`: about a twentieth of it, to
+/// one digit (78 → 4, 14.4 → 0.7), and 1 for a whole number written without grouped thousands
+/// (a year, a count).
+fn step_around(x: f64, grouped: bool) -> f64 {
+    let whole = (x - x.round()).abs() <= 1e-9 * x.abs().max(1.0);
+    if x == 0.0 || (whole && !grouped) {
+        return 1.0;
+    }
+    let rough = x.abs() * 0.05;
+    let unit = 10f64.powf(rough.log10().floor());
+    let step = ((rough / unit).round() * unit * 1e9).round() / 1e9;
+    if whole { step.round().max(1.0) } else { step }
+}
+
+impl Session {
+    /// The options of the question whose answer is the variable `answer`, from the last
+    /// calculation; `None` when the answer has no value.
+    pub fn formula_choices(&self, answer: &str) -> Option<Choices> {
+        let (value, format) = variable_value(self, answer)?;
+        let right = super::formula::number_text(value.shown(), &value.unit.text(), &format);
+        let seed = self.doc.custom_props.iter().find(|prop| prop.name == SEED_PROPERTY).and_then(|prop| prop.value.parse::<u64>().ok()).unwrap_or(0);
+        // The answer's name in the draw (FNV-1a), so two questions do not move together.
+        let name_hash = answer.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3));
+        let mut draw = Draw(seed ^ name_hash);
+        let mut options = vec![right];
+        // The author's wrong answers first.
+        let named = self.formula_answers().into_iter().find(|a| a.name == answer).map(|a| a.wrong).unwrap_or_default();
+        for wrong in named {
+            if let Some(text) = variable_text(self, &wrong)
+                && !options.contains(&text)
+                && options.len() < CHOICES
+            {
+                options.push(text);
+            }
+        }
+        // Then numbers at even steps around the right one; where it falls among them is drawn.
+        let x = value.shown();
+        if x.is_finite() && options.len() < CHOICES {
+            let step = step_around(x, format.thousands);
+            let below = draw.upto((CHOICES - options.len()) as u64) as i64;
+            // The nearest steps first, `below` of them under the answer; then further out, for
+            // the ones that were left out (not above zero, or written like another option).
+            let mut offsets: Vec<i64> = (-below..=CHOICES as i64 - below).filter(|k| *k != 0).collect();
+            offsets.extend((1..40).flat_map(|k| [k, -k]));
+            for k in offsets {
+                if options.len() >= CHOICES {
+                    break;
+                }
+                let other = ((x + step * k as f64) * 1e9).round() / 1e9;
+                // An answer above zero keeps options above zero (a mass, a length, a count).
+                if (x > 0.0 && other <= 0.0) || (x == 0.0 && other < 0.0) {
+                    continue;
+                }
+                let text = super::formula::number_text(other, &value.unit.text(), &format);
+                if !options.contains(&text) {
+                    options.push(text);
+                }
+            }
+        }
+        // Their order, drawn (Fisher–Yates); the right one starts first.
+        let mut correct = 0;
+        for i in (1..options.len()).rev() {
+            let j = draw.upto(i as u64) as usize;
+            options.swap(i, j);
+            if correct == i {
+                correct = j;
+            } else if correct == j {
+                correct = i;
+            }
+        }
+        Some(Choices { options, correct })
+    }
+}
+
+/// What a value field named `name` shows when it is an option of a question or the letter of
+/// its answer; `None` for a variable's name. `known` keeps a question's options between its
+/// fields.
+pub(super) fn special_text(s: &Session, name: &str, known: &mut std::collections::BTreeMap<String, Option<Choices>>) -> Option<String> {
+    let (answer, place) = if let Some(rest) = name.strip_prefix(CHOICE_FIELD) {
+        let (answer, n) = rest.rsplit_once(':')?;
+        (answer, Some(n.parse::<usize>().ok()?))
+    } else {
+        (name.strip_prefix(KEY_FIELD)?, None)
+    };
+    if !known.contains_key(answer) {
+        known.insert(answer.to_string(), s.formula_choices(answer));
+    }
+    let choices = known.get(answer).and_then(Option::as_ref);
+    let text = match place {
+        Some(n) => choices.and_then(|c| c.options.get(n.checked_sub(1)?).cloned()),
+        None => choices.map(|c| letter(c.correct).to_string()),
+    };
+    Some(text.unwrap_or_else(|| format!("[{answer}?]")))
+}
+
+/// The answers whose questions show options, from the option fields in `blocks`.
+fn with_options(blocks: &[Arc<Block>]) -> Vec<String> {
+    let mut names = Vec::new();
+    shown_fields(blocks, 0, &mut names);
+    let mut answers: Vec<String> =
+        names.iter().filter_map(|n| n.strip_prefix(CHOICE_FIELD)?.rsplit_once(':').map(|(answer, _)| answer.to_string())).collect();
+    answers.dedup();
+    answers
+}
+
+fn run_text(s: &mut Session, id: &str, v: &Value) -> CmdResult {
+    let spec = crate::cmd::text::specs().into_iter().find(|c| c.id == id).ok_or_else(|| CmdError::Failed(format!("{id} is not a command")))?;
+    (spec.run)(s, v)
+}
+
+fn answer_param(v: &Value) -> Result<&str, CmdError> {
+    let name = v.get("name").and_then(Value::as_str).map(str::trim).unwrap_or("");
+    if !name_ok(name) || name.contains(':') {
+        return Err(CmdError::Params("name: the formula variable that is the answer".into()));
+    }
+    Ok(name)
+}
+
+/// `formula.insertChoices`: put the five options of the question whose answer is `name` at
+/// the caret, each on a line of its own after its letter (`A. …` to `E. …`). They follow the
+/// formulas like any value in the text.
+pub(super) fn insert_choices(s: &mut Session, v: &Value) -> CmdResult {
+    let name = answer_param(v)?.to_string();
+    for k in 0..CHOICES {
+        run_text(s, "text.insert", &json!({"text": format!("{}. ", letter(k))}))?;
+        super::formula::insert_value(s, &json!({"name": format!("{CHOICE_FIELD}{name}:{}", k + 1)}))?;
+        run_text(s, "text.newParagraph", &json!({}))?;
+    }
+    sel_result(s)
+}
+
+/// `formula.insertKey`: put the letter of the right option of the question whose answer is
+/// `name` at the caret.
+pub(super) fn insert_key(s: &mut Session, v: &Value) -> CmdResult {
+    let name = answer_param(v)?.to_string();
+    super::formula::insert_value(s, &json!({"name": format!("{KEY_FIELD}{name}")}))
 }
 
 /// Numbers from a seed (SplitMix64): the same seed draws the same packets on every computer.
@@ -224,8 +416,8 @@ fn freeze(blocks: &mut Blocks, depth: usize) {
     }
 }
 
-/// The variables the value fields in `blocks` name, in their order, each once.
-fn shown_variables(blocks: &[Arc<Block>], depth: usize, out: &mut Vec<String>) {
+/// The names the value fields in `blocks` show, in their order, each once.
+fn shown_fields(blocks: &[Arc<Block>], depth: usize, out: &mut Vec<String>) {
     if depth > MAX_DEPTH {
         return;
     }
@@ -244,7 +436,7 @@ fn shown_variables(blocks: &[Arc<Block>], depth: usize, out: &mut Vec<String>) {
             }
             Block::Table(table) => {
                 for cell in table.rows.iter().flat_map(|row| row.cells.iter()) {
-                    shown_variables(&cell.blocks, depth + 1, out);
+                    shown_fields(&cell.blocks, depth + 1, out);
                 }
             }
         }
@@ -268,11 +460,21 @@ struct Packet {
     answers: Vec<String>,
 }
 
-fn packet_of(one: &mut Session, q: &Questions, answers: &[FormulaAnswer]) -> Packet {
+/// `seed` draws the order of the packet's options (`None`: the sheet's own, packet A). An
+/// answer whose question shows options is its letter in the key.
+fn packet_of(one: &mut Session, q: &Questions, answers: &[FormulaAnswer], seed: Option<u64>) -> Packet {
+    if let Some(seed) = seed {
+        set_seed(&mut one.doc, seed);
+    }
     update_value_fields(one);
     let mut blocks = question_blocks(&one.doc, q);
+    let lettered = with_options(&blocks);
     freeze(&mut blocks, 0);
-    let answers = answers.iter().map(|a| variable_text(one, &a.name).unwrap_or_else(|| format!("[{}?]", a.name))).collect();
+    let text = |a: &FormulaAnswer| {
+        let letter = lettered.contains(&a.name).then(|| one.formula_choices(&a.name).map(|c| letter(c.correct).to_string())).flatten();
+        letter.or_else(|| variable_text(one, &a.name)).unwrap_or_else(|| format!("[{}?]", a.name))
+    };
+    let answers = answers.iter().map(text).collect();
     Packet { blocks, answers }
 }
 
@@ -325,9 +527,9 @@ pub(super) fn packets(s: &mut Session, v: &Value) -> CmdResult {
     if answers.is_empty() {
         // Every variable the answer pages show that is not an input, numbered by its place.
         let mut names = Vec::new();
-        shown_variables(one.doc.body.get(q.end..).unwrap_or(&[]), 0, &mut names);
-        names.retain(|n| !inputs.iter().any(|i| &i.name == n));
-        answers = names.into_iter().enumerate().map(|(i, name)| FormulaAnswer { name, label: (i + 1).to_string() }).collect();
+        shown_fields(one.doc.body.get(q.end..).unwrap_or(&[]), 0, &mut names);
+        names.retain(|n| !n.contains(':') && !inputs.iter().any(|i| &i.name == n));
+        answers = names.into_iter().enumerate().map(|(i, name)| FormulaAnswer { name, label: (i + 1).to_string(), wrong: Vec::new() }).collect();
     }
     if answers.is_empty() {
         return Err(CmdError::Failed("the document names no answers (formula.answers)".into()));
@@ -340,7 +542,7 @@ pub(super) fn packets(s: &mut Session, v: &Value) -> CmdResult {
     let mut draw = Draw(p::u64(v, "seed").unwrap_or(1));
     // Packet A: the sheet's own numbers.
     let mut seen: Vec<Vec<Option<f64>>> = vec![inputs.iter().map(|i| i.value).collect()];
-    let mut made = vec![packet_of(&mut one, &q, &answers)];
+    let mut made = vec![packet_of(&mut one, &q, &answers, None)];
     for k in 1..count {
         let mut found = false;
         for _ in 0..MAX_TRIES {
@@ -361,7 +563,8 @@ pub(super) fn packets(s: &mut Session, v: &Value) -> CmdResult {
             });
             if set && unfit(&one).is_none() {
                 seen.push(values);
-                made.push(packet_of(&mut one, &q, &answers));
+                let order = draw.next();
+                made.push(packet_of(&mut one, &q, &answers, Some(order)));
                 found = true;
                 break;
             }
@@ -383,8 +586,12 @@ pub(super) fn packets(s: &mut Session, v: &Value) -> CmdResult {
     let footer_blocks = end_section.footers.default.and_then(|id| s.doc.parts.get(&id)).map(|part| part.blocks.clone()).unwrap_or_default();
     let mut out = s.doc.clone();
     out.body.clear();
-    out.custom_props
-        .retain(|prop| !(prop.name.starts_with(INPUT_PROPERTY) || prop.name.starts_with(CHECK_PROPERTY) || prop.name.starts_with(ANSWER_PROPERTY)));
+    out.custom_props.retain(|prop| {
+        !(prop.name.starts_with(INPUT_PROPERTY)
+            || prop.name.starts_with(CHECK_PROPERTY)
+            || prop.name.starts_with(ANSWER_PROPERTY)
+            || prop.name == SEED_PROPERTY)
+    });
     let mut next_id = out.parts.keys().next_back().map_or(1, |k| k.saturating_add(1));
     let footer_style = out.styles.get("Footer").is_some();
     for (k, packet) in made.iter().enumerate() {
