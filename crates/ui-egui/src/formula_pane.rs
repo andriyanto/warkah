@@ -2,19 +2,26 @@
 //! they define. It opens while the caret is in a formula block and closes when the caret leaves;
 //! View › Show › Formula Pane keeps it open. Closing it while it opened by itself hides it until
 //! the caret leaves the block.
+//!
+//! Its Inputs tab is where a document made to be filled in (a problem sheet, a calculation
+//! report) gets its numbers: the variables its author marked, each with what it allows, and the
+//! checks that say whether the numbers make sense together.
 
 use egui::{RichText, Ui};
 use serde_json::json;
 use warkah_doc::Pos;
 use warkah_doc::math::Notation;
 use warkah_engine::cmd::equation::formula::{FormulaOverview, FormulaVariable, OverviewLine};
+use warkah_engine::cmd::equation::inputs::{FormulaInput, InputSpec};
 
 use crate::WordApp;
 use crate::i18n::fmt;
 use crate::theme::{Tokens, regular, semibold};
 
 /// The pane's tabs.
-const TABS: [(&str, &str); 3] = [("blocks", "Blocks"), ("variables", "Variables"), ("settings", "Settings")];
+const TABS: [(&str, &str); 4] = [("blocks", "Blocks"), ("variables", "Variables"), ("inputs", "Inputs"), ("settings", "Settings")];
+/// The Inputs tab's place among [`TABS`].
+const INPUTS_TAB: usize = 2;
 
 fn tab_id() -> egui::Id {
     egui::Id::unique("formula_pane_tab")
@@ -103,18 +110,25 @@ fn block_label(app: &mut WordApp, n: usize, first: &OverviewLine) -> String {
 }
 
 pub fn body(app: &mut WordApp, ui: &mut Ui) {
-    let mut tab = ui.data(|d| d.get_temp::<usize>(tab_id())).unwrap_or(0).min(TABS.len() - 1);
+    // A document made to be filled in opens on its inputs, unless the caret is in a formula.
+    let first = || if block_start(app).is_none() && !app.session.formula_inputs().is_empty() { INPUTS_TAB } else { 0 };
+    let mut tab = ui.data(|d| d.get_temp::<usize>(tab_id())).unwrap_or_else(first).min(TABS.len() - 1);
     ui.horizontal(|ui| {
         for (i, (_, label)) in TABS.iter().enumerate() {
             if ui.selectable_label(tab == i, tl!(label)).clicked() {
                 tab = i;
+                // Only a tab the person picked is remembered: until then the pane follows the caret.
+                ui.data_mut(|d| d.insert_temp(tab_id(), tab));
             }
         }
     });
-    ui.data_mut(|d| d.insert_temp(tab_id(), tab));
     ui.separator();
-    if tab == 2 {
+    if tab == 3 {
         settings(app, ui);
+        return;
+    }
+    if tab == INPUTS_TAB {
+        inputs(app, ui);
         return;
     }
     let overview = app.session.formula_overview();
@@ -134,6 +148,137 @@ pub fn body(app: &mut WordApp, ui: &mut Ui) {
     if let Some(line) = goto {
         let _ = app.run("formula.goto", json!({"line": line}));
         app.canvas.want_focus = true;
+    }
+}
+
+/// What an input allows, in a line: `0 to 100 · whole number · step 5`. Empty when anything goes.
+fn allowed(app: &WordApp, spec: &InputSpec) -> String {
+    let n = |v: f64| app.session.formula_input_text(v);
+    let mut parts = Vec::new();
+    match (spec.min, spec.max) {
+        (Some(min), Some(max)) => parts.push(fmt(tl!("{min} to {max}"), &[("min", &n(min)), ("max", &n(max))])),
+        (Some(min), None) => parts.push(fmt(tl!("{min} or more"), &[("min", &n(min))])),
+        (None, Some(max)) => parts.push(fmt(tl!("{max} or less"), &[("max", &n(max))])),
+        (None, None) => {}
+    }
+    if spec.integer {
+        parts.push(tl!("whole number").to_string());
+    }
+    if let Some(step) = spec.step {
+        parts.push(fmt(tl!("step {step}"), &[("step", &n(step))]));
+    }
+    parts.join(" · ")
+}
+
+/// Gives the input `name` what was typed for it. `Err` says why not, for showing under the box.
+fn commit_input(app: &mut WordApp, name: &str, typed: &str) -> Result<(), String> {
+    let value = app.session.formula_input_number(typed).ok_or_else(|| tl!("Not a number").to_string())?;
+    app.run("formula.setInput", json!({"name": name, "value": value})).map(|_| ()).map_err(|e| e.to_string())
+}
+
+fn input_text_id(name: &str) -> egui::Id {
+    egui::Id::unique(("formula_input_text", name))
+}
+
+fn input_error_id(name: &str) -> egui::Id {
+    egui::Id::unique(("formula_input_error", name))
+}
+
+/// One input: its label, a box for its number with its unit, what it allows, and what is wrong.
+/// A number typed is taken when the box loses the keyboard (Enter, Tab, a click elsewhere).
+fn input_row(app: &mut WordApp, ui: &mut Ui, input: &FormulaInput, commit: &mut Option<(String, String)>) {
+    let t = Tokens::get(ui.ctx());
+    let label = if input.spec.label.is_empty() { input.name.clone() } else { input.spec.label.clone() };
+    let named = ui
+        .horizontal(|ui| {
+            let named = ui.label(RichText::new(&label).font(semibold(12.5)).color(t.text)).id;
+            if label != input.name {
+                ui.label(RichText::new(&input.name).font(regular(12.0)).italics().color(t.text_dim));
+            }
+            named
+        })
+        .inner;
+    let (text_id, error_id) = (input_text_id(&input.name), input_error_id(&input.name));
+    let shown = input.value.map(|v| app.session.formula_input_text(v)).unwrap_or_default();
+    let mut text = ui.data(|d| d.get_temp::<String>(text_id)).unwrap_or_else(|| shown.clone());
+    // A variable a formula works out, or none defines, has nothing to type into.
+    let fillable = input.line.is_some() && input.value.is_some() && input.issue.as_deref().is_none_or(|i| i.starts_with("must be"));
+    ui.horizontal(|ui| {
+        let r = ui.add_enabled(fillable, egui::TextEdit::singleline(&mut text).desired_width(96.0)).labelled_by(named);
+        if r.changed() {
+            ui.data_mut(|d| {
+                d.insert_temp(text_id, text.clone());
+                d.remove::<String>(error_id);
+            });
+        }
+        if r.lost_focus() {
+            if text.trim() != shown {
+                *commit = Some((input.name.clone(), text.clone()));
+            }
+            ui.data_mut(|d| d.remove::<String>(text_id));
+        } else if !r.has_focus() {
+            ui.data_mut(|d| d.remove::<String>(text_id));
+        }
+        if !input.unit.is_empty() {
+            ui.label(RichText::new(&input.unit).font(regular(12.5)).color(t.text));
+        }
+    });
+    let allowed = allowed(app, &input.spec);
+    if !allowed.is_empty() {
+        ui.label(RichText::new(allowed).font(regular(11.5)).color(t.text_dim));
+    }
+    let refused = ui.data(|d| d.get_temp::<String>(error_id));
+    for problem in refused.iter().chain(input.issue.iter()) {
+        ui.label(RichText::new(problem).font(regular(11.5)).color(t.orange));
+    }
+}
+
+/// The Inputs tab: the document's inputs to fill in, then its checks that do not hold.
+fn inputs(app: &mut WordApp, ui: &mut Ui) {
+    let t = Tokens::get(ui.ctx());
+    let list = app.session.formula_inputs();
+    let checks = app.session.formula_checks();
+    if list.is_empty() && checks.is_empty() {
+        ui.label(RichText::new(tl!("This document has no inputs. An input is a formula variable its author marked to be filled in here.")).weak());
+        return;
+    }
+    let mut commit: Option<(String, String)> = None;
+    egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        for input in &list {
+            input_row(app, ui, input, &mut commit);
+            ui.add_space(6.0);
+        }
+        if checks.is_empty() {
+            return;
+        }
+        ui.separator();
+        let failing: Vec<_> = checks.iter().filter(|c| c.holds == Some(false)).collect();
+        let unknown = checks.iter().filter(|c| c.holds.is_none()).count();
+        for c in &failing {
+            let text =
+                if c.spec.message.is_empty() { fmt(tl!("Does not hold: {check}"), &[("check", &c.spec.in_words())]) } else { c.spec.message.clone() };
+            ui.label(RichText::new(text).font(regular(12.0)).color(t.orange));
+        }
+        if unknown > 0 {
+            ui.label(
+                RichText::new(crate::i18n::tn(unknown as u64, "{n} check has no value to check", "{n} checks have no value to check"))
+                    .font(regular(11.5))
+                    .color(t.text_dim),
+            );
+        }
+        if failing.is_empty() && unknown == 0 {
+            ui.label(RichText::new(tl!("These numbers pass every check.")).font(regular(12.0)).color(t.text_dim));
+        }
+    });
+    if let Some((name, typed)) = commit {
+        let outcome = commit_input(app, &name, &typed);
+        ui.data_mut(|d| match outcome {
+            Ok(()) => d.remove::<String>(input_error_id(&name)),
+            Err(why) => {
+                d.insert_temp(input_error_id(&name), why);
+            }
+        });
     }
 }
 
@@ -355,6 +500,47 @@ mod tests {
         h.get_by_label("Insert value in text: k").click();
         h.run_steps(2);
         assert_eq!(fields(h.state()), ["3"], "off while the caret is in a formula");
+    }
+
+    /// The Inputs tab lists what the author marked, with what each allows, takes a number, says
+    /// why it refuses one, and names the check that does not hold.
+    #[test]
+    fn the_inputs_tab_fills_in_the_documents_numbers() {
+        use egui_kittest::kittest::Queryable;
+        let mut a = app();
+        a.run("insert.formula", json!({})).unwrap();
+        for line in ["b:=30", "d:=40", "N:=b·4-(d-b)·2"] {
+            a.run("equation.type", json!({"text": line})).unwrap();
+            a.run("equation.enter", json!({})).unwrap();
+        }
+        a.run("equation.enter", json!({})).unwrap();
+        a.run("formula.input", json!({"name": "b", "label": "Answered right", "min": 0, "max": 100, "integer": true})).unwrap();
+        a.run("formula.input", json!({"name": "d", "step": 5})).unwrap();
+        a.run("formula.checks", json!({"checks": [{"left": "b", "op": "<=", "right": "d", "message": "More right answers than answers"}]})).unwrap();
+        assert_eq!(allowed(&a, &a.session.formula_input_spec("b").unwrap()), "0 to 100 · whole number");
+        assert_eq!(commit_input(&mut a, "b", "35"), Ok(()));
+        assert_eq!(a.session.formula_inputs()[0].value, Some(35.0));
+        assert!(commit_input(&mut a, "b", "35.5").unwrap_err().contains("whole number"));
+        assert_eq!(commit_input(&mut a, "b", "many"), Err("Not a number".to_string()));
+        assert_eq!(commit_input(&mut a, "d", "20"), Ok(()));
+        let mut h = egui_kittest::Harness::builder()
+            .with_size(egui::vec2(320.0, 420.0))
+            .with_context_setup(|ctx| ctx.set_fonts(crate::theme::font_definitions(false, false)))
+            .build_ui_state(
+                |ui, app: &mut WordApp| {
+                    ui.data_mut(|d| d.insert_temp(tab_id(), INPUTS_TAB));
+                    body(app, ui);
+                },
+                a,
+            );
+        h.run_steps(2);
+        for text in ["Answered right", "0 to 100 · whole number", "step 5", "More right answers than answers"] {
+            assert!(h.query_by_label(text).is_some(), "{text}");
+        }
+        assert!(h.query_by_label("These numbers pass every check.").is_none());
+        h.state_mut().run("formula.setInput", json!({"name": "d", "value": 40})).unwrap();
+        h.run_steps(2);
+        assert!(h.query_by_label("These numbers pass every check.").is_some());
     }
 
     #[test]

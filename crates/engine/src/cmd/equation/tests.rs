@@ -1566,3 +1566,118 @@ fn a_value_field_has_its_document_variable_in_the_file() {
     assert!(xml.contains(r#"<w:docVar w:name="k" w:val="8"/>"#) && xml.contains(r#"<w:docVar w:name="j" w:val="9"/>"#), "{xml}");
     assert_eq!(xml.matches(r#"w:name="k""#).count(), 1, "{xml}");
 }
+
+/// A block for a problem's givens: scored questions answered right `b`, answered `d`, asked `n`.
+fn scoring(s: &mut Session) {
+    block(s, &["b:=30", "d:=40", "n:=50", "N:=b·4+(d-b)·(-2)+(n-d)·(-1)"]);
+    s.run("formula.input", &json!({"name": "b", "label": "Answered right", "min": 0, "max": 100, "integer": true})).unwrap();
+    s.run("formula.input", &json!({"name": "d", "label": "Answered", "min": 0, "integer": true})).unwrap();
+    s.run("formula.input", &json!({"name": "n", "min": 10, "max": 100, "step": 5})).unwrap();
+}
+
+/// An input is a variable its author marked, with what it allows; setting it writes the number
+/// into its definition, and everything calculated from it follows.
+#[test]
+fn an_input_is_set_within_what_it_allows() {
+    use super::inputs::InputSpec;
+    let mut s = session();
+    scoring(&mut s);
+    s.run("formula.insertValue", &json!({"name": "N"})).unwrap();
+    let inputs = s.formula_inputs();
+    assert_eq!(
+        inputs.iter().map(|i| (i.name.as_str(), i.value, i.line)).collect::<Vec<_>>(),
+        [("b", Some(30.0), Some(0)), ("d", Some(40.0), Some(1)), ("n", Some(50.0), Some(2))]
+    );
+    assert_eq!(inputs[0].spec, InputSpec { label: "Answered right".into(), min: Some(0.0), max: Some(100.0), step: None, integer: true });
+    assert!(inputs.iter().all(|i| i.issue.is_none()), "{inputs:?}");
+    assert_eq!(value_fields(&s), ["90"]);
+    s.run("formula.setInput", &json!({"name": "b", "value": 35})).unwrap();
+    assert_eq!(s.formula_inputs()[0].value, Some(35.0));
+    assert_eq!(value_fields(&s), ["120"], "the answer in the text follows");
+    assert_eq!(s.formula_overview().blocks[0][0].text, "b := 35");
+    // One undo step puts the number and the answer back.
+    s.run("edit.undo", &json!({})).unwrap();
+    assert_eq!((s.formula_overview().blocks[0][0].text.as_str(), value_fields(&s)), ("b := 30", vec!["90".to_string()]));
+    // Outside what the input allows: refused, and nothing changes.
+    for (name, value, why) in
+        [("b", json!(30.5), "whole"), ("b", json!(101), "at most 100"), ("d", json!(-1), "at least 0"), ("n", json!(52), "multiple of 5")]
+    {
+        let e = s.run("formula.setInput", &json!({"name": name, "value": value})).unwrap_err().to_string();
+        assert!(e.contains(why), "{name}: {e}");
+    }
+    assert_eq!(value_fields(&s), ["90"]);
+    assert!(s.run("formula.setInput", &json!({"name": "N", "value": 1})).is_err(), "not an input");
+    s.run("formula.setInput", &json!({"name": "n", "value": 60})).unwrap();
+    assert_eq!(value_fields(&s), ["80"]);
+}
+
+/// An input keeps its unit and the region's decimal separator, and a variable defined by a
+/// formula can be marked but not filled in.
+#[test]
+fn an_input_keeps_its_unit_and_must_be_a_plain_number() {
+    let mut s = session();
+    s.run("insert.formula", &json!({})).unwrap();
+    s.run("equation.type", &json!({"text": "a:=2.5"})).unwrap();
+    s.run("formula.insertUnit", &json!({"unit": "m/s²"})).unwrap();
+    s.run("equation.enter", &json!({})).unwrap();
+    s.run("equation.type", &json!({"text": "v:=a·4"})).unwrap();
+    s.run("equation.enter", &json!({})).unwrap();
+    s.run("equation.enter", &json!({})).unwrap();
+    for name in ["a", "v", "ghost"] {
+        s.run("formula.input", &json!({"name": name})).unwrap();
+    }
+    s.run("formula.setInput", &json!({"name": "a", "value": 1.25})).unwrap();
+    assert_eq!(s.formula_overview().blocks[0][0].text, "a := 1.25 m/s²");
+    let inputs = s.formula_inputs();
+    assert_eq!((inputs[0].value, inputs[0].unit.as_str()), (Some(1.25), "m/s²"));
+    assert_eq!(inputs[1].issue.as_deref(), Some("its definition is not a plain number"));
+    assert_eq!(inputs[2].issue.as_deref(), Some("no formula defines it"));
+    assert!(s.run("formula.setInput", &json!({"name": "v", "value": 3})).is_err());
+    assert!(s.run("formula.setInput", &json!({"name": "ghost", "value": 3})).is_err());
+    // Unmarked again, and a marking with limits that cannot be met is refused.
+    s.run("formula.input", &json!({"name": "ghost", "remove": true})).unwrap();
+    assert_eq!(s.formula_inputs().len(), 2);
+    assert!(s.run("formula.input", &json!({"name": "a", "min": 5, "max": 1})).is_err());
+    assert!(s.run("formula.input", &json!({"name": "a", "step": 0})).is_err());
+    assert!(s.run("formula.input", &json!({"name": "a|b"})).is_err());
+    // A limit set later shows what the value now breaks.
+    s.run("formula.input", &json!({"name": "a", "min": 2})).unwrap();
+    assert_eq!(s.formula_inputs()[0].issue.as_deref(), Some("must be at least 2"));
+    s.run("formula.input", &json!({"name": "a", "min": null})).unwrap();
+    assert_eq!(s.formula_inputs()[0].issue, None);
+}
+
+/// Checks say whether the numbers make sense together: one variable against another or a
+/// number, or that a value is whole. They are kept with the document.
+#[test]
+fn checks_compare_the_documents_values() {
+    let mut s = session();
+    scoring(&mut s);
+    s.run(
+        "formula.checks",
+        &json!({"checks": [
+            {"left": "b", "op": "<=", "right": "d", "message": "More right answers than answers"},
+            {"left": "d", "op": "<=", "right": "n"},
+            {"left": "N", "op": ">", "right": 100},
+            {"left": "N", "op": "whole"},
+            {"left": "ghost", "op": "=", "right": 1}
+        ]}),
+    )
+    .unwrap();
+    let holds = |s: &Session| s.formula_checks().iter().map(|c| c.holds).collect::<Vec<_>>();
+    assert_eq!(holds(&s), [Some(true), Some(true), Some(false), Some(true), None]);
+    assert_eq!(s.formula_checks()[1].spec.in_words(), "d <= n");
+    s.run("formula.setInput", &json!({"name": "d", "value": 20})).unwrap();
+    assert_eq!(holds(&s)[0], Some(false), "30 right of 20 answered");
+    assert_eq!(s.formula_checks()[0].spec.message, "More right answers than answers");
+    // Saved and opened again: the inputs and the checks are still the document's.
+    let again = Session::new(warkah_docx::read(&warkah_docx::write(&s.doc).unwrap()).unwrap());
+    assert_eq!(again.formula_checks().len(), 5);
+    assert_eq!(again.formula_inputs().iter().map(|i| i.name.clone()).collect::<Vec<_>>().len(), 3);
+    assert_eq!(again.formula_input_spec("n").and_then(|spec| spec.step), Some(5.0));
+    // Replaced, and bad ones refused.
+    s.run("formula.checks", &json!({"checks": []})).unwrap();
+    assert!(s.formula_checks().is_empty());
+    assert!(s.run("formula.checks", &json!({"checks": [{"left": "b", "op": "~", "right": "d"}]})).is_err());
+    assert!(s.run("formula.checks", &json!({"checks": [{"left": "b", "op": "<"}]})).is_err());
+}

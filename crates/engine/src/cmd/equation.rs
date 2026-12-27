@@ -42,6 +42,14 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("formula.insertValue", "Insert Formula Value", "Equation", formula::insert_value)
             .when(formula::value_insertable)
             .params(r#"{"name": string (a formula variable; its value is shown in the text and follows the formulas)}"#),
+        CommandSpec::new("formula.input", "Formula Input", "Equation", inputs::input).params(
+            r#"{"name": string (a formula variable), "label"?: string, "min"?: number or null, "max"?: number or null, "step"?: number or null, "integer"?: bool, "remove"?: bool}"#,
+        ),
+        CommandSpec::new("formula.setInput", "Set Formula Input", "Equation", inputs::set_input)
+            .params(r#"{"name": string (an input), "value": number (in the unit its definition is written in)}"#),
+        CommandSpec::new("formula.checks", "Formula Checks", "Equation", inputs::checks).params(
+            r#"{"checks": [{"left": variable, "op": "<" | "<=" | ">" | ">=" | "=" | "!=" | "whole", "right"?: variable or number, "message"?: string}] (replaces the list)}"#,
+        ),
         CommandSpec::new("formula.goto", "Go to Formula", "Equation", formula::goto).pure().params(r#"{"line": n (from 0, in document order)}"#),
         CommandSpec::new("equation.edit", "Edit Equation", "Equation", edit)
             .pure()
@@ -888,6 +896,7 @@ fn gallery(_: &mut Session, _: &Value) -> CmdResult {
 }
 
 pub mod formula;
+pub mod inputs;
 
 #[cfg(test)]
 mod tests;

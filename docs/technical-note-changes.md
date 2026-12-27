@@ -2172,3 +2172,30 @@ with an error, because a `DOCVARIABLE` field reads a document variable and the f
 - **What remains.** Word gives every field of one name the same value; a name defined again
   further down shows its last value everywhere after an update in Word, until Warkah
   calculates again. Not opened in Word when this was written.
+
+## 109. Formula inputs and checks (27 December 2026)
+
+The second step toward problem-sheet templates: the numbers a person is meant to change are
+marked, limited and filled in from one place.
+
+- **Inputs** (`crates/engine/src/cmd/equation/inputs.rs`). A formula variable defined by a
+  plain number is an input when the document has a property `WarkahInput.<name>`, whose value
+  holds what the input allows (`min`, `max`, `step`, whole numbers only) and its label.
+  `formula.input` sets or removes one. `formula.setInput` checks a value against it and writes
+  the number into the definition (the run that holds `≔`; a unit's own runs stay), in the
+  region's decimal separator; the calculation that follows is part of the same undo step.
+  A variable defined by a formula can be marked but not filled in, and says so.
+- **Checks.** `WarkahCheck.<n>` holds `left|op|right|message`: a variable against a variable
+  (both in base units) or a number (in the unit the variable is written in), or that a value is
+  whole. `formula.checks` replaces the list. A check on a calculated variable covers any
+  condition a formula can express. A check that does not hold is reported, not enforced: two
+  numbers often have to change one after the other.
+- **Why properties.** They are in every .docx, survive Word, and need nothing new in the file;
+  each is short (Word's own limit for a text property is 255 characters), which is why there
+  is one property per input and per check and not one list.
+- **The Inputs tab** of the Formula pane lists the inputs with a box each, what each allows and
+  what is wrong, then the checks that do not hold. The pane shows it by itself when the
+  document has inputs and the caret is not in a formula; a tab the person picked is remembered
+  (only a click stores the tab now).
+- **Not there yet:** a screen for marking inputs and writing checks (commands and the agent do
+  it for now).
