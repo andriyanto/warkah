@@ -252,6 +252,75 @@ fn merge_compat(orig: &str, generated: &str) -> Option<String> {
     }
 }
 
+/// The text of an attribute value with the five named entities and numeric references read.
+fn unescaped(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    let mut rest = value;
+    while let Some(amp) = rest.find('&') {
+        out.push_str(rest.get(..amp).unwrap_or(""));
+        let tail = rest.get(amp..).unwrap_or("");
+        let Some(semi) = tail.find(';').filter(|i| *i <= 10) else {
+            out.push('&');
+            rest = tail.get(1..).unwrap_or("");
+            continue;
+        };
+        let entity = tail.get(1..semi).unwrap_or("");
+        let c = match entity {
+            "amp" => Some('&'),
+            "lt" => Some('<'),
+            "gt" => Some('>'),
+            "quot" => Some('"'),
+            "apos" => Some('\''),
+            e => e
+                .strip_prefix("#x")
+                .or_else(|| e.strip_prefix("#X"))
+                .map(|h| u32::from_str_radix(h, 16))
+                .or_else(|| e.strip_prefix('#').map(str::parse::<u32>))
+                .and_then(Result::ok)
+                .and_then(char::from_u32),
+        };
+        match c {
+            Some(c) => out.push(c),
+            None => out.push_str(tail.get(..=semi).unwrap_or("")),
+        }
+        rest = tail.get(semi + 1..).unwrap_or("");
+    }
+    out.push_str(rest);
+    out
+}
+
+/// The name of a `w:docVar` start tag.
+fn doc_var_name(tag: &str) -> Option<String> {
+    let at = tag.find("w:name=")? + "w:name=".len();
+    let quote = tag.get(at..)?.chars().next().filter(|c| *c == '"' || *c == '\'')?;
+    let value = tag.get(at + 1..)?;
+    Some(unescaped(value.get(..value.find(quote)?)?))
+}
+
+/// The original `w:docVars` with the generated variables: a variable of the same name is
+/// replaced, the others are added at the end. The original's other variables (a macro's, an
+/// add-in's) are kept byte for byte.
+fn merge_doc_vars(orig: &str, generated: &str) -> Option<String> {
+    let (_, _, g_kids) = children(generated, "w:docVars")?;
+    // `<w:docVars/>`: nothing to keep.
+    let Some((o_open, o_close, o_kids)) = children(orig, "w:docVars") else { return Some(generated.to_string()) };
+    let g_names: Vec<Option<String>> = g_kids.iter().map(|k| generated.get(k.start..k.end).and_then(doc_var_name)).collect();
+    let mut out = String::with_capacity(orig.len() + generated.len());
+    out.push_str(orig.get(..o_open)?);
+    for k in &o_kids {
+        let text = orig.get(k.start..k.end)?;
+        let replaced = k.name == "w:docVar" && doc_var_name(text).is_some_and(|n| g_names.iter().flatten().any(|g| *g == n));
+        if !replaced {
+            out.push_str(text);
+        }
+    }
+    for k in &g_kids {
+        out.push_str(generated.get(k.start..k.end)?);
+    }
+    out.push_str(orig.get(o_close..)?);
+    Some(out)
+}
+
 /// Does `original` (a settings part) hold anything the model doesn't write? Then the reader keeps
 /// it for [`merge`]. False for parts Warkah wrote itself, and for anything it can't scan.
 pub fn has_unowned(original: &[u8]) -> bool {
@@ -308,12 +377,19 @@ pub fn merge(original: &[u8], generated: &[u8]) -> Option<Vec<u8>> {
                 None => text.to_string(),
             };
             out.push((k.name.clone(), merged));
+        } else if k.name == "w:docVars" {
+            // The variables behind value fields join the file's own.
+            let merged = match mark("w:docVars", &mut used) {
+                Some(gi) => merge_doc_vars(text, &g_text(g_kids.get(gi)?)?)?,
+                None => text.to_string(),
+            };
+            out.push((k.name.clone(), merged));
         } else if !text.contains("r:id=") {
             out.push((k.name.clone(), text.to_string()));
         }
     }
     for (gi, g) in g_kids.iter().enumerate() {
-        let owned = OWNED.contains(&g.name.as_str()) || g.name == "w:compat";
+        let owned = OWNED.contains(&g.name.as_str()) || g.name == "w:compat" || g.name == "w:docVars";
         if used.get(gi).copied().unwrap_or(true) || !owned {
             continue;
         }
@@ -385,5 +461,33 @@ mod tests {
         let out = String::from_utf8(merge(orig.as_bytes(), GEN.as_bytes()).unwrap()).unwrap();
         assert!(out.contains("<w:compat><w:compatSetting") && out.contains("</w:compat>"), "{out}");
         assert!(out.contains("<w:rsidRoot w:val=\"00112233\"/>"), "{out}");
+    }
+
+    /// The variables behind value fields join a file's own document variables: one of the same
+    /// name is replaced (however its name is escaped), the others stay as they were written, and
+    /// a file without any gets them at their place, before `w:rsids`.
+    #[test]
+    fn generated_document_variables_join_the_files_own() {
+        let generated = GEN.replace(
+            "</w:settings>",
+            r#"<w:docVars><w:docVar w:name="a&amp;b" w:val="2 m"/><w:docVar w:name="v" w:val="10 m/s"/></w:docVars></w:settings>"#,
+        );
+        let orig = r#"<w:settings xmlns:w="w" xmlns:m="m" xmlns:r="r"><w:docVars><w:docVar w:name="macro" w:val="kept"/><w:docVar w:name='a&#38;b' w:val="old"/></w:docVars><w:rsids><w:rsidRoot w:val="00112233"/></w:rsids></w:settings>"#;
+        let out = String::from_utf8(merge(orig.as_bytes(), generated.as_bytes()).unwrap()).unwrap();
+        assert!(out.contains(r#"<w:docVars><w:docVar w:name="macro" w:val="kept"/><w:docVar w:name="a&amp;b" w:val="2 m"/><w:docVar w:name="v" w:val="10 m/s"/></w:docVars><w:rsids>"#), "{out}");
+        assert!(!out.contains("old"), "{out}");
+        // No value fields: the file's variables are left alone.
+        let out = String::from_utf8(merge(orig.as_bytes(), GEN.as_bytes()).unwrap()).unwrap();
+        assert!(out.contains(r#"<w:docVar w:name='a&#38;b' w:val="old"/>"#), "{out}");
+        // A file without variables, and one with an empty list.
+        for orig in [
+            r#"<w:settings xmlns:w="w" xmlns:m="m" xmlns:r="r"><w:view w:val="print"/><w:rsids><w:rsidRoot w:val="00112233"/></w:rsids></w:settings>"#,
+            r#"<w:settings xmlns:w="w" xmlns:m="m" xmlns:r="r"><w:docVars/><w:rsids><w:rsidRoot w:val="00112233"/></w:rsids></w:settings>"#,
+        ] {
+            let out = String::from_utf8(merge(orig.as_bytes(), generated.as_bytes()).unwrap()).unwrap();
+            assert!(out.contains(r#"<w:docVar w:name="v" w:val="10 m/s"/></w:docVars><w:rsids>"#), "{out}");
+            assert_eq!(out.matches("<w:docVars").count(), 1, "{out}");
+        }
+        assert_eq!(unescaped("a&lt;b&#x41;&bogus;&"), "a<bA&bogus;&");
     }
 }
