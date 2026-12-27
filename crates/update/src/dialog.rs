@@ -40,6 +40,9 @@ pub struct StartupPrompt {
     pub is_ready: bool,
     /// Puts the card's words in the interface language ([`crate::translate`]); English by default.
     pub translate: Translate,
+    /// A line of the app's own under the offer, shown as it is (the app translates it): a word
+    /// of thanks, say. `None`: no line.
+    pub thanks: Option<String>,
 }
 
 impl StartupPrompt {
@@ -58,6 +61,7 @@ impl StartupPrompt {
             is_installing: false,
             is_ready: false,
             translate: english,
+            thanks: None,
         }
     }
 
@@ -89,6 +93,13 @@ impl StartupPrompt {
     #[must_use]
     pub fn with_translator(mut self, translate: Translate) -> Self {
         self.translate = translate;
+        self
+    }
+
+    /// The prompt with a line of the app's own under the offer ([`StartupPrompt::thanks`]).
+    #[must_use]
+    pub fn with_thanks(mut self, thanks: impl Into<String>) -> Self {
+        self.thanks = Some(thanks.into());
         self
     }
 
@@ -156,6 +167,10 @@ impl StartupPrompt {
                                 &[("app", self.app.name), ("version", &version)],
                             );
                             ui.label(RichText::new(desc).size(12.5).color(text_muted));
+                            if let Some(thanks) = &self.thanks {
+                                ui.add_space(6.0);
+                                ui.label(RichText::new(thanks).size(12.5).color(text_primary));
+                            }
                         }
 
                         ui.add_space(10.0);
@@ -661,6 +676,7 @@ mod tests {
             is_installing: false,
             is_ready: false,
             translate: english,
+            thanks: None,
         }
     }
 
@@ -1045,6 +1061,27 @@ mod tests {
         assert_eq!(prompt.app.name, "Warkah");
         assert_eq!(prompt.running_version, "0.1.0");
         assert!(prompt.open);
+    }
+
+    /// The app's line of thanks is drawn under the offer, whole, and not while an update installs.
+    #[test]
+    fn the_prompt_shows_the_apps_line_of_thanks() {
+        let ctx = dark_context();
+        let line = "Terima kasih atas kepercayaan Anda.";
+        let mut plain = prompt_for(false);
+        frame(&ctx, &mut plain, Vec::new());
+        let (_, output) = frame(&ctx, &mut plain, Vec::new());
+        assert!(!painted_text(&output).contains("Terima kasih"), "none unless the app gives one");
+        let mut prompt = prompt_for(false).with_thanks(line);
+        frame(&ctx, &mut prompt, Vec::new());
+        let (response, output) = frame(&ctx, &mut prompt, Vec::new());
+        assert_eq!(response, StartupPromptResponse::Pending);
+        assert!(painted_text(&output).contains(line), "{:?}", painted_text(&output));
+        let ctx = dark_context();
+        let mut busy = StartupPrompt { is_installing: true, ..prompt_for(false) }.with_thanks(line);
+        frame(&ctx, &mut busy, Vec::new());
+        let (_, output) = frame(&ctx, &mut busy, Vec::new());
+        assert!(!painted_text(&output).contains(line), "not beside the progress");
     }
 
     #[test]

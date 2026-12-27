@@ -221,7 +221,10 @@ impl Runtime {
         match answer {
             Ok(Some(release)) => {
                 // Download and Later: never "Update and Restart" (see the module docs).
-                let mut prompt = StartupPrompt::new(&crate::UPDATE_APP, release, running_version()).with_translator(translate);
+                // The owner's word of thanks, in Indonesian like About > Dukungan (`crate::support`).
+                let mut prompt = StartupPrompt::new(&crate::UPDATE_APP, release, running_version())
+                    .with_translator(translate)
+                    .with_thanks(tl!(crate::support::UPDATE_THANKS));
                 prompt.is_self_updating = false;
                 self.prompt = Some(prompt);
                 self.prompt_window = None;

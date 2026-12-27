@@ -2101,3 +2101,18 @@ with it.
 - A test in `apps/warkah` reads the squares of `packaging/windows/art/exit.svg` and compares
   them with `support::QRIS`, square for square, so the installer and the app cannot come to
   show different codes.
+
+## 105. The report page, the pledge reworded, and thanks on the update notice (27 December 2026)
+
+The owner's revision of section 104.
+
+- The pledge in About > Dukungan names what the 40% is for (scholarships, things a school or
+  a pupil needs, and the like) and no longer promises an account with every update: the account
+  is published from time to time on a page of this repository, `docs/laporan-dukungan.md`,
+  which the page links to (`support::REPORT_URL`). The page states the pledge, says that no
+  account has been published yet, and holds the form of one in a comment. Filling it is the
+  owner's; nothing in the program writes it.
+- The notice that a newer version is out carries the owner's word of thanks under the offer
+  (`support::UPDATE_THANKS`). `StartupPrompt` in `crates/update` has a line for it (`thanks`,
+  `with_thanks`), drawn as the app gives it and not while an update installs. The Microsoft
+  Store's copy never shows that notice.
