@@ -1482,6 +1482,165 @@ fn format_painter_does_not_carry_a_symbol_font_to_text() {
     assert!(shown.ends_with('J'), "{shown}");
 }
 
+/// Two headings as a table of contents leaves them: each starts with a bookmark, a marker that
+/// takes a place in the text and has no formatting. The first is red and centred, the second
+/// plain. Returns the session and the two paragraphs' lengths.
+fn bookmarked_headings() -> Session {
+    let mut s = s();
+    run(&mut s, "document.setText", json!({"text": "FIRST HEADING\nSECOND HEADING\nbody text here"}));
+    for (block, name) in [(0, "_Toc1"), (1, "_Toc2")] {
+        let len = s.doc.para(StoryRef::Body, &warkah_doc::Path::top(block)).unwrap().len();
+        run(&mut s, "select.range", json!({"anchor": {"block": block, "off": 0}, "focus": {"block": block, "off": len}}));
+        run(&mut s, "insert.bookmark", json!({"name": name}));
+    }
+    // The red is on the letters only, as in a file: the bookmark's place has none.
+    let first = s.doc.para(StoryRef::Body, &warkah_doc::Path::top(0)).unwrap().clone();
+    let from = first.text.find('F').unwrap();
+    assert!(from > 0, "the heading starts with its bookmark");
+    run(&mut s, "select.range", json!({"anchor": {"block": 0, "off": from}, "focus": {"block": 0, "off": from + "FIRST HEADING".len()}}));
+    run(&mut s, "format.color", json!({"color": "FF0000"}));
+    run(&mut s, "para.alignCenter", json!({}));
+    s
+}
+
+fn para_at(s: &Session, block: usize) -> &warkah_doc::para::Paragraph {
+    s.doc.para(StoryRef::Body, &warkah_doc::Path::top(block)).unwrap()
+}
+
+/// The colours of a paragraph's letters (not of its markers), each once, in order.
+fn letter_colours(s: &Session, block: usize) -> Vec<Option<warkah_doc::props::TextColor>> {
+    let p = para_at(s, block);
+    let mut out = Vec::new();
+    for (i, c) in p.text.char_indices() {
+        let colour = p.props_of_char(i).color;
+        if c != warkah_doc::para::OBJ && c != ' ' && out.last() != Some(&colour) {
+            out.push(colour);
+        }
+    }
+    out
+}
+
+fn select_all_of(s: &mut Session, block: usize) {
+    let len = para_at(s, block).len();
+    run(s, "select.range", json!({"anchor": {"block": block, "off": 0}, "focus": {"block": block, "off": len}}));
+}
+
+fn caret_in(s: &mut Session, block: usize, off: usize) {
+    run(s, "select.range", json!({"anchor": {"block": block, "off": off}, "focus": {"block": block, "off": off}}));
+}
+
+/// A heading selected from its very start starts with its bookmark. The painter read the
+/// formatting at that place, which has none, and painting then took the target's own colour
+/// away. It reads the first letter.
+#[test]
+fn format_painter_reads_the_first_letter_not_a_bookmark_before_it() {
+    let red = warkah_doc::props::TextColor::parse("FF0000");
+    let mut s = bookmarked_headings();
+    assert_eq!(letter_colours(&s, 0), [red]);
+    select_all_of(&mut s, 0);
+    run(&mut s, "edit.formatPainter", json!({}));
+    assert_eq!(s.painter.as_ref().map(|p| (p.chr.color, p.paragraph)), Some((red, false)));
+    select_all_of(&mut s, 1);
+    run(&mut s, "edit.pasteFormat", json!({}));
+    assert_eq!(letter_colours(&s, 1), [red]);
+    assert_eq!(para_at(&s, 1).props.align, Some(warkah_doc::Align::Center), "a whole paragraph takes the paragraph formatting");
+    assert!(s.painter.is_none(), "used up");
+
+    // Painted onto the letters alone, from the first one: the bookmark before it is not text
+    // the selection left out, so the paragraph formatting comes along as well.
+    let mut s = bookmarked_headings();
+    select_all_of(&mut s, 0);
+    run(&mut s, "edit.formatPainter", json!({}));
+    let from = para_at(&s, 1).text.find('S').unwrap();
+    run(&mut s, "select.range", json!({"anchor": {"block": 1, "off": from}, "focus": {"block": 1, "off": from + 6}}));
+    run(&mut s, "edit.pasteFormat", json!({}));
+    assert_eq!(letter_colours(&s, 1), [red, None], "SECOND is painted, HEADING is not");
+    assert_eq!(para_at(&s, 1).props.align, Some(warkah_doc::Align::Center));
+    // A word in the middle takes the character formatting only.
+    let from = para_at(&s, 2).text.find("text").unwrap();
+    select_all_of(&mut s, 0);
+    run(&mut s, "edit.formatPainter", json!({}));
+    run(&mut s, "select.range", json!({"anchor": {"block": 2, "off": from}, "focus": {"block": 2, "off": from + 4}}));
+    run(&mut s, "edit.pasteFormat", json!({}));
+    assert_eq!(letter_colours(&s, 2), [None, red, None]);
+    assert_eq!(para_at(&s, 2).props.align, None);
+}
+
+/// With the caret alone in a paragraph, the painter picks up that paragraph's look, and a click
+/// in another paragraph gives it to all of it: its text, what is typed after it, and its
+/// paragraph formatting and style. Nothing has to be selected at either end.
+#[test]
+fn format_painter_from_the_caret_paints_the_whole_paragraph_clicked() {
+    let red = warkah_doc::props::TextColor::parse("FF0000");
+    let mut s = bookmarked_headings();
+    caret_in(&mut s, 0, 0);
+    run(&mut s, "para.style", json!({"style": "Heading 1"}));
+    // para.style clears direct colour: put the red back on the letters.
+    let from = para_at(&s, 0).text.find('F').unwrap();
+    run(&mut s, "select.range", json!({"anchor": {"block": 0, "off": from}, "focus": {"block": 0, "off": from + 13}}));
+    run(&mut s, "format.color", json!({"color": "FF0000"}));
+    // The caret in the middle of the source, at its very start (before the bookmark), and at
+    // its end: each reads the paragraph's letters.
+    for off in [from + 4, 0, para_at(&s, 0).len()] {
+        caret_in(&mut s, 0, off);
+        run(&mut s, "edit.formatPainter", json!({}));
+        let picked = s.painter.clone().unwrap();
+        assert_eq!((picked.chr.color, picked.paragraph), (red, true), "caret at {off}");
+        assert_eq!(picked.para.style.as_deref(), Some("Heading1"));
+        run(&mut s, "edit.formatPainter", json!({}));
+        assert!(s.painter.is_none(), "the button again puts it away");
+    }
+    caret_in(&mut s, 0, from + 4);
+    run(&mut s, "edit.formatPainter", json!({}));
+    let target = para_at(&s, 2).text.find("text").unwrap() + 1;
+    caret_in(&mut s, 2, target);
+    run(&mut s, "edit.pasteFormat", json!({}));
+    assert_eq!(letter_colours(&s, 2), [red], "all of the paragraph clicked");
+    let painted = para_at(&s, 2);
+    assert_eq!((painted.props.style.as_deref(), painted.props.align), (Some("Heading1"), Some(warkah_doc::Align::Center)));
+    assert_eq!(painted.mark.color, red, "and what is typed at its end");
+    assert_eq!(text(&s), "FIRST HEADING\nSECOND HEADING\nbody text here", "the text is as it was");
+    // One undo takes it back.
+    run(&mut s, "edit.undo", json!({}));
+    assert_eq!(letter_colours(&s, 2), [None]);
+    assert_eq!(para_at(&s, 2).props.style, None);
+}
+
+/// Picked from selected text, a click paints the word clicked (and the paragraph's formatting),
+/// as in Word; a link painted over stays a link; an empty paragraph gives what would be typed
+/// in it; and with nothing picked there is nothing to paste.
+#[test]
+fn format_painter_from_a_selection_paints_the_word_clicked() {
+    let red = warkah_doc::props::TextColor::parse("FF0000");
+    let mut s = bookmarked_headings();
+    assert!(s.run("edit.pasteFormat", &json!({})).is_err());
+    select_all_of(&mut s, 0);
+    run(&mut s, "edit.formatPainter", json!({"sticky": true}));
+    let word = para_at(&s, 2).text.find("text").unwrap();
+    caret_in(&mut s, 2, word + 2);
+    run(&mut s, "edit.pasteFormat", json!({}));
+    assert_eq!(letter_colours(&s, 2), [None, red, None], "the word at the caret");
+    assert_eq!(para_at(&s, 2).props.align, Some(warkah_doc::Align::Center));
+    assert!(s.painter.is_some(), "a sticky painter stays on");
+    // Over a link: red, and still a link.
+    run(&mut s, "select.range", json!({"anchor": {"block": 2, "off": 0}, "focus": {"block": 2, "off": 4}}));
+    run(&mut s, "insert.link", json!({"url": "https://example.org"}));
+    select_all_of(&mut s, 2);
+    run(&mut s, "edit.pasteFormat", json!({}));
+    let linked = para_at(&s, 2).props_of_char(0);
+    assert!(linked.link.is_some() && linked.color == red, "{linked:?}");
+    assert_eq!(text(&s), "FIRST HEADING\nSECOND HEADING\nbody text here");
+    // An empty paragraph: its mark's formatting.
+    run(&mut s, "edit.formatPainter", json!({}));
+    run(&mut s, "caret.docEnd", json!({}));
+    run(&mut s, "text.newParagraph", json!({}));
+    run(&mut s, "format.color", json!({"color": "0000FF"}));
+    run(&mut s, "text.insert", json!({"text": "x"}));
+    run(&mut s, "text.backspace", json!({}));
+    run(&mut s, "edit.formatPainter", json!({}));
+    assert!(s.painter.as_ref().is_some_and(|p| p.paragraph));
+}
+
 /// "ab" then a Wingdings check mark, with the caret after it.
 fn text_then_symbol() -> Session {
     let mut s = s();

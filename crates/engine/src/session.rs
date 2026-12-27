@@ -41,6 +41,20 @@ pub use snapshot_types::EditSnapshot;
 use snapshot_types::{LayoutSlots, RunSnapshot};
 pub use view::{StylesPaneDock, ViewState};
 
+/// What the Format Painter picked up.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Painter {
+    /// The formatting of the text it was picked from.
+    pub chr: CharProps,
+    /// The formatting (and style) of the paragraph it was picked from.
+    pub para: warkah_doc::props::ParaProps,
+    /// It stays on after painting (the button double-clicked).
+    pub sticky: bool,
+    /// Picked with the caret alone, no text selected: the look of that paragraph, which a click
+    /// gives to the whole paragraph clicked.
+    pub paragraph: bool,
+}
+
 /// An editing session: the app-wide state (clipboard, preferences, macros, the command registry…)
 /// and the open documents. The active document's state is in the session's own fields, which
 /// every command works on; the other open documents wait in [`DocState`] values and are swapped
@@ -89,8 +103,8 @@ pub struct Session {
     pub author: String,
     /// Initials for comments (File › Options › General); empty = the name's initials.
     pub initials: String,
-    /// Format painter: copied formatting waiting to be applied (and whether it stays on).
-    pub painter: Option<(CharProps, warkah_doc::props::ParaProps, bool)>,
+    /// Format painter: copied formatting waiting to be applied.
+    pub painter: Option<Painter>,
     /// Last message for the status bar / agents.
     pub status: String,
     /// Headers/footers `insert.createHeader`/`insert.createFooter` made for a page that had none

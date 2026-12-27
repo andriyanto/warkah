@@ -82,10 +82,11 @@ pub(super) fn clamped_scroll(before: egui::Vec2, delta: egui::Vec2, max: egui::V
     (before - delta).clamp(egui::Vec2::ZERO, max)
 }
 
-/// Paint the selection with the Format Painter's formatting, when it is armed and something is
-/// selected.
+/// Paint with the Format Painter's formatting, when it is armed: the text dragged across, or
+/// with a click alone the paragraph clicked (`edit.pasteFormat` says what a click paints). A
+/// click painted nothing before, so a paragraph had to be selected to be painted.
 fn apply_format_painter(app: &mut WordApp) {
-    if app.session.painter.is_some() && !app.session.sel.is_collapsed() {
+    if app.session.painter.is_some() {
         let _ = app.run("edit.pasteFormat", json!({}));
     }
 }
