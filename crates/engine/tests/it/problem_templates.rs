@@ -448,3 +448,223 @@ fn packets_need_inputs_a_page_break_and_room_to_draw() {
     assert_eq!(key_rows(&s), [["No.", "Packet A", "Packet B"], ["1", "6", "9"]]);
     assert!(s.doc.plain_text(StoryRef::Body).starts_with("Packet A\nBerapakah 6?"), "{:?}", s.doc.plain_text(StoryRef::Body));
 }
+
+/// Mathematics with options: two questions of the sheet above, each with five options. The
+/// first has two wrong answers of its own (the penalties forgotten; the skipped questions
+/// forgotten), the second one (the halving forgotten); the rest are numbers around the answer.
+fn multiple_choice() -> Session {
+    let mut s = Session::new(warkah_doc::Document::new());
+    heading(&mut s, "Title", "Latihan TKA Matematika Pilihan Ganda");
+    para(
+        &mut s,
+        "1. Pada sebuah lomba cerdas cermat, jawaban benar bernilai 4, jawaban salah bernilai −2, dan soal yang dilewati bernilai −1. Dari {n} soal, Rani menjawab {d} soal dan {b} di antaranya benar. Nilai Rani adalah ….",
+    );
+    run(&mut s, "formula.insertChoices", json!({"name": "N"}));
+    para(
+        &mut s,
+        "2. Umur {z} orang bersaudara membentuk barisan aritmetika. Yang termuda berumur {u} tahun dan yang tertua {w} tahun. Jumlah umur mereka adalah … tahun.",
+    );
+    run(&mut s, "formula.insertChoices", json!({"name": "J"}));
+    run(&mut s, "text.pageBreak", json!({}));
+    heading(&mut s, "Heading 1", "Kunci dan Pembahasan");
+    run(&mut s, "text.insert", json!({"text": "1. Jawaban: "}));
+    run(&mut s, "formula.insertKey", json!({"name": "N"}));
+    para(&mut s, ". Nilai = benar × 4 + salah × (−2) + dilewati × (−1) = {N}. Pengecoh: tanpa pengurangan {p}, tanpa soal yang dilewati {q}.");
+    formulas(
+        &mut s,
+        &[
+            ("n:=40", None, false),
+            ("d:=32", None, false),
+            ("b:=25", None, false),
+            ("N:=b·4+(d-b)·(-2)+(n-d)·(-1)", None, false),
+            ("p:=b·4", None, false),
+            ("q:=b·4+(d-b)·(-2)", None, false),
+        ],
+    );
+    run(&mut s, "text.insert", json!({"text": "2. Jawaban: "}));
+    run(&mut s, "formula.insertKey", json!({"name": "J"}));
+    para(&mut s, ". Jumlah = banyak suku/2 × (suku pertama + suku terakhir) = {J}, dengan beda umur {f} tahun. Pengecoh: lupa membagi dua {k}.");
+    formulas(
+        &mut s,
+        &[
+            ("z:=6", None, false),
+            ("u:=14", None, false),
+            ("w:=34", None, false),
+            ("J:=z/2·(u+w)", None, false),
+            ("f:=(w-u)/(z-1)", None, false),
+            ("k:=z·(u+w)", None, false),
+        ],
+    );
+    run(&mut s, "text.backspace", json!({}));
+    for (name, label, min, max, step) in [
+        ("n", "Soal 1: jumlah soal", 10.0, 100.0, Some(5.0)),
+        ("d", "Soal 1: soal yang dijawab", 0.0, 100.0, None),
+        ("b", "Soal 1: jawaban benar", 0.0, 100.0, None),
+        ("z", "Soal 2: banyak bersaudara", 3.0, 9.0, None),
+        ("u", "Soal 2: umur termuda", 1.0, 40.0, None),
+        ("w", "Soal 2: umur tertua", 5.0, 70.0, None),
+    ] {
+        run(&mut s, "formula.input", json!({"name": name, "label": label, "min": min, "max": max, "step": step, "integer": true}));
+    }
+    run(
+        &mut s,
+        "formula.checks",
+        json!({"checks": [
+            {"left": "b", "op": "<", "right": "d", "message": "Soal 1: harus ada jawaban yang salah"},
+            {"left": "d", "op": "<", "right": "n", "message": "Soal 1: harus ada soal yang dilewati"},
+            {"left": "u", "op": "<", "right": "w", "message": "Soal 2: umur termuda harus kurang dari umur tertua"},
+            {"left": "f", "op": "whole", "message": "Soal 2: beda umur tidak bulat"}
+        ]}),
+    );
+    run(&mut s, "formula.answers", json!({"answers": [{"name": "N", "wrong": ["p", "q"]}, {"name": "J", "wrong": ["k"]}]}));
+    s
+}
+
+/// The lines of options under the questions of a sheet or of its packets: `A. …` to `E. …`,
+/// five to a question.
+fn option_lines(s: &Session) -> Vec<Vec<String>> {
+    let text = s.doc.plain_text(StoryRef::Body);
+    let lines: Vec<String> =
+        text.split('\n').filter(|l| l.len() > 3 && l.as_bytes()[1] == b'.' && (b'A'..=b'E').contains(&l.as_bytes()[0])).map(str::to_string).collect();
+    lines.chunks(5).map(<[String]>::to_vec).collect()
+}
+
+/// A question's options: the right answer once, the author's wrong answers, numbers around
+/// it; the key names the letter the right one stands at; and the options follow the inputs.
+#[test]
+fn a_question_has_five_options_and_the_key_its_letter() {
+    let mut s = multiple_choice();
+    assert!(s.formula_issues.iter().all(|l| l.issue.is_none()), "{:?}", s.formula_issues.iter().filter(|l| l.issue.is_some()).collect::<Vec<_>>());
+    assert!(!values(&s).iter().any(|v| v.contains('?')), "{:?}", values(&s));
+    assert_eq!(failing(&s), Vec::<String>::new());
+    let check = |s: &Session, answer: &str, right: &str, wrong: &[&str]| {
+        let c = s.formula_choices(answer).unwrap();
+        assert_eq!(c.options.len(), 5, "{c:?}");
+        assert_eq!(c.options[c.correct], right, "{c:?}");
+        assert_eq!(c.options.iter().filter(|o| *o == right).count(), 1, "the right answer once: {c:?}");
+        let mut sorted = c.options.clone();
+        sorted.sort();
+        sorted.dedup();
+        assert_eq!(sorted.len(), 5, "five different options: {c:?}");
+        assert!(wrong.iter().all(|w| c.options.contains(&w.to_string())), "the author's wrong answers: {c:?}");
+        c
+    };
+    // 25 right, 7 wrong, 8 skipped: 78; without the penalties 100, without the skipped 86.
+    let n = check(&s, "N", "78", &["100", "86"]);
+    let j = check(&s, "J", "144", &["288"]);
+    // What the text shows is those options in that order, and the key their letters.
+    let shown = option_lines(&s);
+    assert_eq!(shown.len(), 2);
+    for (lines, c) in shown.iter().zip([&n, &j]) {
+        let expected: Vec<String> = c.options.iter().zip('A'..='E').map(|(o, l)| format!("{l}. {o}")).collect();
+        assert_eq!(lines, &expected);
+    }
+    let letter = |c: &warkah_engine::cmd::equation::packets::Choices| char::from(b'A' + c.correct as u8).to_string();
+    let text = s.doc.plain_text(StoryRef::Body);
+    assert!(text.contains(&format!("1. Jawaban: {}.", letter(&n))) && text.contains(&format!("2. Jawaban: {}.", letter(&j))), "{text}");
+    // The numbers around an answer are whole and above zero, at an even step.
+    let around: Vec<i64> = n.options.iter().filter(|o| !["78", "100", "86"].contains(&o.as_str())).map(|o| o.parse().unwrap()).collect();
+    assert!(around.iter().all(|a| *a > 0 && (a - 78) % 4 == 0), "{around:?}");
+
+    // Other numbers: the options follow.
+    run(&mut s, "formula.setInput", json!({"name": "b", "value": 30}));
+    check(&s, "N", "108", &["120", "116"]);
+    assert!(option_lines(&s)[0].iter().any(|l| l.ends_with(" 108")), "{:?}", option_lines(&s));
+    // Another seed moves the right answer of at least one of twenty draws, and never loses it.
+    let before = s.formula_choices("N").unwrap().correct;
+    let mut moved = false;
+    for seed in 1..=20 {
+        run(&mut s, "formula.answers", json!({"answers": [{"name": "N", "wrong": ["p", "q"]}, {"name": "J", "wrong": ["k"]}], "seed": seed}));
+        moved |= check(&s, "N", "108", &["120", "116"]).correct != before;
+    }
+    assert!(moved);
+
+    // It is written to a file and read back with its options, and Update Fields keeps them.
+    let sheet = multiple_choice();
+    let bytes = warkah_docx::write(&sheet.doc).unwrap();
+    let mut s = Session::new(warkah_doc::Document::new());
+    s.set_document(warkah_docx::read(&bytes).unwrap());
+    assert_eq!(option_lines(&s), option_lines(&sheet));
+    s.run("references.updateFields", &json!({})).unwrap();
+    assert_eq!(option_lines(&s), option_lines(&sheet));
+    assert_eq!(s.formula_answers(), sheet.formula_answers());
+    write(&sheet, "Latihan TKA Matematika Pilihan Ganda.docx");
+}
+
+/// A wrong answer that comes out the same as the right one, or as another, is left out, and a
+/// number takes its place; an answer near zero gets no option at or below zero; a year's
+/// neighbours are years; an answer with a unit and decimals keeps both in every option.
+#[test]
+fn options_are_five_different_ones_written_like_the_answer() {
+    let mut s = Session::new(warkah_doc::Document::new());
+    formulas(
+        &mut s,
+        &[
+            ("a:=2", None, false),
+            ("S:=a·2", None, false),
+            ("T:=a+2", None, false),
+            ("U:=a^2", None, false),
+            ("Y:=2030+a", None, true),
+            ("L:=7.25·a", Some("m"), false),
+            ("o:=a-2", None, false),
+        ],
+    );
+    run(&mut s, "formula.answers", json!({"answers": [{"name": "S", "wrong": ["T", "U", "a", "nothing"]}]}));
+    let s_options = s.formula_choices("S").unwrap();
+    assert_eq!(s_options.options.len(), 5);
+    assert_eq!(s_options.options.iter().filter(|o| *o == "4").count(), 1, "{s_options:?}");
+    assert!(s_options.options.contains(&"2".to_string()), "{s_options:?}");
+    assert!(s_options.options.iter().all(|o| o.parse::<i64>().unwrap() > 0), "{s_options:?}");
+    let years = s.formula_choices("Y").unwrap();
+    let mut y: Vec<i64> = years.options.iter().map(|o| o.parse().unwrap()).collect();
+    y.sort();
+    assert!(y.windows(2).all(|w| w[1] - w[0] == 1) && y.contains(&2032), "{y:?}");
+    let lengths = s.formula_choices("L").unwrap();
+    assert_eq!(lengths.options[lengths.correct], "14.5 m");
+    assert!(lengths.options.iter().all(|o| o.ends_with(" m")), "{lengths:?}");
+    let zero = s.formula_choices("o").unwrap();
+    assert!(zero.options.iter().all(|o| o.parse::<i64>().unwrap() >= 0) && zero.options.len() == 5, "{zero:?}");
+    assert_eq!(s.formula_choices("nothing"), None);
+    // A name that is no answer's, and a place that is no option's.
+    assert!(s.run("formula.insertChoices", &json!({"name": "a|b"})).is_err());
+    assert!(s.run("formula.insertKey", &json!({"name": ""})).is_err());
+    run(&mut s, "formula.insertValue", json!({"name": "choice:S:9"}));
+    run(&mut s, "formula.insertValue", json!({"name": "key:nothing"}));
+    assert_eq!(values(&s), ["[S?]", "[nothing?]"]);
+}
+
+/// Packets of a sheet with options: every packet has its own numbers and its own order of
+/// options, the right answer is among each question's five, and the key holds its letter.
+#[test]
+fn packets_of_a_sheet_with_options_have_letters_in_the_key() {
+    let mut s = multiple_choice();
+    s.run("formula.packets", &json!({"count": 4, "seed": 11})).unwrap();
+    let key = key_rows(&s);
+    assert_eq!(key[0], ["No.", "Packet A", "Packet B", "Packet C", "Packet D"]);
+    let text = s.doc.plain_text(StoryRef::Body);
+    let first: Vec<&str> = text.split('\n').filter(|l| l.starts_with("1. Pada")).collect();
+    let second: Vec<&str> = text.split('\n').filter(|l| l.starts_with("2. Umur")).collect();
+    let options = option_lines(&s);
+    assert_eq!((first.len(), second.len(), options.len()), (4, 4, 8));
+    let mut letters = Vec::new();
+    for k in 0..4 {
+        // Question 1: n questions, d answered, b right. Question 2: z people aged u to w.
+        let n1 = numbers(first[k]);
+        let (n, d, b) = (n1[4], n1[5], n1[6]);
+        let right1 = b * 4 - (d - b) * 2 - (n - d);
+        let n2 = numbers(second[k]);
+        let right2 = n2[1] * (n2[2] + n2[3]) / 2;
+        for (row, right, lines) in [(1, right1, &options[2 * k]), (2, right2, &options[2 * k + 1])] {
+            let letter = &key[row][k + 1];
+            assert!(["A", "B", "C", "D", "E"].contains(&letter.as_str()), "{key:?}");
+            let line = lines.iter().find(|l| l.starts_with(&format!("{letter}. "))).unwrap();
+            assert_eq!(line[3..].replace('−', "-"), right.to_string(), "packet {k}, question {row}: {lines:?}");
+            assert_eq!(lines.iter().filter(|l| l[3..].replace('−', "-") == right.to_string()).count(), 1, "{lines:?}");
+            letters.push(letter.clone());
+        }
+    }
+    letters.sort();
+    letters.dedup();
+    assert!(letters.len() > 1, "the right answer does not stand at one letter in every packet");
+    assert!(values(&s).is_empty(), "the options are plain text in a packet");
+}

@@ -2340,3 +2340,36 @@ packet's own numbers, the same seed twice, saving to a file), `packets_of_the_ph
 where_indonesian_is_written`, `packets_need_inputs_a_page_break_and_room_to_draw`, and
 `make_packets_opens_them_or_says_why_not` in the pane. Not done here: opening the packets in
 Microsoft Word.
+
+## 117. Multiple choice: five options, wrong answers by formula or by step (27 December 2026)
+
+Stage T5 of the problem-sheet work. The owner's choices: the wrong options come from the
+author's own formulas and are filled up automatically; five options, A to E; a packet has its
+own numbers and its own order of options.
+
+- **Options are value fields.** `choice:<answer>:<1 to 5>` shows an option of the question
+  whose answer is the variable `<answer>`, and `key:<answer>` the letter of the right one.
+  `formula.insertChoices {"name"}` puts the five in at the caret, each on its line after its
+  letter; `formula.insertKey {"name"}` puts the letter in. Being `DOCVARIABLE` fields they are
+  written and read like the values of section 107, and Word shows what they held when saved.
+- **The wrong options** (`Session::formula_choices`). First the variables the author named for
+  the answer (`formula.answers`, `"wrong": [...]`, kept as a third part of the
+  `WarkahAnswer.<n>` property): each is a formula of its own, the result of a mistake a pupil
+  makes. One that comes out like the right answer or like another is left out. The rest are
+  numbers at even steps around the right answer, written like it (its unit, its decimals): a
+  step of about a twentieth of the answer, to one digit, and of 1 for a whole number written
+  without grouped thousands (a year). An answer above zero gets no option at or below zero.
+- **The draw.** Where the right answer falls among the numbers around it, and at which letter
+  it stands, is drawn (SplitMix64) from the answer's name and the document's
+  `WarkahChoiceSeed` property (`formula.answers {"seed"}`), so the options stay where they are
+  while the numbers are changed, two questions do not move together, and
+  `formula.packets` gives every packet after A a seed of its own.
+- **In a packet's key** an answer whose question shows options is its letter.
+- A third sample sheet, `Latihan TKA Matematika Pilihan Ganda`, is built and checked by
+  `problem_templates` beside the other two.
+
+Tests: `a_question_has_five_options_and_the_key_its_letter`, `options_are_five_different_ones_
+written_like_the_answer`, `packets_of_a_sheet_with_options_have_letters_in_the_key` (each
+packet's letters against the answers worked out from its own numbers). Not done: a button for
+the two insert commands (they are reached by command, as inputs, checks and answers still
+are), and opening the files in Microsoft Word.

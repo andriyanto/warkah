@@ -51,7 +51,13 @@ pub fn specs() -> Vec<CommandSpec> {
             r#"{"checks": [{"left": variable, "op": "<" | "<=" | ">" | ">=" | "=" | "!=" | "whole", "right"?: variable or number, "message"?: string}] (replaces the list)}"#,
         ),
         CommandSpec::new("formula.answers", "Formula Answers", "Equation", packets::answers)
-            .params(r#"{"answers": [{"name": variable, "label"?: string (the question's number)}] (replaces the list; the rows of the packets' answer key)}"#),
+            .params(r#"{"answers": [{"name": variable, "label"?: string (the question's number), "wrong"?: [variable] (wrong options of its question)}] (replaces the list; the rows of the packets' answer key), "seed"?: n (draws the order of the options)}"#),
+        CommandSpec::new("formula.insertChoices", "Insert Answer Options", "Equation", packets::insert_choices)
+            .when(formula::value_insertable)
+            .params(r#"{"name": variable (the answer; its question's five options, A to E, go in at the caret and follow the formulas)}"#),
+        CommandSpec::new("formula.insertKey", "Insert Answer Letter", "Equation", packets::insert_key)
+            .when(formula::value_insertable)
+            .params(r#"{"name": variable (the answer; the letter of the right option goes in at the caret)}"#),
         CommandSpec::new("formula.packets", "Make Question Packets", "Equation", packets::packets).params(
             r#"{"count"?: 2-10 (3), "seed"?: n, "label"?: string ("Packet"), "keyTitle"?: string ("Answer key"), "path"?: string (save there instead of opening the packets as a new document)}"#,
         ),
