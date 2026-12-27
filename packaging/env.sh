@@ -57,7 +57,7 @@ copy_docs() {
 }
 
 # The cover page templates Insert › Cover Page lists, into the package's cover folder (made here):
-# the .docx and .dotx files in `covers/` of wordku-support, which CRAFT_FONTS_DIR is a checkout of
+# the .docx and .dotx files in `covers/` of warkah-support, which CRAFT_FONTS_DIR is a checkout of
 # in a release. A note is always written, so the folder is never empty (nfpm needs a file in it).
 copy_covers() {
   local dest="$1" f

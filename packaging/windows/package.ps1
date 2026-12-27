@@ -102,7 +102,7 @@ Copy-Item -LiteralPath (Join-Path $Root 'NOTICE'), (Join-Path $Root 'ATTRIBUTION
 
 # ---- cover page templates ----------------------------------------------------------------------
 # Insert > Cover Page lists the templates in `Cover Pages` beside the program: the .docx and .dotx
-# files in `covers` of wordku-support, which CRAFT_FONTS_DIR is a checkout of in a release.
+# files in `covers` of warkah-support, which CRAFT_FONTS_DIR is a checkout of in a release.
 $Covers = Join-Path $Stage 'Cover Pages'
 New-Item -ItemType Directory -Force -Path $Covers | Out-Null
 $HasCovers = 0

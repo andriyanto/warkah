@@ -8,8 +8,8 @@
 //!
 //! A missing or malformed file gives empty tables (or no names) and a warning.
 //!
-//! - `CRAFT_I18N_DIR`, a craft-i18n layout (andriyanto/wordku-support, at the SHA
-//!   in `wordku-support.rev`): `craft_i18n.rs` holds `CRAFT_I18N`, one (locale, shared catalog, Warkah
+//! - `CRAFT_I18N_DIR`, a craft-i18n layout (andriyanto/warkah-support, at the SHA
+//!   in `warkah-support.rev`): `craft_i18n.rs` holds `CRAFT_I18N`, one (locale, shared catalog, Warkah
 //!   catalog) entry per locale that has a `warkah.tsv`. Unset, or not a checkout (a warning),
 //!   it is empty and the interface is English only; with `CRAFT_I18N_REQUIRED=1` (releases) that
 //!   is an error instead. Recipe: craft-i18n's `docs/integration.md`.

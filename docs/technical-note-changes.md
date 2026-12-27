@@ -2000,3 +2000,14 @@ after every command were read.
   files (section 91), and the rest of `vendor/`.
 - Left for a pull request of its own, because the workflows read them: the pin file
   `wordku-support.rev` and the folder name the support repository is checked out under.
+
+## 100. The support pin is warkah-support.rev; releases are made in warkah-release (27 December 2026)
+
+- The file that pins andriyanto/warkah-support is `warkah-support.rev` (it was
+  `wordku-support.rev`), and the folder the workflows check that repository out into is
+  `warkah-support`. The three workflows, the Flatpak manifest, the test that ties the manifest to
+  the pin and the build instructions follow.
+- `docs/releasing.md` describes the release as it is made now: by the workflow in
+  andriyanto/warkah-release, whose draft lists the pull requests merged since the release before.
+  andriyanto/wordku-release keeps the releases under the earlier names; its workflow reads the
+  pin under the old name and no longer builds this repository.

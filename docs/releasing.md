@@ -3,25 +3,29 @@
 ## This repository (unsigned builds)
 
 Releases are built and published in a repository of their own,
-[andriyanto/wordku-release](https://github.com/andriyanto/wordku-release), so the release page
+[andriyanto/warkah-release](https://github.com/andriyanto/warkah-release), so the release page
 holds the installers and notes only. Its workflow (`.github/workflows/release.yml` there) builds
-a chosen commit of this repository with the data it pins (`andriyanto/wordku-support`):
+a chosen commit of this repository with the data it pins (`andriyanto/warkah-support`, at the
+commit in `warkah-support.rev`):
 
 1. Bump the version on `main` through a pull request: `cargo xtask version set <version>`.
-2. In andriyanto/wordku-release's Actions tab run **Release**, with the WordKu branch, tag or
+2. In andriyanto/warkah-release's Actions tab run **Release**, with the Warkah branch, tag or
    commit to build (default `main`) and "draft" ticked.
-3. Review the draft release `WordKu v<version>` there, write its notes, and add this line, so the
-   download page names the policy, then publish it:
-   `Code signing policy and privacy: https://github.com/andriyanto/wordku#code-signing-policy`
+3. Review the draft release `Warkah v<version>` there. Its notes already list what changed: the
+   pull requests merged here since the release before. Edit them, add this line, so the download
+   page names the policy, then publish it:
+   `Code signing policy and privacy: https://github.com/andriyanto/warkah#code-signing-policy`
 
 It builds macOS (universal dmg, ad-hoc signature, not notarized), Windows x64 and arm64 (MSI and
 portable zip, unsigned) and Linux x86_64 and aarch64 (AppImage, deb, rpm, tar.gz). There is no
-Android build: the project has no Android target. Copies 2.0.0 and 2.0.1 look for updates there.
-2.1.0 is the last release made there: from it on the app looks in
-[andriyanto/warkah-release](https://github.com/andriyanto/warkah-release) (`UPDATE_REPO` in
-`crates/ui-egui/src/lib.rs`), where the next version, Warkah, is published. Keep 2.1.0 as the
-newest release in wordku-release, so older copies are led through it. Copies of WordKu up to 1.4
-look in andriyanto/wordku.
+Android build: the project has no Android target.
+
+The app looks for a newer version in andriyanto/warkah-release (`UPDATE_REPO` in
+`crates/ui-egui/src/lib.rs`), and so does WordKu 2.1.0, the last release under that name: the
+Windows installer keeps WordKu's upgrade code, so a Warkah version above 2.1.0 replaces it. The
+releases called WordKu (1.1.0 to 2.1.0) and WordCraft (1.0.0 to 1.0.2) stay in
+[andriyanto/wordku-release](https://github.com/andriyanto/wordku-release); its workflow reads the
+pin file under its old name and no longer builds this repository.
 
 The Microsoft Store's packages are made from the Windows portable zips by hand:
 [`packaging/msix/README.md`](../packaging/msix/README.md).

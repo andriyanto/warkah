@@ -33,37 +33,37 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Read the pinned wordku-support commit
+      - name: Read the pinned warkah-support commit
         id: support
         shell: bash
         run: |
-          rev=$(tr -d '[:space:]' < wordku-support.rev)
+          rev=$(tr -d '[:space:]' < warkah-support.rev)
           # A malformed file must not reach the checkout below as a ref.
           if ! [[ "$rev" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "::error file=wordku-support.rev::expected one 40-character commit SHA"
+            echo "::error file=warkah-support.rev::expected one 40-character commit SHA"
             exit 1
           fi
           echo "rev=$rev" >> "$GITHUB_OUTPUT"
 
       # The fonts Warkah embeds, the proofing data and the interface translations, at the
-      # commit wordku-support.rev pins (andriyanto/warkah-support, called wordku-support until 26 December 2026).
-      - name: Check out wordku-support
+      # commit warkah-support.rev pins (andriyanto/warkah-support, called wordku-support until 26 December 2026).
+      - name: Check out warkah-support
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: andriyanto/warkah-support
           ref: ${{ steps.support.outputs.rev }}
-          path: wordku-support
+          path: warkah-support
           persist-credentials: false
 
       # CRAFT_*_REQUIRED makes a build that lost its fonts or translations fail here, as a
       # release build would.
-      - name: Point the build at wordku-support
+      - name: Point the build at warkah-support
         shell: bash
         run: |
           {
-            echo "CRAFT_I18N_DIR=$GITHUB_WORKSPACE/wordku-support"
+            echo "CRAFT_I18N_DIR=$GITHUB_WORKSPACE/warkah-support"
             echo "CRAFT_I18N_REQUIRED=1"
-            echo "CRAFT_FONTS_DIR=$GITHUB_WORKSPACE/wordku-support"
+            echo "CRAFT_FONTS_DIR=$GITHUB_WORKSPACE/warkah-support"
             echo "CRAFT_FONTS_REQUIRED=1"
           } >> "$GITHUB_ENV"
 

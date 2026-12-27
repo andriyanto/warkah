@@ -1171,20 +1171,20 @@ fn the_languages_offered_are_the_embedded_ones_of_the_list() {
     assert!(Lang::from_code("pseudo").is_none(), "the pseudo locale is never a setting");
 }
 
-/// The flatpak manifest builds with the wordku-support commit `wordku-support.rev` pins (CI and
+/// The flatpak manifest builds with the warkah-support commit `warkah-support.rev` pins (CI and
 /// releases read the file; the manifest has to name it itself).
 #[test]
 fn the_flatpak_manifest_pins_the_warkah_support_rev() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let rev = std::fs::read_to_string(root.join("wordku-support.rev")).unwrap();
+    let rev = std::fs::read_to_string(root.join("warkah-support.rev")).unwrap();
     let rev = rev.trim();
-    assert!(rev.len() == 40 && rev.bytes().all(|b| b.is_ascii_hexdigit()), "wordku-support.rev holds one full SHA: {rev:?}");
+    assert!(rev.len() == 40 && rev.bytes().all(|b| b.is_ascii_hexdigit()), "warkah-support.rev holds one full SHA: {rev:?}");
     let manifest = std::fs::read_to_string(root.join("packaging/linux/flatpak/io.github.andriyanto.warkah.yml")).unwrap();
-    let source = manifest.split("url: https://github.com/andriyanto/warkah-support").nth(1).expect("a wordku-support git source");
+    let source = manifest.split("url: https://github.com/andriyanto/warkah-support").nth(1).expect("a warkah-support git source");
     let source = source.split("- type:").next().unwrap_or(source);
-    let commit = source.lines().find_map(|l| l.trim().strip_prefix("commit:")).expect("the wordku-support source pins a commit");
+    let commit = source.lines().find_map(|l| l.trim().strip_prefix("commit:")).expect("the warkah-support source pins a commit");
     assert_eq!(commit.trim().trim_matches(['\'', '"']), rev);
-    assert!(manifest.contains("CRAFT_I18N_DIR: /run/build/warkah/wordku-support"), "the build embeds the catalogs");
+    assert!(manifest.contains("CRAFT_I18N_DIR: /run/build/warkah/warkah-support"), "the build embeds the catalogs");
 }
 
 /// A right-to-left test language whose catalog is `source`, selected as the current language.

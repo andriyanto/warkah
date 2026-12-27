@@ -135,13 +135,13 @@ cargo run --release -p warkah -- laporan.docx    # membuka dokumen
 ```
 
 Font bawaan, terjemahan antarmuka, serta data ejaan dan pemenggalan kata berasal dari
-[wordku-support](https://github.com/andriyanto/wordku-support), pada commit yang tertulis di
-`wordku-support.rev`. Tanpanya, antarmuka hanya berbahasa Inggris. Untuk menyertakannya:
+[warkah-support](https://github.com/andriyanto/warkah-support), pada commit yang tertulis di
+`warkah-support.rev`. Tanpanya, antarmuka hanya berbahasa Inggris. Untuk menyertakannya:
 
 ```sh
-git clone https://github.com/andriyanto/wordku-support ../wordku-support
-git -C ../wordku-support checkout "$(cat wordku-support.rev)"
-export CRAFT_I18N_DIR="$PWD/../wordku-support" CRAFT_FONTS_DIR="$PWD/../wordku-support"
+git clone https://github.com/andriyanto/warkah-support ../warkah-support
+git -C ../warkah-support checkout "$(cat warkah-support.rev)"
+export CRAFT_I18N_DIR="$PWD/../warkah-support" CRAFT_FONTS_DIR="$PWD/../warkah-support"
 cargo run --release -p warkah -- --sample
 ```
 
