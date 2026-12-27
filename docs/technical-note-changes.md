@@ -2000,3 +2000,9 @@ after every command were read.
   files (section 91), and the rest of `vendor/`.
 - Left for a pull request of its own, because the workflows read them: the pin file
   `wordku-support.rev` and the folder name the support repository is checked out under.
+
+## 99. The installer offers "Launch Warkah" unticked (27 December 2026)
+
+- At the owner's request. The last page of the Windows installer had "Launch Warkah" ticked, so
+  Finish started the app unless the person unticked it. The box is still there, unticked:
+  `WIXUI_EXITDIALOGOPTIONALCHECKBOX` is no longer set to 1 in `packaging/windows/warkah.wxs`.
