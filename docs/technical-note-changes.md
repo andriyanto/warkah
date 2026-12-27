@@ -2420,3 +2420,12 @@ Tests: `a_sheet_opens_as_a_new_document_with_its_inputs`,
 passes its own checks), `new_lists_the_problem_sheets_and_opens_one`. Here the support
 checkout was at its `main`, with two sheets; CI builds from the pin, with none, where the same
 tests check that nothing is listed.
+
+## 120. The support pin moves to the commit with the problem sheets (27 December 2026)
+
+`warkah-support.rev` and the Flatpak file's commit move from `1cb3b7f` to `bb2f5b0`, the
+support repository's `main` after its `templates/` folder came in. Between the two only that
+folder and its row in `ATTRIBUTION.md` were added: the translations, the language data and the
+fonts are the same files. With it a build from the pin embeds the two sample sheets (section
+119), and CI runs the tests of that section with sheets to open. A third sheet, with multiple
+choice, waits in a pull request there; taking it in is another move of the pin.
