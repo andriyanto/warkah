@@ -39,21 +39,45 @@
 
     <WixVariable Id="WixUILicenseRtf" Value="$(var.LicenseRtf)" />
     <!-- The pictures on the pages (art/, drawn by art/generate.py): a deep green panel with the
-         icon at the left of the first and last page, the same in small at the right of the
-         progress page's strip, and the panel alone on the two pages added here and in
-         install-policy.wxi. They are named from this file's folder, so a build passes nothing. -->
+         icon at the left of the first page and of WiX's own last page, the same in small at the
+         right of the progress page's strip, the panel alone on the two pages added here and in
+         install-policy.wxi, and the panel with the QRIS code on the last page (WarkahExitDlg). They are named from this file's folder, so a build passes nothing. -->
     <WixVariable Id="WixUIDialogBmp" Value="$(sys.SOURCEFILEDIR)art\dialog.bmp" />
     <WixVariable Id="WixUIBannerBmp" Value="$(sys.SOURCEFILEDIR)art\banner.bmp" />
     <Binary Id="WarkahSideBmp" SourceFile="$(sys.SOURCEFILEDIR)art\side.bmp" />
-    <!-- "Launch Warkah" on the last page is offered unticked, at the owner's wish (27 December
-         2026): WIXUI_EXITDIALOGOPTIONALCHECKBOX is not set here, and the box is ticked only when
-         it is 1. A person who ticks it gets the app started by the Finish button below. -->
-    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch Warkah" />
+    <Binary Id="WarkahExitBmp" SourceFile="$(sys.SOURCEFILEDIR)art\exit.bmp" />
+    <!-- "Jalankan Warkah sekarang" on the last page is offered unticked, at the owner's wish
+         (27 December 2026): WIXUI_EXITDIALOGOPTIONALCHECKBOX is not set here, and the box is ticked
+         only when it is 1. A person who ticks it gets the app started by the Selesai button. -->
     <Property Id="WixShellExecTarget" Value="[#WarkahExe]" />
     <CustomAction Id="LaunchWarkah" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixShellExec" Impersonate="yes" Return="ignore" />
     <UI>
       <ui:WixUI Id="WixUI_Minimal" />
-      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchWarkah" Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" />
+      <!-- The last page is our own, in place of WiX's ExitDialog (whose place in the sequence may
+           be taken): the owner's words on what Warkah is and how to support it, in Indonesian
+           like About > Dukungan in the app, whose wallets and name these are
+           (crates/ui-egui/src/support.rs). The QRIS code is in the picture (art/exit.svg), at
+           the lower right, so the text keeps left of and above it. After a repair or a removal
+           the page says only that setup is done, and offers no launch. The box to launch is in
+           the strip below the picture: on the picture it would show as a grey box. -->
+      <Dialog Id="WarkahExitDlg" Width="370" Height="270" Title="[ProductName] Setup" NoMinimize="yes">
+        <Control Id="Finish" Type="PushButton" X="304" Y="243" Width="56" Height="17" Default="yes" Cancel="yes" Text="Selesai">
+          <Publish Event="DoAction" Value="LaunchWarkah" Order="1" Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" />
+          <Publish Event="EndDialog" Value="Return" Order="2" />
+        </Control>
+        <Control Id="LaunchCheckBox" Type="CheckBox" X="135" Y="243" Width="160" Height="17" Property="WIXUI_EXITDIALOGOPTIONALCHECKBOX" CheckBoxValue="1" Text="{\CraftScopeText}&amp;Jalankan Warkah sekarang" HideCondition="Installed" />
+        <Control Id="Bitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="234" TabSkip="no" Text="WarkahExitBmp" />
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Title" Type="Text" X="135" Y="14" Width="220" Height="18" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeTitle}Warkah siap digunakan" HideCondition="Installed" />
+        <Control Id="TitleDone" Type="Text" X="135" Y="14" Width="220" Height="18" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeTitle}Penyiapan Warkah selesai" Hidden="yes" ShowCondition="Installed" />
+        <Control Id="About" Type="Text" X="135" Y="36" Width="220" Height="58" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeText}Terima kasih telah memasang Warkah, pengolah kata modern yang gratis sepenuhnya dan tanpa batasan. Warkah tidak mengumpulkan data pribadi Anda: tanpa akun dan tanpa telemetri. Saran dan masukan Anda sangat kami harapkan." HideCondition="Installed" />
+        <Control Id="SupportTitle" Type="Text" X="135" Y="100" Width="82" Height="12" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeText}Dukung Warkah:" />
+        <Control Id="SupportWallets" Type="Text" X="135" Y="116" Width="82" Height="12" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeText}GoPay / DANA" />
+        <Control Id="SupportNumber" Type="Text" X="135" Y="128" Width="82" Height="12" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeText}085110534589" />
+        <Control Id="SupportName" Type="Text" X="135" Y="140" Width="82" Height="12" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeText}a.n. Andri Yanto" />
+        <Control Id="SupportQris" Type="Text" X="135" Y="158" Width="82" Height="24" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeText}atau pindai kode QRIS di samping." />
+        <Control Id="SupportThanks" Type="Text" X="135" Y="188" Width="82" Height="40" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeText}Berapa pun dukungan Anda sangat berarti." />
+      </Dialog>
       <Dialog Id="DesktopShortcutDlg" Width="370" Height="220" Title="[ProductName] Setup" NoMinimize="yes">
         <Control Id="Title" Type="Text" X="135" Y="15" Width="220" Height="30" Text="{\CraftScopeTitle}Shortcuts" />
         <Control Id="Info" Type="Text" X="135" Y="50" Width="220" Height="40" Text="{\CraftScopeText}Warkah is always added to the Start menu. It can go on the desktop too." />
@@ -74,6 +98,8 @@
       <!-- Component conditions must see the choice before costing. Not shown during
            basic/silent installs, repair or uninstall. -->
       <Show Dialog="DesktopShortcutDlg" Before="CostInitialize" Condition="NOT Installed AND NOT REMOVE AND UILevel = 5" />
+      <!-- In place of WiX's ExitDialog, which lets its place be taken. -->
+      <Show Dialog="WarkahExitDlg" OnExit="success" />
     </InstallUISequence>
 
     <StandardDirectory Id="ProgramFiles6432Folder">
