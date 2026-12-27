@@ -1399,3 +1399,118 @@ fn a_subtraction_defined_says_how_to_write_an_equation() {
     block(&mut s, &["Va-Vb:=0"]);
     assert!(marks(&s)[0].2.contains("type =="), "{:?}", marks(&s));
 }
+
+/// The results of the value fields of the paragraphs of the body, in order.
+fn value_fields(s: &Session) -> Vec<String> {
+    let mut out = Vec::new();
+    for (_, para) in s.doc.paras_with_objects(warkah_doc::StoryRef::Body) {
+        for o in &para.objects {
+            if let warkah_doc::InlineObject::Field { instr, result, .. } = o
+                && formula::value_field_name(instr).is_some()
+            {
+                out.push(result.clone());
+            }
+        }
+    }
+    out
+}
+
+/// A formula variable's value in the text follows the formulas: the question of a problem names
+/// its numbers once, and changing the formula changes the sentence.
+#[test]
+fn a_value_named_in_the_text_follows_its_formula() {
+    let mut s = session();
+    s.run("text.insert", &json!({"text": "A car speeds up at "})).unwrap();
+    s.run("formula.insertValue", &json!({"name": "a"})).unwrap();
+    s.run("text.insert", &json!({"text": " for "})).unwrap();
+    s.run("formula.insertValue", &json!({"name": "t"})).unwrap();
+    assert_eq!(value_fields(&s), ["[a?]", "[t?]"], "nothing defines them yet");
+    s.run("text.insert", &json!({"text": "."})).unwrap();
+    s.run("text.newParagraph", &json!({})).unwrap();
+    s.run("insert.formula", &json!({})).unwrap();
+    for (text, unit) in [("a:=2.5", Some("m/s²")), ("t:=4", None), ("v:=a·t", None)] {
+        s.run("equation.type", &json!({"text": text})).unwrap();
+        if let Some(u) = unit {
+            s.run("formula.insertUnit", &json!({"unit": u})).unwrap();
+        }
+        s.run("equation.enter", &json!({})).unwrap();
+    }
+    s.run("equation.enter", &json!({})).unwrap();
+    // The question comes before the formulas that define its numbers.
+    assert_eq!(value_fields(&s), ["2.5 m/s²", "4"]);
+    s.run("text.insert", &json!({"text": "Its speed is "})).unwrap();
+    s.run("formula.insertValue", &json!({"name": "v"})).unwrap();
+    assert_eq!(value_fields(&s), ["2.5 m/s²", "4", "10 m/s²"]);
+    // Another number in the formula: the sentence and the answer follow, in one undo step.
+    s.run("formula.goto", &json!({"line": 1})).unwrap();
+    s.run("equation.move", &json!({"dir": "end"})).unwrap();
+    s.run("equation.backspace", &json!({})).unwrap();
+    s.run("equation.type", &json!({"text": "6"})).unwrap();
+    s.run("equation.exit", &json!({})).unwrap();
+    assert_eq!(value_fields(&s), ["2.5 m/s²", "6", "15 m/s²"]);
+    s.run("edit.undo", &json!({})).unwrap();
+    assert_eq!(value_fields(&s)[2], "10 m/s²", "undo puts the sentence back with the formula");
+}
+
+/// A name used again further down has, at each place in the text, the value of the nearest
+/// definition above; before any definition, the first one below.
+#[test]
+fn a_value_field_reads_the_definition_nearest_above_it() {
+    let mut s = session();
+    s.run("formula.insertValue", &json!({"name": "m"})).unwrap();
+    s.run("text.newParagraph", &json!({})).unwrap();
+    block(&mut s, &["m:=2"]);
+    s.run("formula.insertValue", &json!({"name": "m"})).unwrap();
+    s.run("text.newParagraph", &json!({})).unwrap();
+    block(&mut s, &["m:=7"]);
+    s.run("formula.insertValue", &json!({"name": "m"})).unwrap();
+    assert_eq!(value_fields(&s), ["2", "2", "7"]);
+}
+
+/// Update Fields (F9) works the values out again, a locked field keeps its result, and a caret
+/// in a formula is no place for a value.
+#[test]
+fn value_fields_update_with_the_other_fields() {
+    let mut s = session();
+    block(&mut s, &["k:=3"]);
+    s.run("formula.insertValue", &json!({"name": "k"})).unwrap();
+    s.run("formula.insertValue", &json!({"name": "k"})).unwrap();
+    // Both results go stale, and the first field is locked.
+    let paths: Vec<_> = s.doc.paras_with_objects(warkah_doc::StoryRef::Body).into_iter().map(|(path, _)| path).collect();
+    let mut first = true;
+    for path in paths {
+        let para = s.doc.para_mut(warkah_doc::StoryRef::Body, &path).unwrap();
+        for o in &mut para.objects {
+            if let warkah_doc::InlineObject::Field { result, locked, .. } = o {
+                *result = "stale".to_string();
+                *locked = std::mem::take(&mut first);
+            }
+        }
+    }
+    s.run("references.updateFields", &json!({})).unwrap();
+    assert_eq!(value_fields(&s), ["stale", "3"]);
+    assert!(s.run("formula.insertValue", &json!({"name": ""})).is_err());
+    assert!(s.run("formula.insertValue", &json!({"name": "a\"b"})).is_err());
+    s.run("formula.goto", &json!({"line": 0})).unwrap();
+    assert!(s.run("formula.insertValue", &json!({"name": "k"})).is_err(), "not inside a formula");
+}
+
+/// A value field is an ordinary field in the file, with its value as the result Word shows, and
+/// comes back as one.
+#[test]
+fn a_value_field_is_kept_in_docx_with_its_result() {
+    let mut s = session();
+    block(&mut s, &["k:=3"]);
+    s.run("text.insert", &json!({"text": "k is "})).unwrap();
+    s.run("formula.insertValue", &json!({"name": "k"})).unwrap();
+    let xml = document_xml(&s);
+    assert!(xml.contains("DOCVARIABLE &quot;k&quot;") || xml.contains(r#"DOCVARIABLE "k""#), "{xml}");
+    let bytes = warkah_docx::write(&s.doc).unwrap();
+    let mut again = Session::new(warkah_docx::read(&bytes).unwrap());
+    assert_eq!(value_fields(&again), ["3"], "the result as saved");
+    // Opened again and nothing calculated yet: Update Fields works the formulas out first, and
+    // does not take the saved value away.
+    assert!(again.formula_issues.is_empty());
+    again.run("references.updateFields", &json!({})).unwrap();
+    assert_eq!(value_fields(&again), ["3"]);
+}

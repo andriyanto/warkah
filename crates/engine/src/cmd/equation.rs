@@ -39,6 +39,9 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("formula.format", "Formula Result Format", "Equation", formula::format)
             .when(editing)
             .params(r#"{"digits"?: 0-15 or null, "notation"?: "auto" | "scientific" | "engineering" or null}"#),
+        CommandSpec::new("formula.insertValue", "Insert Formula Value", "Equation", formula::insert_value)
+            .when(formula::value_insertable)
+            .params(r#"{"name": string (a formula variable; its value is shown in the text and follows the formulas)}"#),
         CommandSpec::new("formula.goto", "Go to Formula", "Equation", formula::goto).pure().params(r#"{"line": n (from 0, in document order)}"#),
         CommandSpec::new("equation.edit", "Edit Equation", "Equation", edit)
             .pure()

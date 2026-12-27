@@ -452,7 +452,8 @@ fn calculate_with(s: &mut Session, write: bool) -> bool {
     let lines = formula_lines(s);
     if lines.is_empty() {
         s.formula_issues.clear();
-        return false;
+        // The last formula went: what the text named has no value now.
+        return write && update_value_fields(s);
     }
     let formulas: Vec<Arg> = lines.iter().map(|at| nodes_at(s, at).unwrap_or_default()).collect();
     let base = calc_options(s);
@@ -483,6 +484,10 @@ fn calculate_with(s: &mut Session, write: bool) -> bool {
         });
     }
     s.formula_issues = issues;
+    // The values named in the text follow (`VALUE_FIELD`).
+    if write && update_value_fields(s) {
+        changed = true;
+    }
     if changed && let Some(m) = s.math.clone() {
         let nodes = nodes_at(s, &m.at).unwrap_or_default();
         if let Some(edit) = s.math.as_mut() {
@@ -490,6 +495,144 @@ fn calculate_with(s: &mut Session, write: bool) -> bool {
         }
     }
     changed
+}
+
+/// The field that shows a formula variable's value in running text: `DOCVARIABLE "name"`, with
+/// the value as its result ("12,5 m/s"). The question of a problem sheet names its numbers this
+/// way, so they follow the formulas. Word shows the result as saved.
+pub const VALUE_FIELD: &str = "DOCVARIABLE";
+
+/// What a value field shows for a name no formula defines.
+fn no_value(name: &str) -> String {
+    format!("[{name}?]")
+}
+
+/// The variable a value field names (`DOCVARIABLE "v0"`, or unquoted), if `instr` is one.
+pub(crate) fn value_field_name(instr: &str) -> Option<String> {
+    let instr = instr.trim();
+    if warkah_layout::fields::field_name(instr) != VALUE_FIELD {
+        return None;
+    }
+    let rest = instr.split_once(char::is_whitespace)?.1.trim_start();
+    let name = match rest.strip_prefix('"') {
+        Some(quoted) => quoted.split('"').next().unwrap_or(""),
+        None => rest.split([' ', '\\']).next().unwrap_or(""),
+    };
+    (!name.is_empty()).then(|| name.to_string())
+}
+
+/// The field code that shows `name`'s value.
+pub fn value_field_instr(name: &str) -> String {
+    format!("{VALUE_FIELD} \"{name}\"")
+}
+
+/// A value as a formula writes its result: the number in its unit, then the unit.
+fn value_text(v: &warkah_doc::math_calc::Value, options: &warkah_doc::math_calc::CalcOptions) -> String {
+    let number = warkah_doc::math::to_linear(&warkah_doc::math_calc::format_value(&warkah_doc::math_calc::Value::plain(v.shown()), options));
+    let unit = v.unit.text();
+    if unit.is_empty() { number } else { format!("{number} {unit}") }
+}
+
+/// Writes every value field's result from the last calculation ([`Session::formula_issues`]).
+/// In the body a field shows the value its variable has at that place: from the nearest line
+/// above that defines it (or was solved for it), else from the first one below, so a question
+/// may come before the formulas that work it out. In a header, a footer, a note or a text box it
+/// shows the variable's last value. A name nothing defines shows as `[name?]`. Locked fields
+/// keep their result. True when a result changed.
+pub(crate) fn update_value_fields(s: &mut Session) -> bool {
+    let stories: Vec<StoryRef> = std::iter::once(StoryRef::Body).chain(s.doc.parts.keys().map(|k| StoryRef::Part(*k))).collect();
+    let mut fields: Vec<(StoryRef, Path, usize, String)> = Vec::new();
+    for story in stories {
+        for (path, para) in s.doc.paras_with_objects(story) {
+            for (k, o) in para.objects.iter().enumerate() {
+                if let InlineObject::Field { instr, locked: false, .. } = o
+                    && let Some(name) = value_field_name(instr)
+                {
+                    fields.push((story, path.clone(), k, name));
+                }
+            }
+        }
+    }
+    if fields.is_empty() {
+        return false;
+    }
+    // Every definition in document order: where, which variable, and its value as text.
+    let lines = formula_lines(s);
+    let base = calc_options(s);
+    // Without a calculation of these very lines there is nothing to say: the results stay as
+    // they are (a file just opened shows what it was saved with).
+    if s.formula_issues.len() != lines.len() {
+        return false;
+    }
+    let mut defined: Vec<(Path, String, String)> = Vec::new();
+    for (at, line) in lines.iter().zip(&s.formula_issues) {
+        let options = with_format(base, format_at(s, at));
+        let own = line.defines.iter().filter_map(|name| line.value.as_ref().map(|v| (name, v)));
+        let solved = line.solved.iter().map(|(name, v)| (name, v));
+        for (name, v) in own.chain(solved) {
+            defined.push((at.path.clone(), name.clone(), value_text(v, &options)));
+        }
+    }
+    let value_at = |story: StoryRef, path: &Path, name: &str| -> String {
+        let mut of_name = defined.iter().filter(|(_, n, _)| n == name);
+        let found = if story == StoryRef::Body {
+            let above = defined.iter().rfind(|(at, n, _)| n == name && at < path);
+            above.or_else(|| of_name.next())
+        } else {
+            of_name.next_back()
+        };
+        found.map_or_else(|| no_value(name), |(_, _, text)| text.clone())
+    };
+    let mut changed = false;
+    for (story, path, k, name) in fields {
+        let text = value_at(story, &path, &name);
+        let Ok(para) = s.doc.para_mut(story, &path) else { continue };
+        if let Some(InlineObject::Field { result, dirty, .. }) = para.objects.get_mut(k)
+            && (*result != text || *dirty)
+        {
+            *result = text;
+            *dirty = false;
+            para.touch();
+            changed = true;
+        }
+    }
+    changed
+}
+
+/// [`update_value_fields`] when the formulas may not have been calculated yet (a file just
+/// opened, Update Fields, a value put in the text): they are worked out first, without writing
+/// their results.
+pub(crate) fn refresh_value_fields(s: &mut Session) -> bool {
+    if s.formula_issues.len() != formula_lines(s).len() {
+        refresh_issues(s);
+    }
+    update_value_fields(s)
+}
+
+/// Why `formula.insertValue` is off: the caret is in a formula.
+pub(super) fn value_insertable(s: &Session) -> Option<&'static str> {
+    if s.math.is_some() {
+        return Some("the caret is in an equation: click in the text where the value goes");
+    }
+    crate::cmd::insert::front_page_off(s)
+}
+
+/// `formula.insertValue`: put a formula variable's value in the text at the caret
+/// (`{"name": string}`), as a field that follows the formulas. The variable need not be defined
+/// yet (the field then shows `[name?]`).
+pub(super) fn insert_value(s: &mut Session, v: &Value) -> CmdResult {
+    let name = v.get("name").and_then(Value::as_str).map(str::trim).unwrap_or("");
+    if name.is_empty() || name.chars().count() > 64 || name.contains(['"', '\\']) || name.chars().any(char::is_control) {
+        return Err(CmdError::Params("name: a formula variable's name".into()));
+    }
+    let props = s.typing_props();
+    let at = delete_selection(s)?;
+    let field =
+        InlineObject::Field { instr: value_field_instr(name), result: no_value(name), locked: false, dirty: false, code: false, form: String::new() };
+    let end = s.doc.insert_object(&at, field, &props)?;
+    s.sel = Selection::caret(end);
+    refresh_value_fields(s);
+    sel_result(s)
 }
 
 /// The formula line being edited, if one is.

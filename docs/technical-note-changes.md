@@ -2133,3 +2133,23 @@ things answer that, at the owner's wish.
   tied to the same values by the tests of sections 103 and 104.
 - What it does not do: the installers are not signed, so a person cannot tell a changed
   installer from the owner's except by its checksum and where it was downloaded.
+
+## 107. A formula variable's value in running text (27 December 2026)
+
+The first step toward problem-sheet templates (`docs/formula-roadmap.md`, "Templat soal"): the
+question of a problem names its numbers, and they follow the formulas.
+
+- **The field.** `DOCVARIABLE "name"`, an ordinary field object, with the value as its result
+  (`formula::VALUE_FIELD`). `formula.insertValue {"name"}` puts one at the caret; the Formula
+  pane's Variables tab has a button for it. It is refused while the caret is in an equation.
+- **Its value** (`formula::update_value_fields`). In the body: the nearest line above that
+  defines the variable or was solved for it, else the first one below, so a question may stand
+  before the formulas that work it out (on the answer page, say). In another story: the last
+  value. A name nothing defines shows `[name?]`. The text is the number as a result is written
+  (`format_value`, with the line's own digits and notation) and the value's unit.
+- **When.** After every calculation that writes results (so within the same undo step as the
+  edit that caused it), when the last formula goes, on insertion, and with Update Fields. A
+  locked field keeps its result.
+- **What it does not do yet.** The file has no document variables, so updating fields in Word
+  replaces the value with Word's error text; Word opening the file shows the saved value.
+  Moving a sentence past a definition changes its value only at the next calculation or update.

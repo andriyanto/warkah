@@ -223,6 +223,8 @@ fn variables(app: &mut WordApp, ui: &mut Ui, o: &FormulaOverview, goto: &mut Opt
     }
     ui.add_space(4.0);
     let needle = q.trim().to_lowercase();
+    let can_insert = app.session.math.is_none();
+    let mut insert: Option<String> = None;
     let mut any = false;
     for v in o.variables.iter().filter(|v| needle.is_empty() || v.name.to_lowercase().contains(&needle)) {
         any = true;
@@ -252,10 +254,21 @@ fn variables(app: &mut WordApp, ui: &mut Ui, o: &FormulaOverview, goto: &mut Opt
         {
             *goto = Some(d.line);
         }
+        // Its value in the sentence at the caret, following the formulas from then on.
+        let label = tl!("Insert value in text");
+        let button = ui.add_enabled(can_insert, egui::Button::new(RichText::new(label).font(regular(11.5))).small());
+        button.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, can_insert, format!("{label}: {}", v.name)));
+        if button.on_hover_text(tl!("Puts this variable's value at the caret. It changes when the formula does.")).clicked() {
+            insert = Some(v.name.clone());
+        }
         ui.separator();
     }
     if !any {
         ui.label(RichText::new(tl!("No variables")).weak());
+    }
+    if let Some(name) = insert {
+        let _ = app.run("formula.insertValue", json!({"name": name}));
+        app.canvas.want_focus = true;
     }
 }
 
@@ -304,6 +317,44 @@ mod tests {
     #[test]
     fn characters_the_interface_font_lacks_are_not_drawn() {
         assert_eq!(drawable("∫ x dx = 2", |c| c != '∫'), "? x dx = 2");
+    }
+
+    /// The Variables tab puts a variable's value in the text at the caret, and not while the
+    /// caret is in a formula.
+    #[test]
+    fn a_variables_value_goes_into_the_text_from_the_pane() {
+        use egui_kittest::kittest::Queryable;
+        let mut a = app();
+        a.run("insert.formula", json!({})).unwrap();
+        a.run("equation.type", json!({"text": "k:=3"})).unwrap();
+        a.run("equation.enter", json!({})).unwrap();
+        a.run("equation.enter", json!({})).unwrap();
+        let mut h = egui_kittest::Harness::builder()
+            .with_size(egui::vec2(320.0, 400.0))
+            .with_context_setup(|ctx| ctx.set_fonts(crate::theme::font_definitions(false, false)))
+            .build_ui_state(
+                |ui, app: &mut WordApp| {
+                    ui.data_mut(|d| d.insert_temp(tab_id(), 1_usize));
+                    body(app, ui);
+                },
+                a,
+            );
+        h.run_steps(2);
+        h.get_by_label("Insert value in text: k").click();
+        h.run_steps(2);
+        let fields = |app: &WordApp| {
+            let paras = app.session.doc.paras_with_objects(warkah_doc::StoryRef::Body);
+            let objects = paras.iter().flat_map(|(_, p)| p.objects.iter());
+            objects
+                .filter_map(|o| if let warkah_doc::InlineObject::Field { result, .. } = o { Some(result.clone()) } else { None })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(fields(h.state()), ["3"]);
+        h.state_mut().run("formula.goto", json!({"line": 0})).unwrap();
+        h.run_steps(2);
+        h.get_by_label("Insert value in text: k").click();
+        h.run_steps(2);
+        assert_eq!(fields(h.state()), ["3"], "off while the caret is in a formula");
     }
 
     #[test]

@@ -477,6 +477,8 @@ pub fn update_fields_in(s: &mut Session, all: bool) -> Result<(), CmdError> {
         }
         para.touch();
     }
+    // The values of formula variables named in the text (`DOCVARIABLE`), in every story.
+    crate::cmd::equation::formula::refresh_value_fields(s);
     if !in_body {
         return Ok(());
     }

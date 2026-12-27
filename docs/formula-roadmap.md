@@ -160,6 +160,39 @@ Urutan ini bisa diubah sesuai kebutuhan.
 4. **Grafik** dari rumus, sebagai gambar di dokumen.
 5. **Teks kondisi:** `if`, perbandingan (`<`, `≥`), dan cek desain seperti "OK" atau "Tidak OK".
 
+## Templat soal (mulai 27 Desember 2026)
+
+Jalur untuk templat soal matematika dan fisika: guru mengganti angka, soal dan kuncinya ikut
+terhitung ulang. Kunci jawaban berada di halaman tersendiri di akhir dokumen.
+
+| Tahap | Isi | Status |
+|---|---|---|
+| T1 | Nilai Formula di dalam kalimat | ✅ |
+| T2 | Panel Isian: masukan dengan batas nilai (rentang, kelipatan, harus bulat) | ⏳ |
+| T3 | Dua templat contoh dari bahan soal pemilik | ⏳ |
+| T4 | Multi-versi (paket A, B, C) dengan kode versi dan lembar kunci | ⏳ |
+| T5 | Pilihan ganda dengan pengecoh dari rumus, urutan diacak | ⏳ |
+
+### T1. Nilai Formula di dalam kalimat ✅
+
+- **Menyisipkan:** panel Formula ▸ Variables ▸ **Insert value in text** menaruh nilai variabel
+  di posisi kursor. Perintahnya `formula.insertValue {"name": …}`. Tombolnya mati selama kursor
+  berada di dalam Formula.
+- **Tampil:** angka dan satuannya seperti hasil Formula, misalnya `2,5 m/s²`, mengikuti
+  pengaturan desimal dan jumlah digit dokumen.
+- **Nilai yang dipakai:** definisi terdekat **di atas** kalimat itu. Bila belum ada di atasnya,
+  dipakai definisi pertama **di bawahnya**, sehingga soal boleh ditulis sebelum Formula yang
+  menghitungnya (misalnya Formula di halaman kunci). Bila satu nama dipakai untuk dua soal dan
+  Formula-nya ada di halaman kunci, beri nama berbeda (`a_1`, `a_2`).
+- **Ikut berubah** setiap kali Formula dihitung ulang, dan saat Update Field (F9). Undo
+  mengembalikan kalimat bersama rumusnya.
+- **Nama yang tidak didefinisikan** tampil sebagai `[nama?]`.
+- **Disimpan di DOCX** sebagai field biasa `DOCVARIABLE "nama"` dengan nilai terakhir sebagai
+  hasilnya, jadi Word menampilkan angka yang sama.
+- **Belum:** Word tidak punya variabel dokumennya, sehingga Update Field **di Word** mengganti
+  angka itu dengan pesan kesalahan. Menuliskan variabel dokumen ke berkas adalah tahap
+  berikutnya (T1b).
+
 ### Persamaan ✅
 
 - **Menulis:** `==` di Formula menjadi `⩵`, misalnya `Va − Vb ⩵ 0`. Baris itu menyatakan kedua sisinya sama; ia tidak mendefinisikan apa pun.
