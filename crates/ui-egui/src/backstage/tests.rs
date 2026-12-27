@@ -1318,3 +1318,32 @@ fn export_offers_the_cover_page_as_a_template_in_the_users_cover_folder() {
     assert!(h.state().notice.as_ref().is_some_and(|(m, _)| m.contains("Mine.docx")));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// File › New lists the problem sheets this build embeds, the search covers them, and a click
+/// makes a new document from one with the Formula pane shown, where its numbers are filled
+/// in. A build without the support folder embeds none and shows no such section.
+#[test]
+fn new_lists_the_problem_sheets_and_opens_one() {
+    assert_eq!(crate::backstage::matching_sheets(" tka ", &["Latihan TKA Fisika", "Kuis"]), ["Latihan TKA Fisika"]);
+    assert_eq!(crate::backstage::matching_sheets("", &["a", "b"]), ["a", "b"]);
+    let sheets = warkah_engine::cmd::sheet_templates::names();
+    let mut h = new_page_harness(None);
+    let Some(first) = sheets.first().copied() else {
+        assert!(h.query_by_label("Problem sheets").is_none());
+        return;
+    };
+    assert!(h.query_by_label("Problem sheets").is_some());
+    for name in &sheets {
+        assert!(h.query_by_label(name).is_some(), "{name}");
+    }
+    let search = h.state().window_id("backstage_template_search");
+    h.ctx.data_mut(|d| d.insert_temp(search, first.to_uppercase()));
+    h.run_steps(3);
+    assert!(h.query_by_label(first).is_some() && h.query_by_label("Report").is_none());
+    h.get_by_label(first).click();
+    h.run_steps(4);
+    let a = h.state();
+    assert!(!a.ui.backstage, "File closes");
+    assert!(!a.session.formula_inputs().is_empty(), "the sheet is the document");
+    assert!(a.session.view.formula_pane, "the Formula pane is shown");
+}

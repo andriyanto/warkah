@@ -38,6 +38,7 @@ pub mod protect;
 pub mod references;
 pub mod review;
 pub mod shape_fill;
+pub mod sheet_templates;
 pub mod smart_art;
 pub mod speech;
 pub mod table;
@@ -103,6 +104,7 @@ pub fn registry() -> Registry {
     v.extend(connectors::specs());
     v.extend(tools::specs());
     v.extend(templates::specs());
+    v.extend(sheet_templates::specs());
     v.extend(user_templates::specs());
     v.extend(presentation::specs());
     v.extend(protect::specs());
