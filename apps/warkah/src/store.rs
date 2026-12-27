@@ -79,4 +79,37 @@ mod tests {
         assert!(!wxs.contains(r#"<Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX""#), "and nothing ticks it beforehand");
         assert!(wxs.contains(r#"Value="LaunchWarkah" Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed""#));
     }
+
+    /// Width, height and bits per pixel of a Windows bitmap file.
+    fn bmp_shape(bytes: &[u8]) -> (u32, u32, u16) {
+        assert_eq!(&bytes[..2], b"BM", "a BMP file");
+        let word = |at: usize| u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap());
+        (word(18), word(22), u16::from_le_bytes(bytes[28..30].try_into().unwrap()))
+    }
+
+    /// The installer's pages carry Warkah's pictures, not WiX's red ones: the panel with the icon
+    /// on the first and last page, the strip on the progress page, and the panel alone on the two
+    /// pages of our own. Each is a 24-bit bitmap of the size its page shows.
+    #[test]
+    fn the_installer_pages_show_the_warkah_panel() {
+        let wxs = include_str!("../../../packaging/windows/warkah.wxs");
+        let policy = include_str!("../../../packaging/windows/install-policy.wxi");
+        assert!(wxs.contains(r#"<WixVariable Id="WixUIDialogBmp" Value="$(sys.SOURCEFILEDIR)art\dialog.bmp" />"#));
+        assert!(wxs.contains(r#"<WixVariable Id="WixUIBannerBmp" Value="$(sys.SOURCEFILEDIR)art\banner.bmp" />"#));
+        assert!(wxs.contains(r#"<Binary Id="WarkahSideBmp" SourceFile="$(sys.SOURCEFILEDIR)art\side.bmp" />"#));
+        let panel = r#"<Control Id="SideArt" Type="Bitmap" X="0" Y="0" Width="120" Height="220" TabSkip="no" Text="WarkahSideBmp" />"#;
+        for (name, page) in [("shortcuts", wxs), ("who it is installed for", policy)] {
+            assert_eq!(page.matches(panel).count(), 1, "the page about {name} has the panel");
+            // Nothing of the page starts under the panel, which is 120 units wide.
+            assert!(
+                !page.contains(r#"Type="Text" X="20""#)
+                    && !page.contains(r#"Type="CheckBox" X="20""#)
+                    && !page.contains(r#"Type="RadioButtonGroup" X="20""#),
+                "{name}"
+            );
+        }
+        assert_eq!(bmp_shape(include_bytes!("../../../packaging/windows/art/dialog.bmp")), (493, 312, 24));
+        assert_eq!(bmp_shape(include_bytes!("../../../packaging/windows/art/banner.bmp")), (493, 58, 24));
+        assert_eq!(bmp_shape(include_bytes!("../../../packaging/windows/art/side.bmp")), (160, 293, 24));
+    }
 }

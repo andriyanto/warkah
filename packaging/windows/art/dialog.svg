@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="493" height="312" viewBox="0 0 493 312">
+  <!-- The first and last page of the Windows installer (WixUIDialogBmp). WiX writes its title and
+       text in black from x = 173 on, so everything right of the panel stays white. -->
+  <rect width="493" height="312" fill="#ffffff"/>
+  <rect width="160" height="312" fill="#22331F"/>
+  <g transform="translate(12,88) scale(0.265625)">
+    <image href="../../../assets/app-icon/warkah.svg" width="512" height="512"/>
+  </g>
+  <line x1="160.5" y1="0" x2="160.5" y2="312" stroke="#0b0b0c" stroke-width="1.2"/>
+  <line x1="163.5" y1="0" x2="163.5" y2="312" stroke="#0b0b0c" stroke-width="0.5"/>
+</svg>

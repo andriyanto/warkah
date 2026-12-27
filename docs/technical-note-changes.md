@@ -2041,3 +2041,22 @@ after every command were read.
   (the `_OLD` constants and their tests), the attribution to WordCraft that its licence asks
   for, the history in this note, and the notice about the lettering of the earlier icon in
   `NOTICE`, which is the owner's to remove.
+
+## 102. The Windows installer's pages carry the Warkah panel (27 December 2026)
+
+At the owner's wish the Windows installer looks like the macOS disk image: a deep green panel
+with the icon at the left, and the page's text on the right.
+
+- `packaging/windows/art/` holds three pictures and the script that draws them
+  (`generate.py`, resvg and Pillow): `dialog.bmp` for the first and last page
+  (`WixUIDialogBmp`), `banner.bmp` for the strip across the progress page (`WixUIBannerBmp`;
+  that page is WiX's and has no room at the left, so the panel is at its right end, small),
+  and `side.bmp`, the panel alone.
+- The two pages the installer adds (who Warkah is installed for, in `install-policy.wxi`, and
+  shortcuts, in `warkah.wxs`) show `side.bmp` at the left and their controls beside it, from 135
+  units on. Their right side keeps the window's own colour: a checkbox or radio button drawn
+  on a white picture shows as a grey box.
+- The pictures are named from the source file's folder (`$(sys.SOURCEFILEDIR)art\…`), so
+  `package.ps1` and the release workflow pass nothing new.
+- Not seen on Windows when this was written: the installer is compiled by the packaging lint's
+  Windows job, and how the pages look is for the owner to check on the next build.

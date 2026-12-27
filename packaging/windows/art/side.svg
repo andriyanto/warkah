@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="160" height="293" viewBox="0 0 160 293">
+  <!-- The panel of dialog.svg alone, for the installer's own two pages (who it is installed for,
+       shortcuts): 120 x 220 dialog units, the same scale as WiX's pages. -->
+  <rect width="160" height="293" fill="#22331F"/>
+  <g transform="translate(12,78.5) scale(0.265625)">
+    <image href="../../../assets/app-icon/warkah.svg" width="512" height="512"/>
+  </g>
+</svg>
