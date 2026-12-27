@@ -98,12 +98,42 @@ mod tests {
             assert!(page.contains(&format!("}}{number}\"")), "the number {number} is the app's");
         }
         assert!(page.contains(&format!("a.n. {}", warkah_ui_egui::support::ACCOUNT_NAME)));
-        // The code starts at 222 dialog units (296 px of 493 over 370 units); the lines beside it,
-        // from 100 units down, end at 217.
+        assert!(page.contains(&format!("}}QRIS a.n. {}\"", warkah_ui_egui::support::QRIS_NAME)), "the name the code pays to");
+        // The code starts at 222 dialog units (296 px of 493 over 370 units); the lines beside it
+        // end at 217.
         let beside = page.lines().filter(|l| l.contains(r#"Id="Support"#)).collect::<Vec<_>>();
         assert_eq!(beside.len(), 6);
         assert!(beside.iter().all(|l| l.contains(r#"X="135""#) && l.contains(r#"Width="82""#)), "{beside:?}");
         assert_eq!(bmp_shape(include_bytes!("../../../packaging/windows/art/exit.bmp")), (493, 312, 24));
+    }
+
+    /// The code on the installer's last page is the one About > Dukungan draws: the squares of
+    /// `art/exit.svg` (3 px each, from 305, 121) are the app's, square for square.
+    #[test]
+    fn the_installer_and_the_app_show_the_same_qris_code() {
+        use warkah_ui_egui::support::{QRIS_SIDE, qris_dark};
+        let svg = include_str!("../../../packaging/windows/art/exit.svg");
+        let path = svg
+            .split(r#"<path id="qris""#)
+            .nth(1)
+            .and_then(|rest| rest.split(" d=\"").nth(1))
+            .and_then(|d| d.split('"').next())
+            .expect("the code's path");
+        let mut dark = vec![[false; QRIS_SIDE]; QRIS_SIDE];
+        // Each run of dark squares is `M<x> <y>h<width>v3h-<width>z`.
+        for run in path.split('M').skip(1) {
+            let (x, rest) = run.split_once(' ').unwrap();
+            let (y, rest) = rest.split_once('h').unwrap();
+            let (width, _) = rest.split_once('v').unwrap();
+            let (x, y, width) = (x.parse::<usize>().unwrap(), y.parse::<usize>().unwrap(), width.parse::<usize>().unwrap());
+            assert!(x >= 305 && y >= 121 && (x - 305) % 3 == 0 && (y - 121) % 3 == 0 && width % 3 == 0, "{run}");
+            dark[(y - 121) / 3][(x - 305) / 3..(x - 305 + width) / 3].fill(true);
+        }
+        for (y, row) in dark.iter().enumerate() {
+            for (x, square) in row.iter().enumerate() {
+                assert_eq!(*square, qris_dark(x, y), "the square at column {x}, row {y}");
+            }
+        }
     }
 
     /// Width, height and bits per pixel of a Windows bitmap file.
