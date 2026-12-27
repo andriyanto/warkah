@@ -2263,3 +2263,19 @@ without a Windows to look at.
   beside it start at 92, each single line 14 units high.
 - The name under the code keeps its place, over the code's own white margin.
 - The test of the page holds the paragraph's room and the code's new place.
+
+## 114. KeyTips on the window that comes forward (27 December 2026)
+
+The owner: with several windows open, closing the one in front showed the KeyTips (the
+letters over the tabs and buttons) on the window behind it, as if Alt had been tapped.
+
+Nobody tapped it. When the app brings a window forward, winit on Windows presses and releases
+Alt itself (`force_window_active`: Windows lets a process take the foreground while a key is
+going down), and the window that gets the keyboard sees a bare Alt tap, which is what shows
+the KeyTips. This is read from the code; it was not reproduced, since no Windows runs here.
+
+- `keytips::focused_just_now`: a window remembers when it last got the keyboard back, and an
+  Alt tap that ends within half a second of that (`FOCUS_GRACE`) shows nothing. A window that
+  has had the keyboard since it was first drawn has no such moment.
+- Test `an_alt_tap_as_the_window_comes_forward_does_not_show_the_key_tips`: the tap with the
+  focus shows nothing, the person's tap two seconds later shows the KeyTips.

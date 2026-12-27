@@ -623,3 +623,45 @@ fn closing_the_backstage_ends_its_keytips() {
     assert!(!h.state().ui.backstage);
     assert_eq!(h.state().session.doc.plain_text(warkah_doc::StoryRef::Body).trim(), "c", "C is typed");
 }
+
+/// A frame at `time` seconds, with the window holding the keyboard or not.
+fn timed_frame(ctx: &egui::Context, app: &mut WordApp, time: f64, focused: bool, events: Vec<egui::Event>) {
+    ctx.run_ui(egui::RawInput { events, time: Some(time), focused, ..Default::default() }, |ui| logic(app, ui.ctx())).drop_without_applying_deltas();
+}
+
+/// Windows: the window behind comes forward when the one in front closes, and winit taps Alt
+/// for it to be allowed to. That tap showed the KeyTips on the window that came forward. A tap
+/// the person makes once the window has been in front for a moment still shows them.
+#[test]
+#[cfg(not(target_os = "macos"))]
+fn an_alt_tap_as_the_window_comes_forward_does_not_show_the_key_tips() {
+    let alt = egui::Modifiers { alt: true, ..Default::default() };
+    let tap = |ctx: &egui::Context, a: &mut WordApp, at: f64| {
+        timed_frame(ctx, a, at, true, vec![egui::Event::ModifiersChanged(alt), key_event(egui::Key::AltLeft, true, alt)]);
+        let up = vec![key_event(egui::Key::AltLeft, false, alt), egui::Event::ModifiersChanged(egui::Modifiers::NONE)];
+        timed_frame(ctx, a, at + 0.02, true, up);
+    };
+    let ctx = egui::Context::default();
+    let mut a = app();
+    timed_frame(&ctx, &mut a, 0.0, true, vec![]);
+    // Another window is in front for a while.
+    timed_frame(&ctx, &mut a, 1.0, false, vec![]);
+    timed_frame(&ctx, &mut a, 5.0, false, vec![]);
+    // It closes; this window comes forward with the tap nobody typed.
+    tap(&ctx, &mut a, 5.02);
+    assert_eq!(a.ui.keytips, Phase::Off, "the tap that brought the window forward");
+    assert!(!a.ui.alt_pressed);
+    // The person's own tap, later.
+    tap(&ctx, &mut a, 7.0);
+    assert_eq!(a.ui.keytips, Phase::Tabs, "the person's tap");
+
+    // The same tap in one frame with the focus, and a window that never lost the keyboard.
+    let (ctx, mut a) = (egui::Context::default(), app());
+    timed_frame(&ctx, &mut a, 0.0, false, vec![]);
+    let both = vec![egui::Event::ModifiersChanged(alt), egui::Event::ModifiersChanged(egui::Modifiers::NONE)];
+    timed_frame(&ctx, &mut a, 0.1, true, both.clone());
+    assert_eq!(a.ui.keytips, Phase::Off, "focus and tap in one frame");
+    let (ctx, mut a) = (egui::Context::default(), app());
+    timed_frame(&ctx, &mut a, 0.0, true, both);
+    assert_eq!(a.ui.keytips, Phase::Tabs, "a window in front from the start");
+}
