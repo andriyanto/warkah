@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/wordku.png" alt="Warkah di Windows dengan tab Home terbuka di atas laporan berbahasa Indonesia yang memuat daftar isi. Panel AI Agent di kanan menampilkan perintah yang diizinkan dan jawaban agen." width="100%">
+  <img src="docs/images/warkah.png" alt="Warkah di Windows dengan tab Home terbuka di atas laporan berbahasa Indonesia yang memuat daftar isi. Panel AI Agent di kanan menampilkan perintah yang diizinkan dan jawaban agen." width="100%">
 </p>
 
 > **Rilis Warkah ada di [andriyanto/warkah-release](https://github.com/andriyanto/warkah-release/releases).**

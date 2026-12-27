@@ -1,29 +1,30 @@
-WordKu
+Warkah
 Copyright (c) 2026 ArtCraft Team and the WordCraft contributors.
-Modifications for WordKu: copyright (c) 2026 andriyanto and the WordKu contributors.
+Modifications for Warkah: copyright (c) 2026 andriyanto and the Warkah contributors.
 
-WordKu is free software: you can redistribute it and/or modify it under the terms of the GNU
+Warkah is free software: you can redistribute it and/or modify it under the terms of the GNU
 General Public License as published by the Free Software Foundation, either version 3 of the
-License, or (at your option) any later version (SPDX: GPL-3.0-or-later). WordKu is distributed
+License, or (at your option) any later version (SPDX: GPL-3.0-or-later). Warkah is distributed
 in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
 of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License in the
 file LICENSE, or <https://www.gnu.org/licenses/>.
 
-WordKu was licensed under the MIT License or the Apache License, Version 2.0, until 24 December
+Warkah (called WordKu then) was licensed under the MIT License or the Apache License, Version 2.0,
+until 24 December
 2026 (version 1.4.0 and earlier); copies received under those terms keep them. The parts that
 come from WordCraft were published by the ArtCraft Team and the WordCraft contributors under the
 MIT License or the Apache License, Version 2.0, at the recipient's option, and are used here
 under the Apache License, Version 2.0, whose terms allow them to be part of a work under the GNU
 General Public License, version 3. Their copyright notice above and both licence texts
-(LICENSE-MIT, LICENSE-APACHE) stay with WordKu, as those licences ask.
+(LICENSE-MIT, LICENSE-APACHE) stay with Warkah, as those licences ask.
 
-WordKu is a modified version of WordCraft (https://github.com/storytold/wordcraft). It is not made,
+Warkah is a modified version of WordCraft (https://github.com/storytold/wordcraft). It is not made,
 sponsored or endorsed by the ArtCraft Team. The ArtCraft name, wordmark and logos are trademarks of
 the ArtCraft Team; as their terms ask of modified versions, they are not included here.
 
 crates/update is a copy of craft-update from craft-libs (https://github.com/storytold/craft-libs,
 commit 1b34eba), copyright (c) 2026 ArtCraft Team and the craft-libs contributors, published under the
-MIT OR Apache-2.0 licence; changed for WordKu, and as changed part of WordKu under its licence.
+MIT OR Apache-2.0 licence; changed for Warkah, and as changed part of Warkah under its licence.
 
 Third-party material
 
@@ -177,7 +178,7 @@ list (author, source, license) is in ATTRIBUTION.md.
     FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
     OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
     DEALINGS IN THE SOFTWARE.
-- Application-drawn UI icons (crates/ui-egui/src/icons.rs) are original work, under WordKu's licence
+- Application-drawn UI icons (crates/ui-egui/src/icons.rs) are original work, under Warkah's licence
   (those drawn for WordCraft were published under MIT OR Apache-2.0);
   the bundled egui font icons have the separate notice below.
 

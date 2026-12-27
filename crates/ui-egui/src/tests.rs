@@ -8337,7 +8337,7 @@ fn recent_list_edits_work_without_a_document() {
 }
 
 /// Two Warkah programs, one system clipboard: a picture or shape copied in one pastes whole in
-/// the other (its copy goes there in WordKu's own format beside the HTML), with Ctrl+V and with
+/// the other (its copy goes there in Warkah's own format beside the HTML), with Ctrl+V and with
 /// the ribbon's Paste; and a program whose own last copy was a picture pastes the other's newer
 /// copy, not its own.
 #[test]

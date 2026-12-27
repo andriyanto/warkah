@@ -1,8 +1,8 @@
-# WordKu's licence
+# Warkah's licence
 
 Status: 24 December 2026.
 
-WordKu is licensed under the **GNU General Public License, version 3 or (at the recipient's
+Warkah is licensed under the **GNU General Public License, version 3 or (at the recipient's
 option) any later version** (SPDX `GPL-3.0-or-later`). The text is in [`LICENSE`](../LICENSE).
 It was `MIT OR Apache-2.0` until 24 December 2026; the owner changed it on that day.
 
@@ -33,10 +33,10 @@ CDLA-Permissive-2.0 (checked with `cargo metadata`). The licence allowlist in `A
 unchanged: it is still what a new dependency or asset must fit. The clean-room rule is unchanged
 too: no code is copied from other products, whatever their licence.
 
-## What the licence asks of people who distribute WordKu
+## What the licence asks of people who distribute Warkah
 
-Whoever gives someone a copy of WordKu, changed or not, gives it under the GPL, with the source
-code or a written offer of it, and with the licence and the notices. Using WordKu, and the
+Whoever gives someone a copy of Warkah, changed or not, gives it under the GPL, with the source
+code or a written offer of it, and with the licence and the notices. Using Warkah, and the
 documents made with it, are not restricted by the licence.
 
 This file describes what was done; it is not legal advice.

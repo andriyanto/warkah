@@ -11,9 +11,9 @@ pub struct App {
     pub tagline: &'static str,
     /// GitHub `owner/repo`. Releases are only ever downloaded from this repository.
     pub repo: &'static str,
-    /// Older names its release assets may carry (Warkah shipped as WordKu until 0.2.1).
+    /// Older names its release assets may carry (Warkah shipped as WordKu until 2.1.0).
     pub former_ids: &'static [&'static str],
-    /// Older display names its installers registered (Warkah's MSI said WordKu until 0.2.1).
+    /// Older display names its installers registered (Warkah's MSI said WordKu until 2.1.0).
     pub former_names: &'static [&'static str],
     /// Its 128 px PNG icon, for the menu entry written beside an AppImage. `None`: no icon.
     pub icon_png: Option<&'static [u8]>,
