@@ -2250,3 +2250,16 @@ What building them showed: a variable's letter must not be a constant's (`e`), a
 an empty paragraph behind that can start a page of its own, and an answer worked backwards
 from a chosen year needs its own number format (section 110). The wording and the numbers are
 this project's own.
+
+## 113. The installer's last page, as it looked on Windows 11 (27 December 2026)
+
+The owner installed the ARM64 build and sent a picture of the last page (section 103). The
+opening paragraph was cut off after three lines ("Saran dan masukan ..."): a line of that
+text is about 15 dialog units there, not the 11 or so assumed when the page was laid out
+without a Windows to look at.
+
+- The paragraph has 60 units (four lines), from 28 units down; the title moves up to make room.
+- The QRIS code in the picture moves 8 px down (it starts 90 units down now), and the lines
+  beside it start at 92, each single line 14 units high.
+- The name under the code keeps its place, over the code's own white margin.
+- The test of the page holds the paragraph's room and the code's new place.

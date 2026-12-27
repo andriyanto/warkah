@@ -104,11 +104,16 @@ mod tests {
         let beside = page.lines().filter(|l| l.contains(r#"Id="Support"#)).collect::<Vec<_>>();
         assert_eq!(beside.len(), 6);
         assert!(beside.iter().all(|l| l.contains(r#"X="135""#) && l.contains(r#"Width="82""#)), "{beside:?}");
+        // The opening paragraph has room for four lines (a line is about 15 units on Windows 11;
+        // with three lines' room its last sentence was cut off), and ends above the code, which
+        // starts 90 units down.
+        assert!(page.contains(r#"<Control Id="About" Type="Text" X="135" Y="28" Width="220" Height="60""#), "four lines' room");
+        assert!(page.contains(r#"<Control Id="QrisName" Type="Text" X="222" Y="220""#), "the name under the code");
         assert_eq!(bmp_shape(include_bytes!("../../../packaging/windows/art/exit.bmp")), (493, 312, 24));
     }
 
     /// The code on the installer's last page is the one About > Dukungan draws: the squares of
-    /// `art/exit.svg` (3 px each, from 305, 121) are the app's, square for square.
+    /// `art/exit.svg` (3 px each, from 305, 129) are the app's, square for square.
     #[test]
     fn the_installer_and_the_app_show_the_same_qris_code() {
         use warkah_ui_egui::support::{QRIS_SIDE, qris_dark};
@@ -126,8 +131,8 @@ mod tests {
             let (y, rest) = rest.split_once('h').unwrap();
             let (width, _) = rest.split_once('v').unwrap();
             let (x, y, width) = (x.parse::<usize>().unwrap(), y.parse::<usize>().unwrap(), width.parse::<usize>().unwrap());
-            assert!(x >= 305 && y >= 121 && (x - 305) % 3 == 0 && (y - 121) % 3 == 0 && width % 3 == 0, "{run}");
-            dark[(y - 121) / 3][(x - 305) / 3..(x - 305 + width) / 3].fill(true);
+            assert!(x >= 305 && y >= 129 && (x - 305) % 3 == 0 && (y - 129) % 3 == 0 && width % 3 == 0, "{run}");
+            dark[(y - 129) / 3][(x - 305) / 3..(x - 305 + width) / 3].fill(true);
         }
         for (y, row) in dark.iter().enumerate() {
             for (x, square) in row.iter().enumerate() {

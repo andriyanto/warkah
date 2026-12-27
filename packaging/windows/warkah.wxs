@@ -56,7 +56,7 @@
       <!-- The last page is our own, in place of WiX's ExitDialog (see InstallUISequence below): the owner's words on what Warkah is and how to support it, in Indonesian
            like About > Dukungan in the app, whose wallets and name these are
            (crates/ui-egui/src/support.rs). The QRIS code is in the picture (art/exit.svg), at
-           the right from 84 to 217 units down, so the text keeps left of, above and below it. After a repair or a removal
+           the right from 90 to 223 units down, so the text keeps left of, above and below it. After a repair or a removal
            the page says only that setup is done, and offers no launch. The box to launch is in
            the strip below the picture: on the picture it would show as a grey box. -->
       <Dialog Id="WarkahExitDlg" Width="370" Height="270" Title="[ProductName] Setup" NoMinimize="yes">
@@ -67,17 +67,19 @@
         <Control Id="LaunchCheckBox" Type="CheckBox" X="135" Y="243" Width="160" Height="17" Property="WARKAHLAUNCHNOW" CheckBoxValue="1" Text="{\CraftScopeText}&amp;Jalankan Warkah sekarang" HideCondition="Installed" />
         <Control Id="Bitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="234" TabSkip="no" Text="WarkahExitBmp" />
         <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
-        <Control Id="Title" Type="Text" X="135" Y="14" Width="220" Height="18" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeTitle}Warkah siap digunakan" HideCondition="Installed" />
-        <Control Id="TitleDone" Type="Text" X="135" Y="14" Width="220" Height="18" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeTitle}Penyiapan Warkah selesai" Hidden="yes" ShowCondition="Installed" />
-        <Control Id="About" Type="Text" X="135" Y="34" Width="220" Height="46" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeText}Terima kasih telah memasang Warkah, pengolah kata modern yang gratis dan tanpa batasan. Warkah tidak mengumpulkan data pribadi Anda. Saran dan masukan Anda sangat kami harapkan." HideCondition="Installed" />
-        <Control Id="SupportTitle" Type="Text" X="135" Y="86" Width="82" Height="12" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeText}Dukung Warkah:" />
-        <Control Id="SupportWallets" Type="Text" X="135" Y="100" Width="82" Height="12" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeText}GoPay / DANA" />
-        <Control Id="SupportNumber" Type="Text" X="135" Y="112" Width="82" Height="12" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeText}085110534589" />
-        <Control Id="SupportName" Type="Text" X="135" Y="124" Width="82" Height="12" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeText}a.n. Andri Yanto" />
-        <Control Id="SupportQris" Type="Text" X="135" Y="142" Width="82" Height="24" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeText}atau pindai kode QRIS di samping." />
-        <Control Id="SupportPledge" Type="Text" X="135" Y="172" Width="82" Height="58" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeText}40% dari setiap dukungan disisihkan untuk pendidikan." />
+        <Control Id="Title" Type="Text" X="135" Y="10" Width="220" Height="16" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeTitle}Warkah siap digunakan" HideCondition="Installed" />
+        <Control Id="TitleDone" Type="Text" X="135" Y="10" Width="220" Height="16" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeTitle}Penyiapan Warkah selesai" Hidden="yes" ShowCondition="Installed" />
+        <!-- Four lines of about 15 units each: seen on Windows 11 (27 December 2026), where three
+             lines' room cut the last sentence off. -->
+        <Control Id="About" Type="Text" X="135" Y="28" Width="220" Height="60" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeText}Terima kasih telah memasang Warkah, pengolah kata modern yang gratis dan tanpa batasan. Warkah tidak mengumpulkan data pribadi Anda. Saran dan masukan Anda sangat kami harapkan." HideCondition="Installed" />
+        <Control Id="SupportTitle" Type="Text" X="135" Y="92" Width="82" Height="14" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeText}Dukung Warkah:" />
+        <Control Id="SupportWallets" Type="Text" X="135" Y="106" Width="82" Height="14" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeText}GoPay / DANA" />
+        <Control Id="SupportNumber" Type="Text" X="135" Y="120" Width="82" Height="14" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeText}085110534589" />
+        <Control Id="SupportName" Type="Text" X="135" Y="134" Width="82" Height="14" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeText}a.n. Andri Yanto" />
+        <Control Id="SupportQris" Type="Text" X="135" Y="151" Width="82" Height="30" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeText}atau pindai kode QRIS di samping." />
+        <Control Id="SupportPledge" Type="Text" X="135" Y="184" Width="82" Height="46" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeText}40% dari setiap dukungan disisihkan untuk pendidikan." />
         <!-- Under the code: the name a payment app shows before the person confirms. -->
-        <Control Id="QrisName" Type="Text" X="222" Y="219" Width="133" Height="12" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeText}QRIS a.n. DeveloperWarkah" />
+        <Control Id="QrisName" Type="Text" X="222" Y="220" Width="133" Height="13" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeText}QRIS a.n. DeveloperWarkah" />
       </Dialog>
       <Dialog Id="DesktopShortcutDlg" Width="370" Height="220" Title="[ProductName] Setup" NoMinimize="yes">
         <Control Id="Title" Type="Text" X="135" Y="15" Width="220" Height="30" Text="{\CraftScopeTitle}Shortcuts" />
