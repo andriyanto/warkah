@@ -168,7 +168,7 @@ terhitung ulang. Kunci jawaban berada di halaman tersendiri di akhir dokumen.
 | Tahap | Isi | Status |
 |---|---|---|
 | T1 | Nilai Formula di dalam kalimat, dan variabel dokumennya untuk Word (T1b) | ✅ |
-| T2 | Panel Isian: masukan dengan batas nilai (rentang, kelipatan, harus bulat) | ⏳ |
+| T2 | Panel Isian: masukan dengan batas nilai dan pemeriksaan antarmasukan | ✅ mesin dan tab Inputs · ⏳ layar untuk penyusun |
 | T3 | Dua templat contoh dari bahan soal pemilik | ⏳ |
 | T4 | Multi-versi (paket A, B, C) dengan kode versi dan lembar kunci | ⏳ |
 | T5 | Pilihan ganda dengan pengecoh dari rumus, urutan diacak | ⏳ |
@@ -194,6 +194,28 @@ terhitung ulang. Kunci jawaban berada di halaman tersendiri di akhir dokumen.
   berbeda di beberapa tempat, Word memakai satu nilai (yang terakhir) untuk semuanya; Warkah
   mengembalikannya saat menghitung ulang. Variabel dokumen lain yang sudah ada di berkas tetap
   utuh.
+
+### T2. Panel Isian ✅ (mesin dan tab Inputs)
+
+- **Masukan** adalah variabel Formula yang didefinisikan dengan angka biasa (`a ≔ 2,5 m/s²`) dan
+  ditandai penyusunnya. Tiap masukan punya label, batas bawah dan atas, kelipatan, dan syarat
+  bilangan bulat, semuanya dalam satuan yang tertulis di definisinya.
+- **Tab Inputs** di panel Formula menampilkan tiap masukan dengan kotak angkanya, satuannya, dan
+  keterangan batasnya. Angka diterima saat kotak ditinggalkan (Enter, Tab, atau klik di tempat
+  lain). Angka di luar batas ditolak, dengan alasannya tertulis di bawah kotak.
+- **Panel membuka tab Inputs sendiri** bila dokumen punya masukan dan kursor tidak berada di
+  dalam Formula. Tab yang dipilih pengguna diingat.
+- **Pemeriksaan** membandingkan satu variabel dengan variabel lain atau dengan angka (`<`, `<=`,
+  `>`, `>=`, `=`, `!=`), atau memastikan nilainya bulat. Yang tidak terpenuhi tampil di bawah
+  daftar masukan dengan pesan penyusunnya. Pemeriksaan boleh memakai variabel hasil hitungan,
+  jadi syarat yang rumit ditulis dulu sebagai Formula, lalu dibandingkan.
+- **Perintah:** `formula.input` (menandai dan mengatur batas, atau `remove`), `formula.setInput`
+  (mengisi), `formula.checks` (mengganti daftar pemeriksaan).
+- **Disimpan** sebagai properti dokumen: `WarkahInput.<nama>` dan `WarkahCheck.<n>`. Berkasnya
+  tetap .docx biasa.
+- **Belum:** layar bagi penyusun untuk menandai masukan dan menulis pemeriksaan (sekarang lewat
+  perintah atau AI Agent), dan penolakan otomatis saat pemeriksaan gagal (sekarang hanya
+  peringatan, karena dua angka sering harus diganti berurutan).
 
 ### Persamaan ✅
 

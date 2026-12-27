@@ -179,7 +179,7 @@ pub(super) fn leave_vertically(s: &mut Session, up: bool) -> Option<CmdResult> {
     Some(made.and_then(|_| sel_result(s)))
 }
 
-fn nodes_at(s: &Session, at: &Pos) -> Option<Arg> {
+pub(super) fn nodes_at(s: &Session, at: &Pos) -> Option<Arg> {
     match s.doc.para_at(at)?.object_at(at.off)? {
         InlineObject::Equation { math, linear, .. } if math.nodes.is_empty() && !linear.is_empty() => Some(warkah_doc::math::parse_linear(linear)),
         InlineObject::Equation { math, .. } => Some(math.nodes.clone()),
