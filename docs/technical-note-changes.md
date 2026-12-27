@@ -2279,3 +2279,21 @@ the KeyTips. This is read from the code; it was not reproduced, since no Windows
   has had the keyboard since it was first drawn has no such moment.
 - Test `an_alt_tap_as_the_window_comes_forward_does_not_show_the_key_tips`: the tap with the
   focus shows nothing, the person's tap two seconds later shows the KeyTips.
+
+## 115. Black lines around the ribbon of a second window (27 December 2026)
+
+The owner's picture of three windows at a 125% display scale: the second and third had a
+dark line above and below the ribbon, the first did not.
+
+The first window is cleared, before the interface is drawn, with the interface's own
+background (`App::clear_color`). A second document's
+window is an immediate viewport, and eframe clears those with transparent black, whatever the
+app asks. At a fractional scale two panels can leave a pixel between them; what shows there is
+the clear colour: the interface's in the first window, black in the others. The cause was
+read from the code and the picture; no Windows runs here to see it.
+
+- `app::paint_window_background`: every window paints its whole area in the interface's
+  background, under everything else, also in the two frames a window waits for its fonts.
+- The copy of eframe (`vendor/egui`, marked `Warkah:`) clears an immediate viewport with the
+  interface's background, with wgpu and with OpenGL, so a window does not open black either.
+- Test `a_window_paints_its_background_under_everything`, at a scale of 1.25.

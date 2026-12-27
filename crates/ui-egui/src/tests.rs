@@ -8406,3 +8406,32 @@ fn a_copied_shape_pastes_into_another_warkah() {
     first.run("edit.paste", json!({"text": OBJECT_TEXT})).unwrap();
     assert_eq!(shape_count(&mut first), 2);
 }
+
+/// Every window paints its own background under everything else. At a display scale of 125%
+/// two panels can leave a pixel between them, and a second document's window, which the
+/// renderer cleared with black, showed black lines there (above and below its ribbon), where
+/// the first window showed the interface's colour.
+#[test]
+fn a_window_paints_its_background_under_everything() {
+    let ctx = egui::Context::default();
+    let mut app = app();
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1000.0, 700.0));
+    let viewport = egui::ViewportInfo { native_pixels_per_point: Some(1.25), ..Default::default() };
+    let mut input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+    input.viewports.insert(egui::ViewportId::ROOT, viewport);
+    let mut out = egui::FullOutput::default();
+    for _ in 0..4 {
+        out = ctx.run_ui(input.clone(), |ui| {
+            app.logic(ui.ctx());
+            app.ui(ui);
+        });
+        out.textures_delta.clear();
+    }
+    assert!((ctx.pixels_per_point() - 1.25).abs() < 1e-6);
+    let fill = ctx.global_style().visuals.panel_fill.to_opaque();
+    let Some(egui::epaint::ClippedShape { shape: egui::Shape::Rect(first), .. }) = out.shapes.first() else {
+        panic!("the first thing painted is not a rectangle: {:?}", out.shapes.first().map(|s| &s.shape));
+    };
+    assert_eq!(first.fill, fill);
+    assert!(first.rect.contains_rect(screen), "{:?}", first.rect);
+}

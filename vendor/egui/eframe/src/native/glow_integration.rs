@@ -1877,7 +1877,13 @@ fn render_immediate_viewport(
     egui_glow::painter::clear(
         painter.borrow().gl(),
         screen_size_in_pixels,
-        [0.0, 0.0, 0.0, 0.0],
+        // Warkah: the interface's own background, not black (see wgpu_integration.rs).
+        egui_ctx
+            .global_style()
+            .visuals
+            .panel_fill
+            .to_opaque()
+            .to_normalized_gamma_f32(),
     );
 
     painter.borrow_mut().paint_and_update_textures(
