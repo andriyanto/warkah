@@ -1297,3 +1297,18 @@ fn a_path_in_a_message_is_isolated_in_a_right_to_left_interface() {
     set_current(Lang::EN);
     assert_eq!(msg, "تعذر فتح \u{2066}C:\\\u{200E}ملفات\\\u{200E}تقرير\u{200E}.docx\u{2069}: \u{2068}bad\u{2069}");
 }
+
+/// A string that names the app is asked for under the name the catalogues know. The AutoSave
+/// option still asked for it as WordKu, so the checkbox was English in every language.
+#[test]
+fn the_autosave_option_names_the_app_as_the_catalogues_do() {
+    let options = include_str!("../options.rs");
+    let key = "AutoSave documents you have saved in Warkah";
+    assert!(options.contains(&format!("tl!(\"{key}\")")), "the option asks for {key:?}");
+    assert!(!options.contains("saved in WordKu"), "no string asks for the earlier name");
+    if !catalogs_embedded() {
+        return;
+    }
+    let de = Lang::from_code("de").unwrap();
+    assert!(has(de, key), "the German catalogue translates it");
+}

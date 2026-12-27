@@ -48,7 +48,7 @@ for s in 16 20 24 32 40 48 64 128 256; do
 done
 (cd "$ROOT" && cargo run -q -p xtask -- ico "$DIR/warkah.ico" "${ICO_PNGS[@]}")
 
-# Windows document icon: what Explorer shows for files that open in WordKu.
+# Windows document icon: what Explorer shows for files that open in Warkah.
 DOC_PNGS=()
 for s in 16 20 24 32 40 48 64 128 256; do
   if [ "$s" -le 32 ]; then src="$DIR/warkah-document-small.svg"; else src="$DIR/warkah-document.svg"; fi
