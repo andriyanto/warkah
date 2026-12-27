@@ -2082,3 +2082,22 @@ At the owner's wish the installer's last page says what Warkah is and how to sup
 - The Microsoft Store's package has no installer pages and is not changed: its policy takes
   no donations this way.
 - Not seen on Windows when this was written, like the pages of section 102.
+
+## 104. The QRIS code in About > Dukungan, the name it pays to, and the owner's pledge (27 December 2026)
+
+At the owner's wish, so that a contribution does not go astray and people know what is done
+with it.
+
+- About > Dukungan draws the QRIS code under the wallets, in code (`support.rs`: `QRIS`, one
+  number a row; `qris_ui` paints whole squares on a white card, in the dark theme too), with
+  the name it pays to, DeveloperWarkah: a payment app shows that name before the person
+  confirms. A screenshot of the page was read back and gave the owner's code.
+- The page states the owner's pledge, in his words: 40% of every contribution is set aside for
+  education, and an account of what was collected comes with every later update. Nothing in the
+  program produces that account; it is the owner's to publish.
+- The installer's last page (section 103) names DeveloperWarkah under the code and says the 40%
+  in one line where "Berapa pun dukungan Anda sangat berarti" was; the code sits 17 units higher
+  to make room, and the text above it is one sentence shorter.
+- A test in `apps/warkah` reads the squares of `packaging/windows/art/exit.svg` and compares
+  them with `support::QRIS`, square for square, so the installer and the app cannot come to
+  show different codes.
