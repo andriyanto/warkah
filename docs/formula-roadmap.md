@@ -24,7 +24,7 @@ Status tahap: ✅ selesai · 🔄 sedang dikerjakan · ⏳ belum dimulai.
 | Panel Formula | Panel samping dengan dua tab: **Blocks** (daftar semua blok Formula di berkas) dan **Variables** (daftar variabel yang terpakai beserta keterangannya). Muncul otomatis saat kursor masuk blok Formula dan tertutup saat keluar; bisa juga dibuka tetap lewat menu View. |
 | Hitung ulang | Saat dipicu, seluruh Formula di dokumen dihitung ulang dalam langkah undo yang sama. Membuka dokumen dan mengganti wilayah juga memicu. |
 | Penanda | Garis coret di tengah baris: merah untuk rumus yang belum lengkap atau salah, jingga untuk rumus yang ambigu (peringatan). Penanda muncul setelah dipicu, tidak saat mengetik, dan tidak ikut tercetak. |
-| Desimal | Mengikuti wilayah (region) yang dipilih di Warkah, atau wilayah sistem kalau belum dipilih. |
+| Desimal | Mengikuti wilayah (region) yang dipilih di Warkah, atau wilayah sistem kalau belum dipilih. Sejak 27 Desember 2026 dokumen mencatat pemisah yang dipakai rumusnya, sehingga dokumen yang ditulis dengan titik tetap terhitung di komputer berpemisah koma (dan sebaliknya): angkanya ditulis ulang mengikuti wilayah saat dibuka. |
 | Angka hasil | Paling banyak 3 angka di belakang koma, tanpa nol di ujung. Angka sangat besar atau kecil ditulis sebagai `1,5·10²⁰`. |
 | Nama variabel | Huruf diikuti huruf/angka adalah satu nama (`ab` bukan a·b). Subskrip termasuk nama (`F₁`). |
 | Di Microsoft Word | Tampil sebagai persamaan biasa dengan hasil terakhir. Hanya Warkah yang menghitung ulang. Penandanya bookmark tersembunyi `_WordKuFormula…`. |

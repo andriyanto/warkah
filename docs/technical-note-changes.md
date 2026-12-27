@@ -2212,3 +2212,26 @@ Trying the owner's sample problems in Formula showed three gaps.
   the function table and the picker: a ratio is reduced by its gcd.
 - **A result in a chosen unit** worked already (`formula.resultUnit`); a test now holds a speed
   from minutes written in m/s.
+
+## 111. A document's formulas survive a region that writes numbers the other way (27 December 2026)
+
+Found while preparing the sample templates: a document whose formulas were written with a
+decimal point did not calculate on a computer whose region uses a decimal comma, and the other
+way round. `a ≔ 2.5` was no number there, every line below it failed, and a value named in the
+text became `[c?]`. Results were rewritten for a new region; what a person had typed was not.
+
+- **The document says which separator its formulas are written with**: `decimal=comma` or
+  `decimal=point` in its `WarkahFormula` property (`FormulaSettings::decimal`). Until the next
+  calculation the formulas are read with that separator, not the region's.
+- **Formulas still follow the region** (the owner's decision, unchanged). A calculation that
+  writes results first brings the document to the region's separator (`sync_decimal`): numbers
+  and argument separators in what a person wrote are rewritten (`1.5` to `1,5`, `f(a, b)` to
+  `f(a; b)`), units and plain text are left, and what stands after an `=` that shows a result
+  is left to the calculation. That happens when a file is opened and when the region is
+  changed, as part of the same step.
+- **A document from before** names no separator. It is taken to be in the region's, as it
+  always was, and says so from its next calculation. One that was in fact written with the
+  other separator can be told so: `formula.settings {"decimal": "point"}`, or "Written with" on
+  the Formula pane's Settings tab.
+- Limits and checks of inputs are numbers in properties, written with a point whatever the
+  region; they need no rewriting.

@@ -89,10 +89,27 @@ fn settings(app: &mut WordApp, ui: &mut Ui) {
             change = Some(json!({"thousands": t}));
         }
         ui.end_row();
+        // Which separator the formulas are written with now. Formulas follow the region; this is
+        // for a document written with the other one before documents said which.
+        ui.label(tl!("Written with"));
+        let written = f.decimal;
+        let name = |d: Option<char>| match d {
+            Some(',') => tl!("Decimal comma (2,5)"),
+            Some(_) => tl!("Decimal point (2.5)"),
+            None => tl!("The region's"),
+        };
+        craft_ui::ComboBox::from_id_salt("formula_decimal").selected_text(name(written)).show_ui(ui, |ui| {
+            for (d, key) in [(',', "comma"), ('.', "point")] {
+                if ui.selectable_label(written == Some(d), name(Some(d))).clicked() && written != Some(d) {
+                    change = Some(json!({"decimal": key}));
+                }
+            }
+        });
+        ui.end_row();
     });
     ui.add_space(8.0);
     ui.label(
-        RichText::new(tl!("For every formula in this document. One formula can write its result its own way from the Result tab beside it.")).weak(),
+        RichText::new(tl!("For every formula in this document. One formula can write its result its own way from the Result tab beside it. Numbers are shown in your region's decimal separator; \"Written with\" is for a document that was written with the other one and no longer calculates.")).weak(),
     );
     if let Some(change) = change {
         let _ = app.run("formula.settings", change);
