@@ -12,6 +12,11 @@ use egui::{RichText, Ui};
 pub const WALLETS: [(&str, &str); 2] = [("GoPay", "085110534589"), ("DANA", "085110534589")];
 /// The name the wallets are in.
 pub const ACCOUNT_NAME: &str = "Andri Yanto";
+/// Where the owner publishes what was contributed and what was set aside for education.
+pub const REPORT_URL: &str = "https://github.com/andriyanto/warkah/blob/main/docs/laporan-dukungan.md";
+/// The owner's word of thanks on the notice that a newer version is out
+/// (`crate::updates_ui`).
+pub const UPDATE_THANKS: &str = "Terima kasih atas kepercayaan Anda terhadap Warkah. Kami sangat mengharapkan dukungan Anda.";
 /// The name the QRIS code pays to, as a payment app shows it before the person confirms.
 pub const QRIS_NAME: &str = "DeveloperWarkah";
 /// How many squares the QRIS code has on a side.
@@ -110,8 +115,8 @@ fn qris_ui(ui: &mut Ui, unit: f32) {
 }
 
 /// The page: what a contribution is for, the wallets with a button that copies each number, the
-/// name they are in, the QRIS code with the name it pays to, and what the owner commits to do
-/// with what is given.
+/// name they are in, the QRIS code with the name it pays to, what the owner commits to do with
+/// what is given, and a link to his account of it.
 pub(crate) fn support_ui(ui: &mut Ui) {
     ui.label(RichText::new(tl!("Dukung pengembangan Warkah")).font(crate::theme::semibold(18.0)));
     ui.add_space(4.0);
@@ -139,7 +144,8 @@ pub(crate) fn support_ui(ui: &mut Ui) {
     ui.add_space(4.0);
     qris_ui(ui, 3.0);
     ui.add_space(8.0);
-    ui.label(tl!("Dalam rangka memajukan pendidikan, Developer Warkah berkomitmen menyisihkan 40% dari setiap dukungan yang diterima untuk kemajuan pendidikan. Laporan keuangan dari dukungan yang terkumpul akan tersedia pada setiap pembaruan aplikasi berikutnya."));
+    ui.label(tl!("Dalam rangka memajukan pendidikan, Developer Warkah berkomitmen menyisihkan 40% dari setiap dukungan yang diterima untuk kemajuan pendidikan, berupa beasiswa, sarana pendukung pendidikan, dan lainnya. Laporan dukungan yang terkumpul dan penyalurannya diterbitkan secara berkala di halaman GitHub Warkah."));
+    ui.hyperlink_to(tl!("Laporan dukungan"), REPORT_URL);
     ui.add_space(8.0);
     ui.label(RichText::new(tl!("Terima kasih atas dukungan Anda.")).weak());
 }
@@ -165,7 +171,8 @@ mod tests {
             "a.n. Andri Yanto",
             "Atau pindai kode QRIS ini, a.n. DeveloperWarkah:",
             "Kode QRIS a.n. DeveloperWarkah",
-            "Dalam rangka memajukan pendidikan, Developer Warkah berkomitmen menyisihkan 40% dari setiap dukungan yang diterima untuk kemajuan pendidikan. Laporan keuangan dari dukungan yang terkumpul akan tersedia pada setiap pembaruan aplikasi berikutnya.",
+            "Dalam rangka memajukan pendidikan, Developer Warkah berkomitmen menyisihkan 40% dari setiap dukungan yang diterima untuk kemajuan pendidikan, berupa beasiswa, sarana pendukung pendidikan, dan lainnya. Laporan dukungan yang terkumpul dan penyalurannya diterbitkan secara berkala di halaman GitHub Warkah.",
+            "Laporan dukungan",
         ] {
             assert!(h.query_by_label(text).is_some(), "{text}");
         }
@@ -177,6 +184,17 @@ mod tests {
             copied |= h.output().platform_output.commands.iter().any(|c| matches!(c, egui::OutputCommand::CopyText(t) if t == "085110534589"));
         }
         assert!(copied, "the number is copied");
+    }
+
+    /// The link to the owner's account names a page this repository has, and the word of thanks
+    /// on the update notice is the owner's.
+    #[test]
+    fn the_report_link_names_a_page_of_this_repository() {
+        let path = super::REPORT_URL.strip_prefix(&format!("{}/blob/main/", crate::REPO_URL)).expect("a page of this repository");
+        let page = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").join(path);
+        let text = std::fs::read_to_string(&page).unwrap_or_else(|e| panic!("{}: {e}", page.display()));
+        assert!(text.contains("40%"), "the page states the pledge");
+        assert_eq!(super::UPDATE_THANKS, "Terima kasih atas kepercayaan Anda terhadap Warkah. Kami sangat mengharapkan dukungan Anda.");
     }
 
     /// The QRIS code is a code a reader can find: its three corner marks are where they belong,
