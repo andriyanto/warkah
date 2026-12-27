@@ -38,8 +38,10 @@
     <SetProperty Id="SAVEDDESKTOPSHORTCUT" Action="CraftLoadOption1U" Value="[CRAFT_OPTION_1_U]" After="CraftLoadOption1M" Sequence="both" Condition="ALLUSERS &lt;&gt; 1" />
 
     <WixVariable Id="WixUILicenseRtf" Value="$(var.LicenseRtf)" />
+    <!-- "Launch Warkah" on the last page is offered unticked, at the owner's wish (27 December
+         2026): WIXUI_EXITDIALOGOPTIONALCHECKBOX is not set here, and the box is ticked only when
+         it is 1. A person who ticks it gets the app started by the Finish button below. -->
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch Warkah" />
-    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
     <Property Id="WixShellExecTarget" Value="[#WarkahExe]" />
     <CustomAction Id="LaunchWarkah" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixShellExec" Impersonate="yes" Return="ignore" />
     <UI>
