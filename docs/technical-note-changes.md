@@ -2297,3 +2297,46 @@ read from the code and the picture; no Windows runs here to see it.
 - The copy of eframe (`vendor/egui`, marked `Warkah:`) clears an immediate viewport with the
   interface's background, with wgpu and with OpenGL, so a window does not open black either.
 - Test `a_window_paints_its_background_under_everything`, at a scale of 1.25.
+
+## 116. Question packets A, B, C from a problem sheet (27 December 2026)
+
+Stage T4 of the problem-sheet work (sections 107 to 112). The owner's choices: all packets in
+one document, the key as a table, the packet's letter in the title and in the footer.
+
+`formula.packets {"count"?, "seed"?, "label"?, "keyTitle"?, "path"?}`
+(`crates/engine/src/cmd/equation/packets.rs`) makes two to ten packets of a sheet and opens
+them as a new document (or saves them to `path`); the sheet is not changed.
+
+- **What a packet is.** The questions' part of the sheet, with the inputs given other
+  numbers and every value in the text turned into plain text. A packet follows no formula:
+  it is what is printed. The questions end at the last page break (or section break, or
+  paragraph that starts a page) before the first formula, since the answers are on a page of
+  their own; a sheet without that break is refused, with the reason.
+- **The numbers.** Packet A keeps the sheet's own. For the others each input with a least and
+  a most value is drawn from its range, in its step (1 for a whole number; about a tenth of
+  the range's size otherwise). A set is taken when the inputs' limits and every check accept
+  it, no formula has an error, and no earlier packet has the same set; 400 sets are tried for
+  a packet before the command says no numbers were found. The draw is SplitMix64 from `seed`,
+  so one seed makes the same packets everywhere; the pane's button gives the time as the seed.
+- **The document.** Each packet is a section that starts on a new page, with its letter after
+  the title (or on a line of its own when the sheet has no Title paragraph) and in a footer of
+  its own, after what the sheet's footer held. The key is the last section, with its own
+  footer: a table with a row for each answer and a column for each packet. The inputs', checks'
+  and answers' properties are left out of it.
+- **The answers.** `formula.answers {"answers": [{"name", "label"?}]}` names the variables
+  that are answers, kept in `WarkahAnswer.<n>` properties (`name|label`; a label is the
+  question's number, by default its place). A sheet that names none gets a row for every
+  variable its answer pages show that is not an input.
+- **The words.** "Packet" and "Answer key", or "Paket" and "Kunci Jawaban" where the region is
+  Indonesian; `label` and `keyTitle` give others.
+- **In the app.** The Formula pane's Inputs tab ends with Question packets: how many, and Make
+  packets, with the reason under it when the sheet can't be made into packets.
+- The two sample sheets (section 112) name their answers, the physics sheet checks that its
+  first answer is a whole number, and the note for the person filling in the numbers is gone
+  from the questions' page, where it would have been printed in every packet.
+
+Tests: `packets_of_the_mathematics_sheet` (sections, footers, page count, the key against each
+packet's own numbers, the same seed twice, saving to a file), `packets_of_the_physics_sheet_
+where_indonesian_is_written`, `packets_need_inputs_a_page_break_and_room_to_draw`, and
+`make_packets_opens_them_or_says_why_not` in the pane. Not done here: opening the packets in
+Microsoft Word.

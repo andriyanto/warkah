@@ -88,7 +88,6 @@ fn write(s: &Session, name: &str) {
 fn mathematics() -> Session {
     let mut s = Session::new(warkah_doc::Document::new());
     heading(&mut s, "Title", "Latihan TKA Matematika");
-    para(&mut s, "Ganti angka soal di panel Formula, tab Inputs. Soal dan kuncinya ikut berubah. Kunci dan pembahasan ada di halaman terakhir.");
     para(
         &mut s,
         "1. Pada sebuah lomba cerdas cermat, jawaban benar bernilai 4, jawaban salah bernilai −2, dan soal yang dilewati bernilai −1. Dari {n} soal, Rani menjawab {d} soal dan {b} di antaranya benar. Berapakah nilai Rani?",
@@ -157,6 +156,7 @@ fn mathematics() -> Session {
             {"left": "f", "op": "whole", "message": "Soal 4: beda umur tidak bulat"}
         ]}),
     );
+    run(&mut s, "formula.answers", json!({"answers": [{"name": "N"}, {"name": "X"}, {"name": "S"}, {"name": "J"}]}));
     s
 }
 
@@ -165,7 +165,6 @@ fn mathematics() -> Session {
 fn physics() -> Session {
     let mut s = Session::new(warkah_doc::Document::new());
     heading(&mut s, "Title", "Latihan TKA Fisika");
-    para(&mut s, "Ganti angka soal di panel Formula, tab Inputs. Soal dan kuncinya ikut berubah. Kunci dan pembahasan ada di halaman terakhir.");
     para(
         &mut s,
         "1. Air panas bersuhu {A} °C dituangkan ke dalam {G} air bersuhu {D} °C. Setelah setimbang, suhu campuran menjadi {E} °C. Berapakah massa air panas yang dituangkan?",
@@ -226,9 +225,11 @@ fn physics() -> Session {
         "formula.checks",
         json!({"checks": [
             {"left": "D", "op": "<", "right": "E", "message": "Soal 1: suhu campuran harus di atas suhu air dingin"},
-            {"left": "E", "op": "<", "right": "A", "message": "Soal 1: suhu campuran harus di bawah suhu air panas"}
+            {"left": "E", "op": "<", "right": "A", "message": "Soal 1: suhu campuran harus di bawah suhu air panas"},
+            {"left": "M", "op": "whole", "message": "Soal 1: massa air panas tidak bulat"}
         ]}),
     );
+    run(&mut s, "formula.answers", json!({"answers": [{"name": "M"}, {"name": "R"}, {"name": "v"}]}));
     s
 }
 
@@ -297,4 +298,153 @@ fn the_sheets_open_in_a_region_with_a_decimal_comma() {
         assert_eq!(s.formula_inputs().len(), sheet.formula_inputs().len());
         assert_eq!(failing(&s), Vec::<String>::new());
     }
+}
+
+/// The answer key of a packets document: its rows, each a list of cell texts.
+fn key_rows(s: &Session) -> Vec<Vec<String>> {
+    let table = s.doc.body.iter().find_map(|b| match &**b {
+        warkah_doc::Block::Table(t) => Some(t),
+        _ => None,
+    });
+    let cell = |c: &warkah_doc::Cell| c.blocks.iter().filter_map(|b| b.as_para()).map(|p| p.text.clone()).collect::<Vec<_>>().join(" ");
+    table.expect("an answer key").rows.iter().map(|r| r.cells.iter().map(cell).collect()).collect()
+}
+
+/// The whole numbers in `text`, in their order.
+fn numbers(text: &str) -> Vec<i64> {
+    text.split(|c: char| !c.is_ascii_digit()).filter(|n| !n.is_empty()).map(|n| n.parse().unwrap()).collect()
+}
+
+/// Packets of the mathematics sheet: three sets of the same questions with other numbers, each
+/// a section with its letter in the title and the footer, the numbers plain text, and one key
+/// whose answers are the ones the packet's own numbers give.
+#[test]
+fn packets_of_the_mathematics_sheet() {
+    let sheet = mathematics();
+    let mut s = mathematics();
+    let id = s.document_id();
+    let made = s.run("formula.packets", &json!({"count": 3, "seed": 7})).unwrap();
+    assert_eq!(made, json!({"packets": 3, "answers": 4}));
+    assert_ne!(s.document_id(), id, "the packets are a new document");
+    assert_eq!(s.undo_depth(), 0);
+
+    // Nothing in it follows a formula any more.
+    assert!(values(&s).is_empty(), "no value fields");
+    assert!(s.formula_inputs().is_empty() && s.formula_checks().is_empty() && s.formula_answers().is_empty());
+    let text = s.doc.plain_text(StoryRef::Body);
+    assert!(!text.contains("Kunci dan Pembahasan"), "the worked answers stay in the sheet");
+    for packet in ["Packet A", "Packet B", "Packet C"] {
+        assert_eq!(text.matches(&format!("Latihan TKA Matematika – {packet}")).count(), 1, "{packet} in a title");
+    }
+    // Each packet is a section with its own footer; the key is the last section.
+    let sections: Vec<u32> = s.doc.body.iter().filter_map(|b| b.as_para()?.section.as_ref()?.footers.default).collect();
+    assert_eq!(sections.len(), 3);
+    let footers: Vec<String> = sections.iter().map(|id| s.doc.plain_text(StoryRef::Part(*id))).collect();
+    assert_eq!(footers, ["Packet A", "Packet B", "Packet C"]);
+    let key_footer = s.doc.last_section.footers.default.expect("the key's own footer");
+    assert_eq!(s.doc.plain_text(StoryRef::Part(key_footer)), "Answer key");
+    assert_eq!(s.layout().pages.len(), 4, "a page for each packet and one for the key");
+
+    let key = key_rows(&s);
+    assert_eq!(key[0], ["No.", "Packet A", "Packet B", "Packet C"]);
+    assert_eq!(key.iter().map(|r| r[0].as_str()).collect::<Vec<_>>(), ["No.", "1", "2", "3", "4"]);
+    // Packet A has the sheet's own numbers.
+    assert_eq!(key.iter().skip(1).map(|r| r[1].as_str()).collect::<Vec<_>>(), ["78", "2032", "48 m", "144"]);
+    // The packets differ, and each answer is the one its packet's numbers give: question 4 is
+    // z people aged from u to w, and their ages add up to z/2 × (u + w).
+    let fourth: Vec<&str> = text.split('\n').filter(|l| l.starts_with("4. Umur")).collect();
+    assert_eq!(fourth.len(), 3);
+    assert!(fourth[0] != fourth[1] && fourth[1] != fourth[2] && fourth[0] != fourth[2], "{fourth:?}");
+    for (k, question) in fourth.iter().enumerate() {
+        let n = numbers(question);
+        let (z, u, w) = (n[1], n[2], n[3]);
+        assert_eq!(key[4][k + 1], (z * (u + w) / 2).to_string(), "{question}");
+        assert!(u < w && (w - u) % (z - 1) == 0, "the sheet's checks hold: {question}");
+    }
+
+    // The same seed makes the same packets; another seed, other ones.
+    let again = |seed: u64| {
+        let mut s = mathematics();
+        s.run("formula.packets", &json!({"count": 3, "seed": seed})).unwrap();
+        s.doc.plain_text(StoryRef::Body)
+    };
+    assert_eq!(again(7), text);
+    assert_ne!(again(8), text);
+
+    // Saved to a file, the sheet stays the open document, unchanged.
+    let dir = std::env::temp_dir().join(format!("warkah-packets-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("packets.docx");
+    let mut s = mathematics();
+    let id = s.document_id();
+    s.run("formula.packets", &json!({"count": 2, "path": path.to_str().unwrap()})).unwrap();
+    assert_eq!(s.document_id(), id);
+    assert!(s.doc == sheet.doc, "the sheet is as it was");
+    let saved = warkah_docx::read(&std::fs::read(&path).unwrap()).unwrap();
+    assert!(saved.plain_text(StoryRef::Body).contains("Packet B"));
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// The physics sheet in a region that writes Indonesian: the packets and the key are named in
+/// it, and the numbers carry their units and a decimal comma.
+#[test]
+fn packets_of_the_physics_sheet_where_indonesian_is_written() {
+    let mut s = physics();
+    s.prefs.region = Some("id-ID".into());
+    s.run("references.updateFields", &json!({})).unwrap();
+    s.run("formula.packets", &json!({"count": 2, "seed": 3})).unwrap();
+    let text = s.doc.plain_text(StoryRef::Body);
+    assert!(text.contains("Latihan TKA Fisika – Paket B") && text.contains("Kunci Jawaban"), "{text}");
+    let key = key_rows(&s);
+    assert_eq!(key[0], ["No.", "Paket A", "Paket B"]);
+    assert_eq!(key.iter().skip(1).map(|r| r[1].as_str()).collect::<Vec<_>>(), ["160 g", "14,421 m", "21,991 m/s"]);
+    assert!(key.iter().skip(1).all(|r| r[2].contains(' ') && !r[2].contains('?')), "{key:?}");
+    assert!(!key[1][2].contains(','), "the sheet's check keeps the mass a whole number: {key:?}");
+    // The labels can be given.
+    let mut s = physics();
+    s.run("formula.packets", &json!({"count": 2, "label": "Set", "keyTitle": "Answers"})).unwrap();
+    assert_eq!(key_rows(&s)[0], ["No.", "Set A", "Set B"]);
+    assert!(s.doc.plain_text(StoryRef::Body).contains("Answers"));
+}
+
+/// What a sheet needs before packets are made of it, and the key of a sheet that names no
+/// answers.
+#[test]
+fn packets_need_inputs_a_page_break_and_room_to_draw() {
+    let mut s = mathematics();
+    assert!(s.run("formula.packets", &json!({"count": 1})).is_err());
+    assert!(s.run("formula.packets", &json!({"count": 11})).is_err());
+    // No answers named: every variable the answer pages show that is not an input.
+    s.run("formula.answers", &json!({"answers": []})).unwrap();
+    s.run("formula.packets", &json!({"count": 2})).unwrap();
+    let key = key_rows(&s);
+    assert_eq!(key.iter().skip(1).map(|r| r[1].as_str()).collect::<Vec<_>>(), ["78", "2032", "48 m", "144", "4"]);
+
+    // Numbers that break a check make no packet A.
+    let mut s = mathematics();
+    run(&mut s, "formula.setInput", json!({"name": "w", "value": 33}));
+    let err = s.run("formula.packets", &json!({})).unwrap_err().to_string();
+    assert!(err.contains("f is a whole number"), "{err}");
+
+    // No inputs; and formulas with no page break before them.
+    let mut s = Session::new(warkah_doc::Document::new());
+    para(&mut s, "Berapakah {y}?");
+    formulas(&mut s, &[("x:=2", None, false), ("y:=x·3", None, false)]);
+    assert!(s.run("formula.packets", &json!({})).unwrap_err().to_string().contains("no inputs"));
+    run(&mut s, "formula.input", json!({"name": "x", "min": 1, "max": 9, "integer": true}));
+    assert!(s.run("formula.packets", &json!({})).unwrap_err().to_string().contains("page of their own"));
+    // An input with one value only has nothing to draw.
+    let mut s = Session::new(warkah_doc::Document::new());
+    para(&mut s, "Berapakah {y}?");
+    run(&mut s, "text.pageBreak", json!({}));
+    para(&mut s, "Jawab: {y}");
+    formulas(&mut s, &[("x:=2", None, false), ("y:=x·3", None, false)]);
+    run(&mut s, "formula.input", json!({"name": "x", "min": 2, "max": 2, "integer": true}));
+    assert!(s.run("formula.packets", &json!({})).unwrap_err().to_string().contains("range to draw from"));
+    run(&mut s, "formula.input", json!({"name": "x", "min": 2, "max": 3, "integer": true}));
+    // Two values make two packets, not three.
+    assert!(s.run("formula.packets", &json!({"count": 3})).unwrap_err().to_string().contains("Packet C"));
+    s.run("formula.packets", &json!({"count": 2})).unwrap();
+    assert_eq!(key_rows(&s), [["No.", "Packet A", "Packet B"], ["1", "6", "9"]]);
+    assert!(s.doc.plain_text(StoryRef::Body).starts_with("Packet A\nBerapakah 6?"), "{:?}", s.doc.plain_text(StoryRef::Body));
 }

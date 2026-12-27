@@ -50,6 +50,11 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("formula.checks", "Formula Checks", "Equation", inputs::checks).params(
             r#"{"checks": [{"left": variable, "op": "<" | "<=" | ">" | ">=" | "=" | "!=" | "whole", "right"?: variable or number, "message"?: string}] (replaces the list)}"#,
         ),
+        CommandSpec::new("formula.answers", "Formula Answers", "Equation", packets::answers)
+            .params(r#"{"answers": [{"name": variable, "label"?: string (the question's number)}] (replaces the list; the rows of the packets' answer key)}"#),
+        CommandSpec::new("formula.packets", "Make Question Packets", "Equation", packets::packets).params(
+            r#"{"count"?: 2-10 (3), "seed"?: n, "label"?: string ("Packet"), "keyTitle"?: string ("Answer key"), "path"?: string (save there instead of opening the packets as a new document)}"#,
+        ),
         CommandSpec::new("formula.goto", "Go to Formula", "Equation", formula::goto).pure().params(r#"{"line": n (from 0, in document order)}"#),
         CommandSpec::new("equation.edit", "Edit Equation", "Equation", edit)
             .pure()
@@ -897,6 +902,7 @@ fn gallery(_: &mut Session, _: &Value) -> CmdResult {
 
 pub mod formula;
 pub mod inputs;
+pub mod packets;
 
 #[cfg(test)]
 mod tests;
