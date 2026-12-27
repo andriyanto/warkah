@@ -195,6 +195,16 @@ terhitung ulang. Kunci jawaban berada di halaman tersendiri di akhir dokumen.
   mengembalikannya saat menghitung ulang. Variabel dokumen lain yang sudah ada di berkas tetap
   utuh.
 
+### Pelengkap Formula dari bahan soal ✅
+
+- **Ribuan per rumus:** satu rumus bisa menulis angkanya tanpa pemisah ribuan (`2030`, sebuah
+  tahun) walau dokumennya memakai pemisah: tab Result ▸ Thousands, atau
+  `formula.format {"thousands": false}`. Nilai di kalimat mengikuti baris definisinya.
+- **`gcd` dan `lcm`** untuk bilangan bulat, misalnya untuk menyederhanakan rasio 12 : 16 menjadi
+  3 : 4.
+- **Satuan hasil** sudah bisa dipilih sebelumnya (`formula.resultUnit`): kecepatan dari waktu
+  dalam menit bisa ditulis dalam m/s. Sekarang ada ujinya.
+
 ### T2. Panel Isian ✅ (mesin dan tab Inputs)
 
 - **Masukan** adalah variabel Formula yang didefinisikan dengan angka biasa (`a ≔ 2,5 m/s²`) dan

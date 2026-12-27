@@ -85,6 +85,8 @@ pub const FUNCTIONS: &[(&str, usize, Option<usize>, &str, &str)] = &[
     ("trunc", 1, Some(1), "Rounding & Values", "the whole part"),
     ("sign", 1, Some(1), "Rounding & Values", "−1, 0 or 1"),
     ("mod", 2, Some(2), "Rounding & Values", "remainder of x divided by y"),
+    ("gcd", 2, None, "Rounding & Values", "greatest common divisor of whole numbers"),
+    ("lcm", 2, None, "Rounding & Values", "least common multiple of whole numbers"),
     ("min", 1, None, "Minimum & Maximum", "the smallest value"),
     ("max", 1, None, "Minimum & Maximum", "the largest value"),
     ("C", 2, Some(2), "Combinatorics", "combinations of k from n"),
@@ -1786,6 +1788,30 @@ impl<'a> Parser<'a> {
             "arsinh" => x.asinh(),
             "arcosh" => x.acosh(),
             "artanh" => x.atanh(),
+            // Whole numbers up to what an f64 holds exactly; a ratio 12 : 16 is 3 : 4 by its gcd.
+            "gcd" | "lcm" => {
+                const EXACT: f64 = 9_007_199_254_740_992.0;
+                let mut all = p.iter().map(|a| whole(*a).ok().filter(|a| *a <= EXACT).map(|a| a as u64));
+                let mut r = all.next().flatten().ok_or(CalcError::NotANumber)?;
+                for a in all {
+                    self.step()?;
+                    let a = a.ok_or(CalcError::NotANumber)?;
+                    let (mut g, mut h) = (r, a);
+                    while h != 0 {
+                        (g, h) = (h, g % h);
+                    }
+                    r = if name == "gcd" {
+                        g
+                    } else {
+                        // lcm(0, 0) is 0.
+                        match r.checked_div(g) {
+                            Some(q) => q.checked_mul(a).filter(|m| (*m as f64) <= EXACT).ok_or(CalcError::NotANumber)?,
+                            None => 0,
+                        }
+                    };
+                }
+                r as f64
+            }
             "C" | "P" => {
                 let (n, k) = (whole(x)?, whole(y.unwrap_or(0.0))?);
                 if k > n {
