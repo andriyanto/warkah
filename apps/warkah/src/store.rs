@@ -127,9 +127,7 @@ mod tests {
             let (width, _) = rest.split_once('v').unwrap();
             let (x, y, width) = (x.parse::<usize>().unwrap(), y.parse::<usize>().unwrap(), width.parse::<usize>().unwrap());
             assert!(x >= 305 && y >= 121 && (x - 305) % 3 == 0 && (y - 121) % 3 == 0 && width % 3 == 0, "{run}");
-            for column in (x - 305) / 3..(x - 305 + width) / 3 {
-                dark[(y - 121) / 3][column] = true;
-            }
+            dark[(y - 121) / 3][(x - 305) / 3..(x - 305 + width) / 3].fill(true);
         }
         for (y, row) in dark.iter().enumerate() {
             for (x, square) in row.iter().enumerate() {
