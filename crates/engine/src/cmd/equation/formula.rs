@@ -509,16 +509,7 @@ fn no_value(name: &str) -> String {
 
 /// The variable a value field names (`DOCVARIABLE "v0"`, or unquoted), if `instr` is one.
 pub(crate) fn value_field_name(instr: &str) -> Option<String> {
-    let instr = instr.trim();
-    if warkah_layout::fields::field_name(instr) != VALUE_FIELD {
-        return None;
-    }
-    let rest = instr.split_once(char::is_whitespace)?.1.trim_start();
-    let name = match rest.strip_prefix('"') {
-        Some(quoted) => quoted.split('"').next().unwrap_or(""),
-        None => rest.split([' ', '\\']).next().unwrap_or(""),
-    };
-    (!name.is_empty()).then(|| name.to_string())
+    warkah_doc::para::doc_variable_name(instr).map(str::to_string)
 }
 
 /// The field code that shows `name`'s value.

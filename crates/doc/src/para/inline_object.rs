@@ -400,6 +400,14 @@ impl InlineObject {
         let sy = if fin(*ch_h) > 0.0 { fin(h) / ch_h } else { 1.0 };
         (sx, sy)
     }
+    /// The document variable a `DOCVARIABLE` field names (`DOCVARIABLE "v0"`, or unquoted) and
+    /// the result it shows; `None` for anything else. A formula variable's value in running text
+    /// is such a field.
+    pub fn doc_variable(&self) -> Option<(&str, &str)> {
+        let InlineObject::Field { instr, result, .. } = self else { return None };
+        doc_variable_name(instr).map(|name| (name, result.as_str()))
+    }
+
     /// A legacy form field's definition (`FORMCHECKBOX`, `FORMTEXT`, `FORMDROPDOWN`), read from
     /// the `w:ffData` it keeps; `None` for anything else.
     pub fn legacy_form(&self) -> Option<crate::legacy_form::LegacyForm> {
@@ -491,4 +499,19 @@ impl InlineObject {
             _ => "",
         }
     }
+}
+
+/// The variable a `DOCVARIABLE` field code names (the word, or quoted text, after the field's
+/// name and before any switch), if `instr` is one.
+pub fn doc_variable_name(instr: &str) -> Option<&str> {
+    let (field, rest) = instr.trim().split_once(char::is_whitespace)?;
+    if !field.eq_ignore_ascii_case("DOCVARIABLE") {
+        return None;
+    }
+    let rest = rest.trim_start();
+    let name = match rest.strip_prefix('"') {
+        Some(quoted) => quoted.split('"').next().unwrap_or(""),
+        None => rest.split([' ', '\\']).next().unwrap_or(""),
+    };
+    (!name.is_empty()).then_some(name)
 }

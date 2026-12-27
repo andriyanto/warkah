@@ -167,7 +167,7 @@ terhitung ulang. Kunci jawaban berada di halaman tersendiri di akhir dokumen.
 
 | Tahap | Isi | Status |
 |---|---|---|
-| T1 | Nilai Formula di dalam kalimat | ✅ |
+| T1 | Nilai Formula di dalam kalimat, dan variabel dokumennya untuk Word (T1b) | ✅ |
 | T2 | Panel Isian: masukan dengan batas nilai (rentang, kelipatan, harus bulat) | ⏳ |
 | T3 | Dua templat contoh dari bahan soal pemilik | ⏳ |
 | T4 | Multi-versi (paket A, B, C) dengan kode versi dan lembar kunci | ⏳ |
@@ -189,9 +189,11 @@ terhitung ulang. Kunci jawaban berada di halaman tersendiri di akhir dokumen.
 - **Nama yang tidak didefinisikan** tampil sebagai `[nama?]`.
 - **Disimpan di DOCX** sebagai field biasa `DOCVARIABLE "nama"` dengan nilai terakhir sebagai
   hasilnya, jadi Word menampilkan angka yang sama.
-- **Belum:** Word tidak punya variabel dokumennya, sehingga Update Field **di Word** mengganti
-  angka itu dengan pesan kesalahan. Menuliskan variabel dokumen ke berkas adalah tahap
-  berikutnya (T1b).
+- **Aman di Word (T1b ✅):** berkas memuat variabel dokumen (`w:docVars`) untuk tiap nilai itu,
+  sehingga Update Field di Word menghasilkan angka yang sama. Bila satu nama dipakai dengan nilai
+  berbeda di beberapa tempat, Word memakai satu nilai (yang terakhir) untuk semuanya; Warkah
+  mengembalikannya saat menghitung ulang. Variabel dokumen lain yang sudah ada di berkas tetap
+  utuh.
 
 ### Persamaan ✅
 

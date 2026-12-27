@@ -104,6 +104,7 @@ pub(super) fn settings_xml(doc: &Document, footnotes: bool, endnotes: bool, temp
     w.val("w:characterSpacingControl", "doNotCompress");
     write_note_settings(&mut w, s, s_notes, footnotes, endnotes);
     write_compatibility_settings(&mut w, doc);
+    write_doc_vars(&mut w, doc);
     if let Some(m) = &s.math {
         math::math_pr(&mut w, m);
     }
@@ -134,6 +135,46 @@ fn write_note_settings(
         }
         w.close(tag);
     }
+}
+
+/// The most document variables written: a document's value fields beyond this keep their saved
+/// results but have no variable behind them.
+const MAX_DOC_VARS: usize = 4096;
+
+/// The variables behind the document's `DOCVARIABLE` fields, each with the result its field
+/// shows (the last field's, when several name one variable): `w:docVars`. Word reads a
+/// `DOCVARIABLE` field's value from here when it updates fields; without the variable it writes
+/// an error where the value was. Warkah's formulas put such fields in the text
+/// (`formula.insertValue`).
+fn doc_vars(doc: &Document) -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = Vec::new();
+    let stories = std::iter::once(warkah_doc::StoryRef::Body).chain(doc.parts.keys().map(|k| warkah_doc::StoryRef::Part(*k)));
+    for story in stories {
+        for (_, para) in doc.paras_with_objects(story) {
+            for (name, result) in para.objects.iter().filter_map(warkah_doc::InlineObject::doc_variable) {
+                if let Some(at) = out.iter().position(|(n, _)| n == name) {
+                    if let Some((_, value)) = out.get_mut(at) {
+                        *value = result.to_string();
+                    }
+                } else if out.len() < MAX_DOC_VARS {
+                    out.push((name.to_string(), result.to_string()));
+                }
+            }
+        }
+    }
+    out
+}
+
+fn write_doc_vars(w: &mut W, doc: &Document) {
+    let vars = doc_vars(doc);
+    if vars.is_empty() {
+        return;
+    }
+    w.open("w:docVars", &[]);
+    for (name, value) in &vars {
+        w.empty("w:docVar", &[("w:name", name), ("w:val", value)]);
+    }
+    w.close("w:docVars");
 }
 
 fn write_compatibility_settings(w: &mut W, doc: &Document) {

@@ -1514,3 +1514,55 @@ fn a_value_field_is_kept_in_docx_with_its_result() {
     again.run("references.updateFields", &json!({})).unwrap();
     assert_eq!(value_fields(&again), ["3"]);
 }
+
+/// The file carries a document variable for each value field, so Word finds the value when it
+/// updates fields; saved again after a change, the variable has the new value and a variable
+/// the file had from elsewhere is still there.
+#[test]
+fn a_value_field_has_its_document_variable_in_the_file() {
+    use std::io::Read;
+    fn settings_xml(bytes: &[u8]) -> String {
+        let mut z = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+        let mut xml = String::new();
+        z.by_name("word/settings.xml").unwrap().read_to_string(&mut xml).unwrap();
+        xml
+    }
+    let mut s = session();
+    block(&mut s, &["k:=3", "j:=k+1"]);
+    s.run("formula.insertValue", &json!({"name": "k"})).unwrap();
+    s.run("formula.insertValue", &json!({"name": "j"})).unwrap();
+    let bytes = warkah_docx::write(&s.doc).unwrap();
+    let xml = settings_xml(&bytes);
+    assert!(xml.contains(r#"<w:docVars><w:docVar w:name="k" w:val="3"/><w:docVar w:name="j" w:val="4"/></w:docVars>"#), "{xml}");
+    // A document without value fields has no list.
+    assert!(!settings_xml(&warkah_docx::write(&session().doc).unwrap()).contains("docVar"));
+    // The file again, with a variable of someone else's in it.
+    let with_other = {
+        let mut z = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).unwrap();
+        let mut out = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        for i in 0..z.len() {
+            let mut f = z.by_index(i).unwrap();
+            let name = f.name().unwrap().to_string();
+            let mut data = Vec::new();
+            f.read_to_end(&mut data).unwrap();
+            if name == "word/settings.xml" {
+                data =
+                    String::from_utf8(data).unwrap().replace("<w:docVars>", r#"<w:docVars><w:docVar w:name="other" w:val="theirs"/>"#).into_bytes();
+            }
+            out.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+            std::io::Write::write_all(&mut out, &data).unwrap();
+        }
+        out.finish().unwrap().into_inner()
+    };
+    let mut again = Session::new(warkah_docx::read(&with_other).unwrap());
+    again.run("formula.goto", &json!({"line": 0})).unwrap();
+    again.run("equation.move", &json!({"dir": "end"})).unwrap();
+    again.run("equation.backspace", &json!({})).unwrap();
+    again.run("equation.type", &json!({"text": "8"})).unwrap();
+    again.run("equation.exit", &json!({})).unwrap();
+    assert_eq!(value_fields(&again), ["8", "9"]);
+    let xml = settings_xml(&warkah_docx::write(&again.doc).unwrap());
+    assert!(xml.contains(r#"<w:docVar w:name="other" w:val="theirs"/>"#), "{xml}");
+    assert!(xml.contains(r#"<w:docVar w:name="k" w:val="8"/>"#) && xml.contains(r#"<w:docVar w:name="j" w:val="9"/>"#), "{xml}");
+    assert_eq!(xml.matches(r#"w:name="k""#).count(), 1, "{xml}");
+}

@@ -2153,3 +2153,22 @@ question of a problem names its numbers, and they follow the formulas.
 - **What it does not do yet.** The file has no document variables, so updating fields in Word
   replaces the value with Word's error text; Word opening the file shows the saved value.
   Moving a sentence past a definition changes its value only at the next calculation or update.
+
+## 108. Document variables for the values in the text (27 December 2026)
+
+Section 107 left one gap: Word, asked to update fields, replaced a formula value in the text
+with an error, because a `DOCVARIABLE` field reads a document variable and the file had none.
+
+- **Written.** `settings_xml` writes `w:docVars` with one `w:docVar` for each variable a
+  `DOCVARIABLE` field of the document names, its value the field's result (the last field's
+  when several name it), at its place in CT_Settings, after `w:compat`. At most 4,096. A
+  document without such fields gets no list.
+- **Merged.** A file's own settings are kept (`settings_merge`), and its own document variables
+  with them: a variable of the same name is replaced, new ones are added at the end, the rest
+  stay byte for byte. Names are compared as text, whatever way each is escaped.
+- **The parser moved.** What reads a `DOCVARIABLE` field's name is in the document model
+  (`warkah_doc::para::doc_variable_name`, `InlineObject::doc_variable`), so the engine and the
+  file writer read it the same way.
+- **What remains.** Word gives every field of one name the same value; a name defined again
+  further down shows its last value everywhere after an update in Word, until Warkah
+  calculates again. Not opened in Word when this was written.
