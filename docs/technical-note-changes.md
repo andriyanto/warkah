@@ -2116,3 +2116,20 @@ The owner's revision of section 104.
   (`support::UPDATE_THANKS`). `StartupPrompt` in `crates/update` has a line for it (`thanks`,
   `with_thanks`), drawn as the app gives it and not while an update installs. The Microsoft
   Store's copy never shows that notice.
+
+## 106. The official downloads and support address are stated, and pinned (27 December 2026)
+
+The source is open, so anyone can build a copy that asks for contributions elsewhere. Three
+things answer that, at the owner's wish.
+
+- The README and `docs/laporan-dukungan.md` say which downloads are the owner's (the releases
+  in andriyanto/warkah-release and the Microsoft Store), where a contribution goes and under
+  which names, and that a payment app shows the receiving name before the person pays. The
+  README also says how to check a download against the release's `SHA256SUMS.txt`, which every
+  release has had.
+- A test, `where_a_contribution_goes_is_pinned`, holds the wallets, the number, both names and
+  a fingerprint of the QRIS code. It does not stop someone who changes the test too; it makes a
+  change impossible to miss in a pull request, and the installer's page and picture are already
+  tied to the same values by the tests of sections 103 and 104.
+- What it does not do: the installers are not signed, so a person cannot tell a changed
+  installer from the owner's except by its checksum and where it was downloaded.

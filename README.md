@@ -168,6 +168,25 @@ mulai aplikasinya dengan `warkah --control 7981`, lalu jalankan
 `warkah-cli mcp --connect 127.0.0.1:7981`. Rinciannya ada di [docs/mcp.md](docs/mcp.md) dan
 [docs/control-protocol.md](docs/control-protocol.md).
 
+## Unduhan dan dukungan resmi
+
+Kode Warkah terbuka, jadi siapa pun bisa membuat salinan yang diubah. Yang resmi hanya ini:
+
+- **Unduhan:** [rilis di andriyanto/warkah-release](https://github.com/andriyanto/warkah-release/releases)
+  dan [Microsoft Store](https://apps.microsoft.com/detail/9PJCKBZF2HKK). Pemasang dari tempat
+  lain bukan dari pengembang Warkah. Cocokkan berkas yang Anda unduh dengan `SHA256SUMS.txt` di
+  halaman rilisnya:
+  - Windows (PowerShell): `Get-FileHash .\warkah-<ver>-windows-x64.msi -Algorithm SHA256`
+  - macOS: `shasum -a 256 warkah-<ver>-macos-universal.dmg`
+  - Linux: `sha256sum -c SHA256SUMS.txt --ignore-missing`
+- **Dukungan sukarela:** hanya ke GoPay atau DANA `085110534589` a.n. **Andri Yanto**, atau kode
+  QRIS a.n. **DeveloperWarkah** yang tampil di **Help ▸ Dukungan**. Aplikasi pembayaran
+  menampilkan nama penerima sebelum Anda membayar: bila namanya lain, batalkan.
+- **Laporan dukungan:** [docs/laporan-dukungan.md](docs/laporan-dukungan.md).
+
+Menemukan salinan Warkah yang meminta dukungan ke alamat lain? Laporkan lewat
+[Issues](https://github.com/andriyanto/warkah/issues).
+
 ## Komunitas
 
 Tombol **Join the community** di Warkah membuka bagian ini.

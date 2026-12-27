@@ -197,6 +197,25 @@ mod tests {
         assert_eq!(super::UPDATE_THANKS, "Terima kasih atas kepercayaan Anda terhadap Warkah. Kami sangat mengharapkan dukungan Anda.");
     }
 
+    /// Where a contribution goes is the owner's alone to change. This pins every part of it: a
+    /// change to a wallet, a number, a name or one square of the QRIS code fails here, so it cannot
+    /// pass unnoticed in a pull request. Whoever changes it on purpose (the owner, with a new
+    /// number or code) changes the expected values below in the same change, and says so.
+    #[test]
+    fn where_a_contribution_goes_is_pinned() {
+        use super::{ACCOUNT_NAME, QRIS, QRIS_NAME, WALLETS};
+        const ASK: &str = "the support address changed: only the owner changes it, on purpose, and the pull request must say so";
+        assert_eq!(WALLETS, [("GoPay", "085110534589"), ("DANA", "085110534589")], "{ASK}");
+        assert_eq!(ACCOUNT_NAME, "Andri Yanto", "{ASK}");
+        assert_eq!(QRIS_NAME, "DeveloperWarkah", "{ASK}");
+        // FNV-1a over the rows, eight bytes each, lowest first.
+        let mut print = 0xcbf2_9ce4_8422_2325_u64;
+        for byte in QRIS.iter().flat_map(|row| row.to_le_bytes()) {
+            print = (print ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
+        }
+        assert_eq!(print, 0xb0bf_69d0_5769_9437, "{ASK}");
+    }
+
     /// The QRIS code is a code a reader can find: its three corner marks are where they belong,
     /// and nothing is dark outside its squares.
     #[test]
