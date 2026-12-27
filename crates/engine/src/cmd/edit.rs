@@ -860,6 +860,11 @@ fn first_text(para: &warkah_doc::para::Paragraph) -> usize {
     para.text.char_indices().find(|(_, c)| *c != warkah_doc::para::OBJ).map_or(para.len(), |(i, _)| i)
 }
 
+/// Where the text of `para` ends: before the markers and objects at its end.
+fn last_text(para: &warkah_doc::para::Paragraph) -> usize {
+    para.text.char_indices().rev().find(|(_, c)| *c != warkah_doc::para::OBJ).map_or(0, |(i, c)| i + c.len_utf8())
+}
+
 fn painter_pick(s: &mut Session) {
     let (a, b) = s.sel.ordered();
     let caret = a == b;
@@ -939,6 +944,20 @@ fn paste_format(s: &mut Session, _: &Value) -> CmdResult {
         let from_start = s.doc.para_at(&a).is_some_and(|p| a.off <= first_text(p));
         if a.path != b.path || from_start {
             s.doc.format_paragraphs(&a, &b, &|p| *p = para.clone())?;
+        }
+        // A paragraph selected from its first letter to its end is painted to its mark as well:
+        // the mark's formatting is what its list number is written in (the "II" of a numbered
+        // heading), and what is typed at its end.
+        for path in s.doc.paths_between(&a, &b) {
+            let p = s.doc.para_mut(a.story, &path)?;
+            let from = if path == a.path { a.off } else { 0 };
+            let to = if path == b.path { b.off } else { p.len() };
+            if from <= first_text(p) && to >= last_text(p) {
+                let mut mark = (*p.mark).clone();
+                paint(&mut mark);
+                p.mark = mark.into();
+                p.touch();
+            }
         }
     }
     if !painter.sticky {

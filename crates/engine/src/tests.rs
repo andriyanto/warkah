@@ -1545,6 +1545,7 @@ fn format_painter_reads_the_first_letter_not_a_bookmark_before_it() {
     assert_eq!(letter_colours(&s, 1), [red]);
     assert_eq!(para_at(&s, 1).props.align, Some(warkah_doc::Align::Center), "a whole paragraph takes the paragraph formatting");
     assert!(s.painter.is_none(), "used up");
+    assert_eq!(para_at(&s, 1).mark.color, red, "and its mark, which its list number is written in");
 
     // Painted onto the letters alone, from the first one: the bookmark before it is not text
     // the selection left out, so the paragraph formatting comes along as well.
@@ -1555,6 +1556,7 @@ fn format_painter_reads_the_first_letter_not_a_bookmark_before_it() {
     run(&mut s, "select.range", json!({"anchor": {"block": 1, "off": from}, "focus": {"block": 1, "off": from + 6}}));
     run(&mut s, "edit.pasteFormat", json!({}));
     assert_eq!(letter_colours(&s, 1), [red, None], "SECOND is painted, HEADING is not");
+    assert_eq!(para_at(&s, 1).mark.color, None, "part of a paragraph leaves its mark alone");
     assert_eq!(para_at(&s, 1).props.align, Some(warkah_doc::Align::Center));
     // A word in the middle takes the character formatting only.
     let from = para_at(&s, 2).text.find("text").unwrap();
