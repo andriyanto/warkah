@@ -2470,3 +2470,17 @@ Tests: `format_painter_reads_the_first_letter_not_a_bookmark_before_it`,
 run through the commands before and after: before, the painted heading lost its colour;
 after, it is black like its source. Update to Match Selection reads the selection the same
 wrong way; that is the next change.
+
+## 123. The Format Painter and a list number (28 December 2026)
+
+The owner, of section 122: painting "I PENDAHULUAN" onto "II DATA PROYEK" made the words black
+and left the "II" blue.
+
+A list number is written in the formatting of its paragraph's mark, and painting selected text
+formatted the selection's characters only. A paragraph whose text is selected whole, from its
+first letter to its last (markers before and after not counting), now has its mark painted
+too, so its number, and what is typed at its end, follow. Part of a paragraph leaves the mark
+alone. A click after picking with the caret alone already painted the mark.
+
+Test: the first of section 122's holds the mark for both cases. On the owner's document the
+page was drawn before and after: the "II" is blue before, black after.
