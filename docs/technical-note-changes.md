@@ -2235,3 +2235,18 @@ text became `[c?]`. Results were rewritten for a new region; what a person had t
   the Formula pane's Settings tab.
 - Limits and checks of inputs are numbers in properties, written with a point whatever the
   region; they need no rewriting.
+
+## 112. Two sample problem sheets, built from commands and checked (27 December 2026)
+
+`crates/engine/tests/it/problem_templates.rs` builds a mathematics sheet of four questions and
+a physics sheet of three, the way an author or the agent would: text with formula values in it,
+formula blocks on a page of answers, the numbers marked as inputs, checks between them. The
+test holds every answer, changes the inputs and holds the answers again, names the checks that
+fail for numbers that make no sense, holds each sheet to two pages, and opens both where
+numbers are written with a decimal comma. With `WARKAH_WRITE_TEMPLATES=<folder>` it writes the
+two .docx files, which is how the copies in andriyanto/warkah-support (`templates/`) are made.
+
+What building them showed: a variable's letter must not be a constant's (`e`), a block leaves
+an empty paragraph behind that can start a page of its own, and an answer worked backwards
+from a chosen year needs its own number format (section 110). The wording and the numbers are
+this project's own.

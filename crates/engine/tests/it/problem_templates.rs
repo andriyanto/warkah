@@ -1,0 +1,300 @@
+//! Two problem sheets built only from commands, the way a template's author (or the agent)
+//! builds one: questions whose numbers are formula values, the numbers marked as inputs with
+//! what each allows, checks between them, and the answers on a page of their own at the end.
+//!
+//! They are the test of the pieces together (values in text, inputs, checks, a formula's own
+//! number format, units), and the source of the two sample templates in warkah-support
+//! (`templates/`): run with `WARKAH_WRITE_TEMPLATES=<folder>` to write the .docx files there.
+//! The wording and the numbers are our own.
+
+use serde_json::{Value, json};
+use warkah_doc::{InlineObject, StoryRef};
+use warkah_engine::Session;
+
+fn run(s: &mut Session, command: &str, params: Value) {
+    s.run(command, &params).unwrap_or_else(|e| panic!("{command} {params}: {e}"));
+}
+
+/// A paragraph: text, with `{name}` for the value of the formula variable `name`.
+fn para(s: &mut Session, text: &str) {
+    let mut rest = text;
+    while let Some(open) = rest.find('{') {
+        let close = rest[open..].find('}').expect("a closing brace") + open;
+        if open > 0 {
+            run(s, "text.insert", json!({"text": &rest[..open]}));
+        }
+        run(s, "formula.insertValue", json!({"name": &rest[open + 1..close]}));
+        rest = &rest[close + 1..];
+    }
+    if !rest.is_empty() {
+        run(s, "text.insert", json!({"text": rest}));
+    }
+    run(s, "text.newParagraph", json!({}));
+}
+
+fn heading(s: &mut Session, style: &str, text: &str) {
+    run(s, "para.style", json!({"style": style}));
+    run(s, "text.insert", json!({"text": text}));
+    run(s, "text.newParagraph", json!({}));
+    run(s, "para.style", json!({"style": "Normal"}));
+}
+
+/// A formula block: each line as typed, with the unit to put after it, and whether the line
+/// writes its number without grouped thousands.
+fn formulas(s: &mut Session, lines: &[(&str, Option<&str>, bool)]) {
+    run(s, "insert.formula", json!({}));
+    for (text, unit, ungrouped) in lines {
+        run(s, "equation.type", json!({"text": text}));
+        if let Some(unit) = unit {
+            run(s, "formula.insertUnit", json!({"unit": unit}));
+        }
+        if *ungrouped {
+            run(s, "formula.format", json!({"thousands": false}));
+        }
+        run(s, "equation.enter", json!({}));
+    }
+    run(s, "equation.enter", json!({}));
+}
+
+/// The results of the document's value fields, in order.
+fn values(s: &Session) -> Vec<String> {
+    let paras = s.doc.paras_with_objects(StoryRef::Body);
+    paras.iter().flat_map(|(_, p)| p.objects.iter()).filter_map(InlineObject::doc_variable).map(|(_, result)| result.to_string()).collect()
+}
+
+/// What the value fields of the variable `name` show (all the same, or the test fails).
+fn shown(s: &Session, name: &str) -> String {
+    let paras = s.doc.paras_with_objects(StoryRef::Body);
+    let mut of_name =
+        paras.iter().flat_map(|(_, p)| p.objects.iter()).filter_map(InlineObject::doc_variable).filter(|(n, _)| *n == name).map(|(_, r)| r);
+    let first = of_name.next().unwrap_or_else(|| panic!("no value field for {name}")).to_string();
+    assert!(of_name.all(|r| r == first), "{name} shows one value everywhere");
+    first
+}
+
+fn failing(s: &Session) -> Vec<String> {
+    s.formula_checks().into_iter().filter(|c| c.holds != Some(true)).map(|c| c.spec.in_words()).collect()
+}
+
+fn write(s: &Session, name: &str) {
+    if let Some(dir) = std::env::var_os("WARKAH_WRITE_TEMPLATES") {
+        let bytes = warkah_docx::write(&s.doc).unwrap();
+        std::fs::write(std::path::Path::new(&dir).join(name), bytes).unwrap();
+    }
+}
+
+/// Mathematics: a score, a linear model worked backwards from its answer, an infinite
+/// geometric path, an arithmetic series.
+fn mathematics() -> Session {
+    let mut s = Session::new(warkah_doc::Document::new());
+    heading(&mut s, "Title", "Latihan TKA Matematika");
+    para(&mut s, "Ganti angka soal di panel Formula, tab Inputs. Soal dan kuncinya ikut berubah. Kunci dan pembahasan ada di halaman terakhir.");
+    para(
+        &mut s,
+        "1. Pada sebuah lomba cerdas cermat, jawaban benar bernilai 4, jawaban salah bernilai −2, dan soal yang dilewati bernilai −1. Dari {n} soal, Rani menjawab {d} soal dan {b} di antaranya benar. Berapakah nilai Rani?",
+    );
+    para(
+        &mut s,
+        "2. Volume sampah sebuah kota dimodelkan dengan V = {c} + {k}(x − 2020), dengan x menyatakan tahun dan V dalam ton per hari. Pada tahun berapakah volume sampah diperkirakan mencapai {V} ton per hari?",
+    );
+    para(
+        &mut s,
+        "3. Sebuah bola dijatuhkan dari ketinggian {h}. Setiap kali memantul, bola mencapai {p}/{q} dari ketinggian sebelumnya. Berapakah panjang seluruh lintasan bola sampai berhenti?",
+    );
+    para(
+        &mut s,
+        "4. Umur {z} orang bersaudara membentuk barisan aritmetika. Yang termuda berumur {u} tahun dan yang tertua {w} tahun. Berapakah jumlah umur mereka?",
+    );
+    run(&mut s, "text.pageBreak", json!({}));
+    heading(&mut s, "Heading 1", "Kunci dan Pembahasan");
+    para(&mut s, "1. Nilai = benar × 4 + salah × (−2) + dilewati × (−1). Nilai Rani adalah {N}.");
+    formulas(&mut s, &[("n:=40", None, false), ("d:=32", None, false), ("b:=25", None, false), ("N:=b·4+(d-b)·(-2)+(n-d)·(-1)", None, false)]);
+    para(&mut s, "2. Dari V = c + k(x − 2020) diperoleh x = 2020 + (V − c)/k. Volume itu tercapai pada tahun {X}.");
+    formulas(
+        &mut s,
+        &[
+            ("c:=120", None, false),
+            ("k:=15", None, false),
+            ("T:=2032", None, true),
+            ("V:=c+k·(T-2020)", None, false),
+            ("X:=2020+(V-c)/k", None, true),
+        ],
+    );
+    para(&mut s, "3. Panjang lintasan = h × (q + p)/(q − p) = {S}.");
+    formulas(&mut s, &[("h:=12", Some("m"), false), ("p:=3", None, false), ("q:=5", None, false), ("S:=h·(q+p)/(q-p)", None, false)]);
+    para(&mut s, "4. Jumlah = banyak suku/2 × (suku pertama + suku terakhir) = {J} tahun, dengan beda umur {f} tahun.");
+    formulas(
+        &mut s,
+        &[("z:=6", None, false), ("u:=14", None, false), ("w:=34", None, false), ("J:=z/2·(u+w)", None, false), ("f:=(w-u)/(z-1)", None, false)],
+    );
+    // The empty paragraph a block leaves behind would start a third page.
+    run(&mut s, "text.backspace", json!({}));
+    for (name, label, min, max, step) in [
+        ("n", "Soal 1: jumlah soal", 10.0, 100.0, Some(5.0)),
+        ("d", "Soal 1: soal yang dijawab", 0.0, 100.0, None),
+        ("b", "Soal 1: jawaban benar", 0.0, 100.0, None),
+        ("c", "Soal 2: volume pada 2020 (ton)", 50.0, 500.0, Some(10.0)),
+        ("k", "Soal 2: kenaikan per tahun (ton)", 5.0, 50.0, Some(5.0)),
+        ("T", "Soal 2: tahun jawaban", 2025.0, 2060.0, None),
+        ("h", "Soal 3: ketinggian awal", 2.0, 60.0, None),
+        ("p", "Soal 3: pembilang rasio", 1.0, 9.0, None),
+        ("q", "Soal 3: penyebut rasio", 2.0, 10.0, None),
+        ("z", "Soal 4: banyak bersaudara", 3.0, 9.0, None),
+        ("u", "Soal 4: umur termuda", 1.0, 40.0, None),
+        ("w", "Soal 4: umur tertua", 5.0, 70.0, None),
+    ] {
+        run(&mut s, "formula.input", json!({"name": name, "label": label, "min": min, "max": max, "step": step, "integer": true}));
+    }
+    run(
+        &mut s,
+        "formula.checks",
+        json!({"checks": [
+            {"left": "b", "op": "<=", "right": "d", "message": "Soal 1: jawaban benar melebihi soal yang dijawab"},
+            {"left": "d", "op": "<=", "right": "n", "message": "Soal 1: soal yang dijawab melebihi jumlah soal"},
+            {"left": "p", "op": "<", "right": "q", "message": "Soal 3: rasio pantulan harus kurang dari 1"},
+            {"left": "S", "op": "whole", "message": "Soal 3: panjang lintasan tidak bulat"},
+            {"left": "u", "op": "<", "right": "w", "message": "Soal 4: umur termuda harus kurang dari umur tertua"},
+            {"left": "f", "op": "whole", "message": "Soal 4: beda umur tidak bulat"}
+        ]}),
+    );
+    s
+}
+
+/// Physics: heat exchanged between two masses of water, a resultant displacement, uniform
+/// circular motion with the time given in minutes.
+fn physics() -> Session {
+    let mut s = Session::new(warkah_doc::Document::new());
+    heading(&mut s, "Title", "Latihan TKA Fisika");
+    para(&mut s, "Ganti angka soal di panel Formula, tab Inputs. Soal dan kuncinya ikut berubah. Kunci dan pembahasan ada di halaman terakhir.");
+    para(
+        &mut s,
+        "1. Air panas bersuhu {A} °C dituangkan ke dalam {G} air bersuhu {D} °C. Setelah setimbang, suhu campuran menjadi {E} °C. Berapakah massa air panas yang dituangkan?",
+    );
+    para(
+        &mut s,
+        "2. Sebuah robot bergerak {a} ke barat, lalu {b} ke utara, kemudian {c} pada arah {g}° dari barat ke utara. Berapakah besar perpindahan robot dari titik awalnya?",
+    );
+    para(
+        &mut s,
+        "3. Sebuah benda bergerak melingkar beraturan dengan jari-jari {r}. Dalam {t} menit benda itu menempuh {k} putaran. Berapakah kelajuan linear benda itu?",
+    );
+    run(&mut s, "text.pageBreak", json!({}));
+    heading(&mut s, "Heading 1", "Kunci dan Pembahasan");
+    para(
+        &mut s,
+        "1. Kalor yang dilepas air panas sama dengan kalor yang diterima air dingin, sehingga massa air panas = massa air dingin × (suhu akhir − suhu dingin)/(suhu panas − suhu akhir) = {M}.",
+    );
+    formulas(
+        &mut s,
+        &[("A:=90", None, false), ("G:=400", Some("g"), false), ("D:=20", None, false), ("E:=40", None, false), ("M:=G·(E-D)/(A-E)", None, false)],
+    );
+    para(&mut s, "2. Komponen ke barat {x} dan ke utara {y}. Besar perpindahan = akar dari jumlah kuadrat keduanya = {R}.");
+    formulas(
+        &mut s,
+        &[
+            ("a:=4", Some("m"), false),
+            ("b:=2", Some("m"), false),
+            ("c:=10", Some("m"), false),
+            ("g:=37", None, false),
+            ("x:=a+c·cos(g)", None, false),
+            ("y:=b+c·sin(g)", None, false),
+            ("R:=√(x^2+y^2)", None, false),
+        ],
+    );
+    para(&mut s, "3. Waktu tempuh {w}. Kelajuan linear = 2π × jari-jari × banyak putaran / waktu = {v}.");
+    formulas(
+        &mut s,
+        &[("r:=14", Some("m"), false), ("t:=2", None, false), ("k:=30", None, false), ("w:=t·60", Some("s"), false), ("v:=2·π·r·k/w", None, false)],
+    );
+    for (name, label, min, max, step) in [
+        ("A", "Soal 1: suhu air panas (°C)", 50.0, 100.0, Some(5.0)),
+        ("G", "Soal 1: massa air dingin", 100.0, 1000.0, Some(50.0)),
+        ("D", "Soal 1: suhu air dingin (°C)", 5.0, 30.0, Some(5.0)),
+        ("E", "Soal 1: suhu campuran (°C)", 20.0, 80.0, Some(5.0)),
+        ("a", "Soal 2: ke barat", 1.0, 20.0, None),
+        ("b", "Soal 2: ke utara", 1.0, 20.0, None),
+        ("c", "Soal 2: lintasan ketiga", 1.0, 20.0, None),
+        ("g", "Soal 2: sudut (°)", 10.0, 80.0, None),
+        ("r", "Soal 3: jari-jari", 1.0, 50.0, None),
+        ("t", "Soal 3: waktu (menit)", 1.0, 10.0, None),
+        ("k", "Soal 3: banyak putaran", 5.0, 120.0, Some(5.0)),
+    ] {
+        run(&mut s, "formula.input", json!({"name": name, "label": label, "min": min, "max": max, "step": step, "integer": true}));
+    }
+    run(
+        &mut s,
+        "formula.checks",
+        json!({"checks": [
+            {"left": "D", "op": "<", "right": "E", "message": "Soal 1: suhu campuran harus di atas suhu air dingin"},
+            {"left": "E", "op": "<", "right": "A", "message": "Soal 1: suhu campuran harus di bawah suhu air panas"}
+        ]}),
+    );
+    s
+}
+
+#[test]
+fn the_mathematics_sheet_follows_its_inputs() {
+    let mut s = mathematics();
+    assert!(s.formula_issues.iter().all(|l| l.issue.is_none()), "{:?}", s.formula_issues.iter().filter(|l| l.issue.is_some()).collect::<Vec<_>>());
+    assert!(!values(&s).iter().any(|v| v.contains('?')), "{:?}", values(&s));
+    assert_eq!(s.layout().pages.len(), 2, "the questions on one page, the answers on the next");
+    let keys = |s: &Session| ["N", "V", "X", "S", "J", "f"].map(|n| shown(s, n));
+    assert_eq!(keys(&s), ["78", "300", "2032", "48 m", "144", "4"]);
+    assert_eq!((shown(&s, "h"), shown(&s, "c")), ("12 m".to_string(), "120".to_string()));
+    assert_eq!(s.formula_inputs().len(), 12);
+    assert!(s.formula_inputs().iter().all(|i| i.issue.is_none()), "{:?}", s.formula_inputs());
+    assert_eq!(failing(&s), Vec::<String>::new());
+    // Other numbers: the questions and the answers follow, and a year stays a year.
+    for (name, value) in [("b", 30), ("k", 20), ("T", 2041), ("h", 20), ("p", 2), ("q", 3), ("z", 5), ("w", 30)] {
+        run(&mut s, "formula.setInput", json!({"name": name, "value": value}));
+    }
+    assert_eq!(keys(&s), ["108", "540", "2041", "100 m", "110", "4"]);
+    assert_eq!(failing(&s), Vec::<String>::new());
+    // Numbers that make no sense together are named.
+    run(&mut s, "formula.setInput", json!({"name": "d", "value": 20}));
+    run(&mut s, "formula.setInput", json!({"name": "w", "value": 33}));
+    assert_eq!(failing(&s), ["b <= d", "f is a whole number"]);
+    assert!(s.run("formula.setInput", &json!({"name": "n", "value": 42})).is_err(), "a multiple of 5");
+    write(&mathematics(), "Latihan TKA Matematika.docx");
+}
+
+#[test]
+fn the_physics_sheet_follows_its_inputs() {
+    let mut s = physics();
+    assert!(s.formula_issues.iter().all(|l| l.issue.is_none()), "{:?}", s.formula_issues.iter().filter(|l| l.issue.is_some()).collect::<Vec<_>>());
+    assert!(!values(&s).iter().any(|v| v.contains('?')), "{:?}", values(&s));
+    assert_eq!(s.layout().pages.len(), 2, "the questions on one page, the answers on the next");
+    let keys = |s: &Session| ["M", "R", "w", "v"].map(|n| shown(s, n));
+    assert_eq!(keys(&s), ["160 g", "14.421 m", "120 s", "21.991 m/s"]);
+    assert_eq!(s.formula_inputs().len(), 11);
+    assert!(s.formula_inputs().iter().all(|i| i.issue.is_none()), "{:?}", s.formula_inputs());
+    assert_eq!(failing(&s), Vec::<String>::new());
+    for (name, value) in [("G", 600), ("E", 45), ("c", 5), ("g", 53), ("t", 4), ("k", 60)] {
+        run(&mut s, "formula.setInput", json!({"name": name, "value": value}));
+    }
+    assert_eq!(keys(&s), ["333.333 g", "9.222 m", "240 s", "21.991 m/s"]);
+    run(&mut s, "formula.setInput", json!({"name": "E", "value": 20}));
+    assert_eq!(failing(&s), ["D < E"]);
+    write(&physics(), "Latihan TKA Fisika.docx");
+}
+
+/// A sheet opened where numbers are written with a comma shows its numbers that way and still
+/// calculates, and keeps its inputs and checks.
+#[test]
+fn the_sheets_open_in_a_region_with_a_decimal_comma() {
+    for sheet in [mathematics(), physics()] {
+        let bytes = warkah_docx::write(&sheet.doc).unwrap();
+        let mut s = Session::new(warkah_doc::Document::new());
+        s.prefs.region = Some("id-ID".into());
+        s.set_document(warkah_docx::read(&bytes).unwrap());
+        s.run("references.updateFields", &json!({})).unwrap();
+        assert!(
+            s.formula_issues.iter().all(|l| l.issue.is_none()),
+            "{:?}",
+            s.formula_issues.iter().filter(|l| l.issue.is_some()).collect::<Vec<_>>()
+        );
+        assert!(!values(&s).iter().any(|v| v.contains('?') || v.contains('.')), "{:?}", values(&s));
+        assert_eq!(s.formula_inputs().len(), sheet.formula_inputs().len());
+        assert_eq!(failing(&s), Vec::<String>::new());
+    }
+}
