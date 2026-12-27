@@ -18,9 +18,9 @@
     <Property Id="ARPHELPLINK" Value="https://github.com/andriyanto/warkah" />
 
     <!-- Installer UI (#198): WixUI_Minimal is welcome + license, progress, then a finish page so
-         people can see the install worked. Its dialogs and bitmaps are WiX's own
+         people can see the install worked. Its dialogs are WiX's own
          (WixToolset.UI.wixext); package.ps1 builds the license RTF from LICENSE,
-         LICENSE-MIT and LICENSE-APACHE. The finish page offers to launch Warkah (ticked by default) through
+         LICENSE-MIT and LICENSE-APACHE. The finish page offers to launch Warkah (unticked) through
          WixShellExec (WixToolset.Util.wixext); silent installs (/qn) never show it. -->
     <!-- Desktop shortcut: a checkbox after the "Who should use Warkah?" page, off for a fresh
          install. An explicit command-line value (DESKTOPSHORTCUT=1 or 0) wins; otherwise the
@@ -38,6 +38,13 @@
     <SetProperty Id="SAVEDDESKTOPSHORTCUT" Action="CraftLoadOption1U" Value="[CRAFT_OPTION_1_U]" After="CraftLoadOption1M" Sequence="both" Condition="ALLUSERS &lt;&gt; 1" />
 
     <WixVariable Id="WixUILicenseRtf" Value="$(var.LicenseRtf)" />
+    <!-- The pictures on the pages (art/, drawn by art/generate.py): a deep green panel with the
+         icon at the left of the first and last page, the same in small at the right of the
+         progress page's strip, and the panel alone on the two pages added here and in
+         install-policy.wxi. They are named from this file's folder, so a build passes nothing. -->
+    <WixVariable Id="WixUIDialogBmp" Value="$(sys.SOURCEFILEDIR)art\dialog.bmp" />
+    <WixVariable Id="WixUIBannerBmp" Value="$(sys.SOURCEFILEDIR)art\banner.bmp" />
+    <Binary Id="WarkahSideBmp" SourceFile="$(sys.SOURCEFILEDIR)art\side.bmp" />
     <!-- "Launch Warkah" on the last page is offered unticked, at the owner's wish (27 December
          2026): WIXUI_EXITDIALOGOPTIONALCHECKBOX is not set here, and the box is ticked only when
          it is 1. A person who ticks it gets the app started by the Finish button below. -->
@@ -48,9 +55,9 @@
       <ui:WixUI Id="WixUI_Minimal" />
       <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchWarkah" Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" />
       <Dialog Id="DesktopShortcutDlg" Width="370" Height="220" Title="[ProductName] Setup" NoMinimize="yes">
-        <Control Id="Title" Type="Text" X="20" Y="15" Width="330" Height="30" Text="{\CraftScopeTitle}Shortcuts" />
-        <Control Id="Info" Type="Text" X="20" Y="50" Width="330" Height="30" Text="{\CraftScopeText}Warkah is always added to the Start menu. It can go on the desktop too." />
-        <Control Id="DesktopShortcutCheckbox" Type="CheckBox" X="20" Y="88" Width="330" Height="18" Property="DesktopShortcutChoice" CheckBoxValue="1" Text="{\CraftScopeText}Create a &amp;desktop shortcut" />
+        <Control Id="Title" Type="Text" X="135" Y="15" Width="220" Height="30" Text="{\CraftScopeTitle}Shortcuts" />
+        <Control Id="Info" Type="Text" X="135" Y="50" Width="220" Height="40" Text="{\CraftScopeText}Warkah is always added to the Start menu. It can go on the desktop too." />
+        <Control Id="DesktopShortcutCheckbox" Type="CheckBox" X="135" Y="98" Width="220" Height="18" Property="DesktopShortcutChoice" CheckBoxValue="1" Text="{\CraftScopeText}Create a &amp;desktop shortcut" />
         <Control Id="Next" Type="PushButton" X="214" Y="182" Width="66" Height="20" Default="yes" Text="Next">
           <!-- An unchecked checkbox clears its property. Publish an explicit zero so the
                elevated execute sequence receives an unambiguous opt-out. -->
@@ -59,6 +66,8 @@
           <Publish Event="EndDialog" Value="Return" Order="3" />
         </Control>
         <Control Id="Cancel" Type="PushButton" X="290" Y="182" Width="60" Height="20" Cancel="yes" Text="Cancel"><Publish Event="EndDialog" Value="Exit" /></Control>
+        <!-- The panel at the left, as on WiX's pages. Last, so the page still opens on its first control. -->
+        <Control Id="SideArt" Type="Bitmap" X="0" Y="0" Width="120" Height="220" TabSkip="no" Text="WarkahSideBmp" />
       </Dialog>
     </UI>
     <InstallUISequence>

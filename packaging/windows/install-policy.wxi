@@ -45,12 +45,12 @@
     <TextStyle Id="CraftScopeText" FaceName="Segoe UI" Size="9" />
     <TextStyle Id="CraftScopeTitle" FaceName="Segoe UI" Size="12" Bold="yes" />
     <Dialog Id="CraftScopeDlg" Width="370" Height="220" Title="[ProductName] Setup" NoMinimize="yes">
-      <Control Id="Title" Type="Text" X="20" Y="15" Width="330" Height="30" Text="{\CraftScopeTitle}Who should use [ProductName]?" />
-      <Control Id="Info" Type="Text" X="20" Y="50" Width="330" Height="30" Text="{\CraftScopeText}An update keeps the existing folder. New copies use the Produktivitas folder under Programs." />
-      <Control Id="Scope" Type="RadioButtonGroup" X="20" Y="88" Width="330" Height="60" Property="CRAFT_SCOPE">
+      <Control Id="Title" Type="Text" X="135" Y="15" Width="220" Height="30" Text="{\CraftScopeTitle}Who should use [ProductName]?" />
+      <Control Id="Info" Type="Text" X="135" Y="50" Width="220" Height="40" Text="{\CraftScopeText}An update keeps the existing folder. New copies use the Produktivitas folder under Programs." />
+      <Control Id="Scope" Type="RadioButtonGroup" X="135" Y="98" Width="220" Height="60" Property="CRAFT_SCOPE">
         <RadioButtonGroup Property="CRAFT_SCOPE">
-          <RadioButton Value="user" X="0" Y="0" Width="330" Height="20" Text="Only for me (no administrator permission needed)" />
-          <RadioButton Value="machine" X="0" Y="30" Width="330" Height="20" Text="Everyone on this computer (asks an administrator)" />
+          <RadioButton Value="user" X="0" Y="0" Width="220" Height="20" Text="Only for me (no administrator permission needed)" />
+          <RadioButton Value="machine" X="0" Y="30" Width="220" Height="20" Text="Everyone on this computer (asks an administrator)" />
         </RadioButtonGroup>
       </Control>
       <Control Id="Next" Type="PushButton" X="214" Y="182" Width="66" Height="20" Default="yes" Text="Next">
@@ -61,6 +61,8 @@
         <Publish Event="EndDialog" Value="Return" Order="5" />
       </Control>
       <Control Id="Cancel" Type="PushButton" X="290" Y="182" Width="60" Height="20" Cancel="yes" Text="Cancel"><Publish Event="EndDialog" Value="Exit" /></Control>
+      <!-- The panel at the left, as on WiX's pages (the picture is named in warkah.wxs). Last, so the page still opens on its first control. -->
+      <Control Id="SideArt" Type="Bitmap" X="0" Y="0" Width="120" Height="220" TabSkip="no" Text="WarkahSideBmp" />
     </Dialog>
   </UI>
   <InstallUISequence>
