@@ -607,6 +607,21 @@ fn value_text(v: &warkah_doc::math_calc::Value, options: &warkah_doc::math_calc:
     if unit.is_empty() { number } else { format!("{number} {unit}") }
 }
 
+/// The variable `name`'s last value as a value field writes it (its line's own number format),
+/// from the last calculation; `None` when nothing defines it.
+pub(super) fn variable_text(s: &Session, name: &str) -> Option<String> {
+    let lines = formula_lines(s);
+    if s.formula_issues.len() != lines.len() {
+        return None;
+    }
+    let base = calc_options(s);
+    lines.iter().zip(&s.formula_issues).rev().find_map(|(at, line)| {
+        let own = line.defines.as_deref().filter(|n| *n == name).and(line.value.as_ref());
+        let v = own.or_else(|| line.solved.iter().find(|(n, _)| n == name).map(|(_, v)| v))?;
+        Some(value_text(v, &with_format(base, format_at(s, at))))
+    })
+}
+
 /// Writes every value field's result from the last calculation ([`Session::formula_issues`]).
 /// In the body a field shows the value its variable has at that place: from the nearest line
 /// above that defines it (or was solved for it), else from the first one below, so a question

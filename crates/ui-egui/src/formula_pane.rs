@@ -260,32 +260,39 @@ fn inputs(app: &mut WordApp, ui: &mut Ui) {
         return;
     }
     let mut commit: Option<(String, String)> = None;
+    let mut make: Option<usize> = None;
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
         ui.set_width(ui.available_width());
         for input in &list {
             input_row(app, ui, input, &mut commit);
             ui.add_space(6.0);
         }
-        if checks.is_empty() {
-            return;
+        if !checks.is_empty() {
+            ui.separator();
+            let failing: Vec<_> = checks.iter().filter(|c| c.holds == Some(false)).collect();
+            let unknown = checks.iter().filter(|c| c.holds.is_none()).count();
+            for c in &failing {
+                let text = if c.spec.message.is_empty() {
+                    fmt(tl!("Does not hold: {check}"), &[("check", &c.spec.in_words())])
+                } else {
+                    c.spec.message.clone()
+                };
+                ui.label(RichText::new(text).font(regular(12.0)).color(t.orange));
+            }
+            if unknown > 0 {
+                ui.label(
+                    RichText::new(crate::i18n::tn(unknown as u64, "{n} check has no value to check", "{n} checks have no value to check"))
+                        .font(regular(11.5))
+                        .color(t.text_dim),
+                );
+            }
+            if failing.is_empty() && unknown == 0 {
+                ui.label(RichText::new(tl!("These numbers pass every check.")).font(regular(12.0)).color(t.text_dim));
+            }
         }
-        ui.separator();
-        let failing: Vec<_> = checks.iter().filter(|c| c.holds == Some(false)).collect();
-        let unknown = checks.iter().filter(|c| c.holds.is_none()).count();
-        for c in &failing {
-            let text =
-                if c.spec.message.is_empty() { fmt(tl!("Does not hold: {check}"), &[("check", &c.spec.in_words())]) } else { c.spec.message.clone() };
-            ui.label(RichText::new(text).font(regular(12.0)).color(t.orange));
-        }
-        if unknown > 0 {
-            ui.label(
-                RichText::new(crate::i18n::tn(unknown as u64, "{n} check has no value to check", "{n} checks have no value to check"))
-                    .font(regular(11.5))
-                    .color(t.text_dim),
-            );
-        }
-        if failing.is_empty() && unknown == 0 {
-            ui.label(RichText::new(tl!("These numbers pass every check.")).font(regular(12.0)).color(t.text_dim));
+        if !list.is_empty() {
+            ui.separator();
+            packets_row(ui, &mut make);
         }
     });
     if let Some((name, typed)) = commit {
@@ -296,6 +303,53 @@ fn inputs(app: &mut WordApp, ui: &mut Ui) {
                 d.insert_temp(input_error_id(&name), why);
             }
         });
+    }
+    if let Some(count) = make {
+        // The packets open as a new document: this window's document changes with the command.
+        let outcome = make_packets(app, count, crate::clock::now_ms() as u64);
+        ui.data_mut(|d| match outcome {
+            Ok(()) => d.remove::<String>(packets_error_id()),
+            Err(why) => {
+                d.insert_temp(packets_error_id(), why);
+            }
+        });
+    }
+}
+
+fn packets_count_id() -> egui::Id {
+    egui::Id::unique("formula_packets_count")
+}
+
+fn packets_error_id() -> egui::Id {
+    egui::Id::unique("formula_packets_error")
+}
+
+/// Makes `count` packets of the sheet (`formula.packets`): the same questions with other
+/// numbers, and one answer key, as a new document.
+fn make_packets(app: &mut WordApp, count: usize, seed: u64) -> Result<(), String> {
+    app.run("formula.packets", json!({"count": count, "seed": seed})).map(|_| ()).map_err(|e| e.to_string())
+}
+
+/// Question packets: how many, and the button that makes them.
+fn packets_row(ui: &mut Ui, make: &mut Option<usize>) {
+    let t = Tokens::get(ui.ctx());
+    ui.label(RichText::new(tl!("Question packets")).font(semibold(12.0)).color(t.text));
+    ui.label(
+        RichText::new(tl!("The same questions with other numbers the inputs allow, and one answer key, as a new document."))
+            .font(regular(11.5))
+            .color(t.text_dim),
+    );
+    let mut count = ui.data(|d| d.get_temp::<usize>(packets_count_id())).unwrap_or(3);
+    ui.horizontal(|ui| {
+        let most = warkah_engine::cmd::equation::packets::MAX_PACKETS;
+        ui.add(egui::DragValue::new(&mut count).range(2..=most)).on_hover_text(tl!("How many packets"));
+        if ui.button(tl!("Make packets")).clicked() {
+            *make = Some(count);
+        }
+    });
+    ui.data_mut(|d| d.insert_temp(packets_count_id(), count));
+    if let Some(why) = ui.data(|d| d.get_temp::<String>(packets_error_id())) {
+        ui.label(RichText::new(why).font(regular(12.0)).color(t.orange));
     }
 }
 
@@ -558,6 +612,38 @@ mod tests {
         h.state_mut().run("formula.setInput", json!({"name": "d", "value": 40})).unwrap();
         h.run_steps(2);
         assert!(h.query_by_label("These numbers pass every check.").is_some());
+        assert!(h.query_by_label("Make packets").is_some());
+    }
+
+    /// Make packets opens the packets as a new document, and says why when it can't: this
+    /// sheet's answers are not on a page of their own.
+    #[test]
+    fn make_packets_opens_them_or_says_why_not() {
+        let mut a = app();
+        a.run("text.insert", json!({"text": "How much is it?"})).unwrap();
+        a.run("text.newParagraph", json!({})).unwrap();
+        let formulas = |a: &mut WordApp| {
+            a.run("insert.formula", json!({})).unwrap();
+            for line in ["b:=3", "N:=b·4"] {
+                a.run("equation.type", json!({"text": line})).unwrap();
+                a.run("equation.enter", json!({})).unwrap();
+            }
+            a.run("equation.enter", json!({})).unwrap();
+            a.run("formula.input", json!({"name": "b", "min": 1, "max": 9, "integer": true})).unwrap();
+            a.run("formula.answers", json!({"answers": ["N"]})).unwrap();
+        };
+        formulas(&mut a);
+        assert!(make_packets(&mut a, 2, 1).unwrap_err().contains("page of their own"));
+        let mut a = app();
+        a.run("text.insert", json!({"text": "How much is it?"})).unwrap();
+        a.run("text.pageBreak", json!({})).unwrap();
+        a.run("text.newParagraph", json!({})).unwrap();
+        formulas(&mut a);
+        let sheet = a.session.document_id();
+        assert_eq!(make_packets(&mut a, 2, 1), Ok(()));
+        assert_ne!(a.session.document_id(), sheet);
+        let text = a.session.doc.plain_text(warkah_doc::StoryRef::Body);
+        assert!(text.contains("Packet A") && text.contains("Packet B") && text.contains("Answer key"), "{text}");
     }
 
     #[test]
