@@ -1681,3 +1681,50 @@ fn checks_compare_the_documents_values() {
     assert!(s.run("formula.checks", &json!({"checks": [{"left": "b", "op": "~", "right": "d"}]})).is_err());
     assert!(s.run("formula.checks", &json!({"checks": [{"left": "b", "op": "<"}]})).is_err());
 }
+
+/// Whole-number helpers for ratios, and a formula that writes its number without grouped
+/// thousands (a year), also where the text names its value.
+#[test]
+fn gcd_lcm_and_a_number_without_grouped_thousands() {
+    let mut s = session();
+    block(&mut s, &["g:=gcd(12,16)", "g=", "l:=lcm(4,6,10)", "l=", "x:=4060/2", "x=", "e:=gcd(2.5,5)"]);
+    let text = |s: &Session, i: usize| s.formula_overview().blocks[0][i].text.clone();
+    assert_eq!((text(&s, 1).as_str(), text(&s, 3).as_str(), text(&s, 5).as_str()), ("g = 4", "l = 60", "x = 2,030"));
+    assert!(s.formula_issues[6].issue.is_some(), "not whole numbers");
+    s.run("formula.insertValue", &json!({"name": "x"})).unwrap();
+    assert_eq!(value_fields(&s), ["2,030"]);
+    // The result line and the definition each write their own way.
+    s.run("formula.goto", &json!({"line": 5})).unwrap();
+    s.run("formula.format", &json!({"thousands": false})).unwrap();
+    assert_eq!(text(&s, 5), "x = 2030");
+    assert_eq!(value_fields(&s), ["2,030"], "the text follows the definition's line");
+    s.run("formula.goto", &json!({"line": 4})).unwrap();
+    s.run("formula.format", &json!({"thousands": false})).unwrap();
+    s.run("equation.exit", &json!({})).unwrap();
+    s.run("references.updateFields", &json!({})).unwrap();
+    assert_eq!(value_fields(&s), ["2030"]);
+    s.run("formula.goto", &json!({"line": 5})).unwrap();
+    s.run("formula.format", &json!({"thousands": null})).unwrap();
+    assert_eq!(text(&s, 5), "x = 2,030", "the document's again");
+    assert!(s.run("formula.format", &json!({"thousands": "no"})).is_err());
+}
+
+/// A speed worked out from a time in minutes can be written in m/s: the result's unit is the
+/// person's to choose.
+#[test]
+fn a_result_is_written_in_the_unit_chosen_for_it() {
+    let mut s = session();
+    s.run("insert.formula", &json!({})).unwrap();
+    for (text, unit) in [("r:=12", Some("m")), ("t:=4", Some("min")), ("v:=2·π·r·32/t", None), ("v=", None)] {
+        s.run("equation.type", &json!({"text": text})).unwrap();
+        if let Some(u) = unit {
+            s.run("formula.insertUnit", &json!({"unit": u})).unwrap();
+        }
+        s.run("equation.enter", &json!({})).unwrap();
+    }
+    s.run("equation.enter", &json!({})).unwrap();
+    assert_eq!(s.formula_overview().blocks[0][3].text, "v = 603.186 m/min");
+    s.run("formula.goto", &json!({"line": 3})).unwrap();
+    s.run("formula.resultUnit", &json!({"unit": "m/s"})).unwrap();
+    assert_eq!(s.formula_overview().blocks[0][3].text, "v = 10.053 m/s");
+}

@@ -139,7 +139,7 @@ fn units_and_a_chosen_result_unit_survive_save_and_open() {
 #[test]
 fn a_formulas_own_result_settings_survive_save_and_open() {
     use warkah_doc::math::{FormulaFormat, MNode, MRun, Notation};
-    let format = FormulaFormat { digits: Some(2), notation: Some(Notation::Engineering) };
+    let format = FormulaFormat { digits: Some(2), notation: Some(Notation::Engineering), thousands: Some(false) };
     let mut p = Paragraph::with_text("", CharProps::default());
     let math = Math { formula: true, nodes: vec![MNode::Run(MRun::new("a=1"))], format, ..Default::default() };
     p.insert_object(0, InlineObject::Equation { linear: "a=1".into(), display: true, math }, &CharProps::default()).unwrap();

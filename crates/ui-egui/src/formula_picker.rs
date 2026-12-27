@@ -52,7 +52,7 @@ const UNITS: u8 = 1;
 const RESULT: u8 = 2;
 
 /// The Result tab's categories.
-const RESULT_CATEGORIES: [&str; 2] = ["Decimals", "Notation"];
+const RESULT_CATEGORIES: [&str; 3] = ["Decimals", "Notation", "Thousands"];
 
 fn categories(app: &WordApp, tab: u8) -> Vec<&'static str> {
     match tab {
@@ -247,6 +247,19 @@ fn result_entries(app: &WordApp, category: &str) -> Vec<(String, Pick, String, b
             own.digits.is_none(),
         )];
         out.extend((0u8..=6).chain([8, 10, 15]).map(|d| (d.to_string(), Pick::Format(json!({"digits": d})), String::new(), own.digits == Some(d))));
+        return out;
+    }
+    if category == "Thousands" {
+        let name = |grouped: bool| if grouped { tl!("Grouped") } else { tl!("Not grouped") };
+        let mut out = vec![(
+            fmt(tl!("Document ({n})"), &[("n", name(doc.thousands))]),
+            Pick::Format(json!({"thousands": null})),
+            follow,
+            own.thousands.is_none(),
+        )];
+        for (grouped, tip) in [(true, "12.500"), (false, "2030")] {
+            out.push((name(grouped).to_string(), Pick::Format(json!({"thousands": grouped})), tip.to_string(), own.thousands == Some(grouped)));
+        }
         return out;
     }
     let name = |n: Notation| match n {

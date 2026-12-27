@@ -67,6 +67,9 @@ pub struct FormulaFormat {
     pub digits: Option<u8>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notation: Option<Notation>,
+    /// Thousands grouped (`2.030`) or not (`2030`, a year).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thousands: Option<bool>,
 }
 
 fn is_default<T: Default + PartialEq>(v: &T) -> bool {

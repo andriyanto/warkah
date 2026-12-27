@@ -2199,3 +2199,16 @@ marked, limited and filled in from one place.
   (only a click stores the tab now).
 - **Not there yet:** a screen for marking inputs and writing checks (commands and the agent do
   it for now).
+
+## 110. Small additions to Formula from the sample problems (27 December 2026)
+
+Trying the owner's sample problems in Formula showed three gaps.
+
+- **A formula's own grouping of thousands.** `FormulaFormat::thousands`, beside its digits and
+  notation: `_T1` or `_T0` in the formula's bookmark name, `"thousands"` in `formula.format`,
+  a Thousands list on the picker's Result tab. A year is written `2030` in a document that
+  groups thousands. A value named in the text is written the way the line that defines it is.
+- **`gcd` and `lcm`** of two or more whole numbers (up to what a double holds exactly), in
+  the function table and the picker: a ratio is reduced by its gcd.
+- **A result in a chosen unit** worked already (`formula.resultUnit`); a test now holds a speed
+  from minutes written in m/s.

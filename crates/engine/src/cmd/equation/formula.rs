@@ -369,6 +369,8 @@ pub const PICKER: &[PickerItem] = &[
     item("Rounding & Values", "trunc", "trunc(⬚)", "trunc(−2.7) = −2"),
     item("Rounding & Values", "sign", "sign(⬚)", "sign(−5) = −1"),
     item("Rounding & Values", "mod", "mod(⬚│⬚)", "mod(7; 3) = 1"),
+    item("Rounding & Values", "gcd", "gcd(⬚│⬚)", "gcd(12; 16) = 4"),
+    item("Rounding & Values", "lcm", "lcm(⬚│⬚)", "lcm(4; 6) = 12"),
     item("Minimum & Maximum", "min", "min(⬚│⬚)", "min(4; 2; 8) = 2"),
     item("Minimum & Maximum", "max", "max(⬚│⬚)", "max(4; 2; 8) = 8"),
     item("Combinatorics", "n!", "〖⬚〗!", "5! = 120"),
@@ -1063,6 +1065,9 @@ fn with_format(mut options: warkah_doc::math_calc::CalcOptions, f: FormulaFormat
     if let Some(n) = f.notation {
         options.notation = n;
     }
+    if let Some(t) = f.thousands {
+        options.thousands = t;
+    }
     options
 }
 
@@ -1125,6 +1130,12 @@ pub(super) fn format(s: &mut Session, v: &Value) -> CmdResult {
         f.notation = match n {
             Value::Null => None,
             n => Some(n.as_str().and_then(notation_of).ok_or_else(|| CmdError::Params("notation: auto, scientific, engineering, or null".into()))?),
+        };
+    }
+    if let Some(t) = v.get("thousands") {
+        f.thousands = match t {
+            Value::Null => None,
+            t => Some(t.as_bool().ok_or_else(|| CmdError::Params("thousands: true, false, or null".into()))?),
         };
     }
     let (_, effect) = with_eq(s, &m.at, |math, _| math.format = f)?;

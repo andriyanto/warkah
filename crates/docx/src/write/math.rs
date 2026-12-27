@@ -78,7 +78,8 @@ pub fn is_formula_bookmark(name: &str) -> bool {
 }
 
 /// A formula's own result settings, after its bookmark's number: `_D2` for two decimals, `_NS`,
-/// `_NE` or `_NA` for scientific, engineering or automatic notation (`_WarkahFormula4_D2_NE`).
+/// `_NE` or `_NA` for scientific, engineering or automatic notation, `_T1` or `_T0` for
+/// thousands grouped or not (`_WarkahFormula4_D2_NE_T0`).
 /// Nothing when it follows the document.
 pub fn formula_format_suffix(f: &warkah_doc::math::FormulaFormat) -> String {
     use warkah_doc::math::Notation;
@@ -92,6 +93,9 @@ pub fn formula_format_suffix(f: &warkah_doc::math::FormulaFormat) -> String {
             Notation::Scientific => "_NS",
             Notation::Engineering => "_NE",
         });
+    }
+    if let Some(t) = f.thousands {
+        out.push_str(if t { "_T1" } else { "_T0" });
     }
     out
 }
@@ -109,6 +113,12 @@ pub fn formula_format_of(name: &str) -> warkah_doc::math::FormulaFormat {
                 "A" => Some(Notation::Auto),
                 "S" => Some(Notation::Scientific),
                 "E" => Some(Notation::Engineering),
+                _ => None,
+            };
+        } else if let Some(t) = part.strip_prefix('T') {
+            f.thousands = match t {
+                "1" => Some(true),
+                "0" => Some(false),
                 _ => None,
             };
         }
@@ -555,11 +565,15 @@ mod formula_format_tests {
 
     #[test]
     fn a_formulas_settings_are_read_from_its_bookmarks_name() {
-        let f = FormulaFormat { digits: Some(15), notation: Some(Notation::Scientific) };
+        let f = FormulaFormat { digits: Some(15), notation: Some(Notation::Scientific), thousands: None };
         let name = format!("{FORMULA_BOOKMARK}12{}", formula_format_suffix(&f));
         assert_eq!(name, "_WarkahFormula12_D15_NS");
         assert_eq!(formula_format_of(&name), f);
         assert_eq!(formula_format_of("_WordKuFormula3"), FormulaFormat::default());
+        let ungrouped = FormulaFormat { thousands: Some(false), ..f };
+        assert_eq!(formula_format_suffix(&ungrouped), "_D15_NS_T0");
+        assert_eq!(formula_format_of("_WarkahFormula7_T1").thousands, Some(true));
+        assert_eq!(formula_format_of(&format!("{FORMULA_BOOKMARK}12_D15_NS_T0")), ungrouped);
         // What can't be read follows the document.
         assert_eq!(formula_format_of("_WordKuFormula3_D99_NQ_Dx"), FormulaFormat::default());
     }
