@@ -70,14 +70,40 @@ mod tests {
         assert_eq!(package, installer);
     }
 
-    /// The installer's last page offers "Launch Warkah" unticked: the box's property is not given
-    /// a value there, and Finish starts the app only when the person ticked it.
+    /// The installer's last page offers to launch Warkah unticked: the box's property is not
+    /// given a value there, and the button starts the app only when the person ticked it.
     #[test]
     fn the_installer_offers_to_launch_the_app_unticked() {
         let wxs = include_str!("../../../packaging/windows/warkah.wxs");
-        assert!(wxs.contains(r#"<Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch Warkah" />"#), "the box is offered");
-        assert!(!wxs.contains(r#"<Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX""#), "and nothing ticks it beforehand");
-        assert!(wxs.contains(r#"Value="LaunchWarkah" Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed""#));
+        assert!(
+            wxs.contains(r#"Property="WARKAHLAUNCHNOW" CheckBoxValue="1" Text="{\CraftScopeText}&amp;Jalankan Warkah sekarang""#),
+            "the box is offered"
+        );
+        assert!(!wxs.contains(r#"<Property Id="WARKAHLAUNCHNOW""#), "and nothing ticks it beforehand");
+        assert!(wxs.contains(r#"Value="LaunchWarkah" Order="1" Condition="WARKAHLAUNCHNOW = 1 AND NOT Installed""#));
+    }
+
+    /// The last page is the installer's own: it takes the place of WiX's, says how to support
+    /// Warkah with the wallets and the name About > Dukungan shows, and its picture carries
+    /// the QRIS code. Text beside the code ends before the code begins.
+    #[test]
+    fn the_installer_ends_on_the_page_about_support() {
+        let wxs = include_str!("../../../packaging/windows/warkah.wxs");
+        assert!(wxs.contains(r#"<Show Dialog="WarkahExitDlg" OnExit="success" />"#), "it is the page shown at the end");
+        assert!(wxs.contains(r#"<Show Dialog="override ExitDialog" After="ExecuteAction" Condition="0" />"#), "and WiX's own is never shown");
+        let page = wxs.split(r#"<Dialog Id="WarkahExitDlg""#).nth(1).and_then(|rest| rest.split("</Dialog>").next()).expect("the page");
+        assert!(page.contains(r#"Type="Bitmap" X="0" Y="0" Width="370" Height="234" TabSkip="no" Text="WarkahExitBmp""#));
+        assert!(wxs.contains(r#"<Binary Id="WarkahExitBmp" SourceFile="$(sys.SOURCEFILEDIR)art\exit.bmp" />"#));
+        for (_, number) in warkah_ui_egui::support::WALLETS {
+            assert!(page.contains(&format!("}}{number}\"")), "the number {number} is the app's");
+        }
+        assert!(page.contains(&format!("a.n. {}", warkah_ui_egui::support::ACCOUNT_NAME)));
+        // The code starts at 222 dialog units (296 px of 493 over 370 units); the lines beside it,
+        // from 100 units down, end at 217.
+        let beside = page.lines().filter(|l| l.contains(r#"Id="Support"#)).collect::<Vec<_>>();
+        assert_eq!(beside.len(), 6);
+        assert!(beside.iter().all(|l| l.contains(r#"X="135""#) && l.contains(r#"Width="82""#)), "{beside:?}");
+        assert_eq!(bmp_shape(include_bytes!("../../../packaging/windows/art/exit.bmp")), (493, 312, 24));
     }
 
     /// Width, height and bits per pixel of a Windows bitmap file.
@@ -88,7 +114,7 @@ mod tests {
     }
 
     /// The installer's pages carry Warkah's pictures, not WiX's red ones: the panel with the icon
-    /// on the first and last page, the strip on the progress page, and the panel alone on the two
+    /// on the first page, the strip on the progress page, and the panel alone on the two
     /// pages of our own. Each is a 24-bit bitmap of the size its page shows.
     #[test]
     fn the_installer_pages_show_the_warkah_panel() {

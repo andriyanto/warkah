@@ -2060,3 +2060,25 @@ with the icon at the left, and the page's text on the right.
   `package.ps1` and the release workflow pass nothing new.
 - Not seen on Windows when this was written: the installer is compiled by the packaging lint's
   Windows job, and how the pages look is for the owner to check on the next build.
+
+## 103. The Windows installer ends on a page about supporting Warkah (27 December 2026)
+
+At the owner's wish the installer's last page says what Warkah is and how to support it.
+
+- `WarkahExitDlg` in `warkah.wxs` takes the place of WiX's `ExitDialog` at the end of a
+  successful run. WiX 5 lets that page's place in the sequence be overridden only under its
+  own name, so `ExitDialog` is moved to a place with a false condition and is never shown;
+  the box to launch has a property of its own (`WARKAHLAUNCHNOW`), as `ExitDialog`, still in
+  the package, owns the one it had. It is in Indonesian, like About > Dukungan in the app: a title, three
+  sentences (free and without limits, no personal data collected, suggestions welcome), the
+  wallets, number and name that `crates/ui-egui/src/support.rs` holds (a test keeps the two
+  the same), and the QRIS code.
+- The QRIS code is in the page's picture (`art/exit.svg`, `exit.bmp`), redrawn square by
+  square from the picture the owner supplied, 3 px a square. It was read back from the
+  rendered bitmap, at its size and enlarged 1.5 and 2 times, and gave the same code. The marks
+  of QRIS and GPN are not used: they are not ours.
+- The box to launch Warkah says "Jalankan Warkah sekarang" and sits in the strip below the
+  picture, still unticked. After a repair or a removal the page says only that setup is done.
+- The Microsoft Store's package has no installer pages and is not changed: its policy takes
+  no donations this way.
+- Not seen on Windows when this was written, like the pages of section 102.

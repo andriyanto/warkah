@@ -5,9 +5,10 @@ Needs resvg on PATH and `pip install 'pillow>=12'`. Runs on any OS.
 
     python3 packaging/windows/art/generate.py
 
-Windows Installer shows 24-bit BMP files. The sizes are WiX's: 493 x 312 for the first and last
-page, 493 x 58 for the strip on the progress page; side.bmp is the panel alone, at the same scale,
-for the two pages warkah.wxs and install-policy.wxi add.
+Windows Installer shows 24-bit BMP files. The sizes are WiX's: 493 x 312 for the first page
+(dialog) and the last (exit, which also carries the QRIS code for supporting Warkah), 493 x 58
+for the strip on the progress page; side.bmp is the panel alone, at the same scale, for the two
+pages warkah.wxs and install-policy.wxi add.
 """
 
 import os
@@ -17,7 +18,7 @@ import tempfile
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PICTURES = {"dialog": (493, 312), "banner": (493, 58), "side": (160, 293)}
+PICTURES = {"dialog": (493, 312), "exit": (493, 312), "banner": (493, 58), "side": (160, 293)}
 
 
 def main():
