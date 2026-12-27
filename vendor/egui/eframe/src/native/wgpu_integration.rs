@@ -1330,7 +1330,15 @@ fn render_immediate_viewport(
     painter.paint_and_update_textures(
         ids.this,
         pixels_per_point,
-        [0.0, 0.0, 0.0, 0.0],
+        // Warkah: the interface's own background, as the first window is cleared with
+        // (`App::clear_color`), not black: a window of its own showed black wherever two panels
+        // left a pixel between them, and black for a moment as it opened.
+        egui_ctx
+            .global_style()
+            .visuals
+            .panel_fill
+            .to_opaque()
+            .to_normalized_gamma_f32(),
         &clipped_primitives,
         &mut viewport.pending_delta,
         vec![],

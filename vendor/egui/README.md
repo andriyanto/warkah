@@ -32,4 +32,10 @@ They are kept here so the interface's text can be drawn the way Windows' ClearTy
   alpha for every texel but an LCD glyph's, as before), blended with `OneMinusSrc1`. Without
   dual-source blending, or not asked, nothing changes.
 
+- **A window of its own is cleared with the interface's background** (`eframe/src/native/
+  wgpu_integration.rs`, `glow_integration.rs`, marked `Warkah:`): an immediate viewport was
+  cleared with transparent black while the first window gets `App::clear_color`. A second
+  document's window showed black lines wherever two panels left a pixel between them (above
+  and below the ribbon at a 125% display scale), and black for a moment as it opened.
+
 To take a newer egui commit, copy the two crates from it again and apply the marked changes.

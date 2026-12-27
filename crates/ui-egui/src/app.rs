@@ -24,6 +24,16 @@ mod prefs;
 pub(crate) use commands::works_without_document;
 pub(crate) use input::control_click_as_secondary;
 
+/// Paints the window's whole area in the interface's background, under everything else. Panels
+/// laid out at a fractional display scale (125%) can leave a pixel between them, and what
+/// shows there is whatever the window was cleared with: the first window is cleared with this
+/// colour, a second document's window was cleared with black, so its ribbon was framed by
+/// black lines. Painting it here makes every window the same whatever it is cleared with.
+pub(crate) fn paint_window_background(ctx: &egui::Context) {
+    let fill = ctx.global_style().visuals.panel_fill.to_opaque();
+    ctx.layer_painter(egui::LayerId::background()).rect_filled(ctx.content_rect(), 0.0, fill);
+}
+
 impl WordApp {
     /// Creates the app: adopts the system locale, then initializes the document session, UI state,
     /// services, printing, canvas, dialogs, previews, control and screenshot state, font and theme
@@ -445,6 +455,7 @@ impl WordApp {
             ctx.input_mut(|i| i.smooth_scroll_delta = scroll::unsmoothed_scroll(i, &opts));
         }
         self.handle_ui_input_events(&ctx);
+        paint_window_background(&ctx);
         // Fonts installed by `logic` take effect on the next frame.
         if self.fonts_frames < 2 {
             self.fonts_frames += 1;
