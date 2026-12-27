@@ -97,8 +97,8 @@ modules:
       env:
         CARGO_HOME: /run/build/warkah/cargo
         CARGO_NET_OFFLINE: 'true'
-        # The interface translations (the wordku-support source below), embedded by build.rs.
-        CRAFT_I18N_DIR: /run/build/warkah/wordku-support
+        # The interface translations (the warkah-support source below), embedded by build.rs.
+        CRAFT_I18N_DIR: /run/build/warkah/warkah-support
         CRAFT_I18N_REQUIRED: '1'
     build-commands:
       - cargo --offline build --release --locked -p warkah -p warkah-cli
@@ -122,10 +122,10 @@ modules:
           - corpus
           - build-flatpak
           - .flatpak-builder
-      # The interface translations and Language data at the commit in wordku-support.rev (a test
+      # The interface translations and Language data at the commit in warkah-support.rev (a test
       # keeps the two equal).
       - type: git
         url: https://github.com/andriyanto/warkah-support
         commit: 1cb3b7f52c9f810aba8e133cd30d5b2430fd2d7f
-        dest: wordku-support
+        dest: warkah-support
       - cargo-sources.json

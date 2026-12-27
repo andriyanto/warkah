@@ -4,10 +4,10 @@
 //! agents are unaffected. A string without a translation shows in English, so coverage can grow
 //! one entry at a time, and a missing translation never fails a build, a test or a release.
 //!
-//! The catalogs live in [andriyanto/wordku-support](https://github.com/andriyanto/wordku-support)
+//! The catalogs live in [andriyanto/warkah-support](https://github.com/andriyanto/warkah-support)
 //! (`locales/<locale>/common.tsv` and `warkah.tsv`, copied from storytold/craft-i18n), not in
 //! this repository. `build.rs` embeds them from `CRAFT_I18N_DIR` (CI and releases check out that
-//! repository at the SHA in `wordku-support.rev`); without it the build is English only. Lookup, fallback (`pt-br` → `pt` → English, app rows over shared
+//! repository at the SHA in `warkah-support.rev`); without it the build is English only. Lookup, fallback (`pt-br` → `pt` → English, app rows over shared
 //! ones), plurals, language names and locale matching are the `craft-i18n` crate's (craft-libs).
 //!
 //! The `language` setting is `auto` by default: the UI follows the operating system's language
@@ -16,7 +16,7 @@
 //!
 //! # Adding or changing a translation
 //! In warkah-support: add rows to `locales/<locale>/warkah.tsv` (craft-i18n's format); they
-//! show here once `wordku-support.rev` moves to a commit that has them. A feature PR here adds the
+//! show here once `warkah-support.rev` moves to a commit that has them. A feature PR here adds the
 //! English only.
 //!
 //! # Adding a language
