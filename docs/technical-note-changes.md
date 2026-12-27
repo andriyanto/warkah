@@ -2395,3 +2395,28 @@ Until now a problem sheet's inputs, checks, answers and options were set by comm
 Tests: `a_variable_becomes_an_input_or_an_answer`, `checks_are_added_and_removed`,
 `the_author_tab_shows_roles_limits_and_checks` (the tab drawn, its controls named, Insert
 options pressed). The tab was looked at as the test draws it, not in the desktop app.
+
+## 119. Problem sheets in File › New (27 December 2026)
+
+Stage T6. The sample sheets were files in the support repository that had to be found and
+opened by hand; File › New now offers them.
+
+- **Embedded when the app is built.** `crates/engine/build.rs` takes every .docx in
+  `templates/` of the support checkout (`CRAFT_I18N_DIR`, the commit in `warkah-support.rev`)
+  into `SHEET_TEMPLATES`, at most 64 files of at most 4 MiB. A build without that folder has
+  none, and no section for them. Nothing is fetched while the app runs.
+- **Commands** (`crates/engine/src/cmd/sheet_templates.rs`): `file.listSheets` names them,
+  `file.newSheet {"name", "replaceBlank"?}` makes a new document from one, read like any
+  .docx, with the values in its text written as the region writes numbers.
+- **File › New** has a Problem sheets section under the built-in templates, a tile for each
+  with its first page drawn; the search box covers them. A click opens the sheet and shows
+  the Formula pane, which opens on Inputs for such a document.
+- The pin (`warkah-support.rev`) is not moved here: it is read by CI, the release and the
+  Flatpak file, so it moves in a change of its own. Until then a build from the pinned commit
+  shows no sheets; a build against the support repository's `main` shows them.
+
+Tests: `a_sheet_opens_as_a_new_document_with_its_inputs`,
+`the_embedded_sheets_open_and_pass_their_checks` (every sheet the build holds has inputs and
+passes its own checks), `new_lists_the_problem_sheets_and_opens_one`. Here the support
+checkout was at its `main`, with two sheets; CI builds from the pin, with none, where the same
+tests check that nothing is listed.

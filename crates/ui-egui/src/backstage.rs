@@ -349,12 +349,18 @@ fn heading(ui: &mut Ui, s: &str) {
 /// Draws a template thumbnail and caption as one accessible button, lazily renders and caches a
 /// region-aware page preview, and creates a document from the template on click.
 fn template_tile(ui: &mut Ui, app: &mut WordApp, label: &str, template: &str) {
+    gallery_tile(ui, app, label, template, false);
+}
+
+/// A tile of the gallery: a built-in template (`file.new`), or with `sheet` a problem sheet
+/// (`file.newSheet`, named by its file, so its caption is not translated).
+fn gallery_tile(ui: &mut Ui, app: &mut WordApp, label: &str, template: &str, sheet: bool) {
     let t = Tokens::get(ui.ctx());
     crate::rtl::vertical(ui, |ui| {
         // The thumbnail and its caption are one button named by the caption, so a screen reader
         // announces "Blank document, button" rather than unnamed text (#3176); the caption opens
         // the template too, as in Word.
-        let caption = crate::i18n::tc("template", label);
+        let caption = if sheet { label } else { crate::i18n::tc("template", label) };
         let galley = ui.painter().layout_no_wrap(caption.to_string(), regular(12.5), ui.visuals().text_color());
         let (tile, resp) = ui.allocate_exact_size(vec2(galley.size().x.max(150.0), 194.0 + galley.size().y), Sense::click());
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), caption));
@@ -367,13 +373,14 @@ fn template_tile(ui: &mut Ui, app: &mut WordApp, label: &str, template: &str) {
             egui::StrokeKind::Inside,
         );
         let ppp = ui.ctx().pixels_per_point();
-        let key = format!("tpl:{template}:{ppp}");
+        let key = format!("{}:{template}:{ppp}", if sheet { "sheet" } else { "tpl" });
+        let (command, params) = if sheet { ("file.newSheet", json!({"name": template})) } else { ("file.new", json!({"template": template})) };
         let region = app.session.region();
         let tex = ui.ctx().data(|d| d.get_temp::<egui::TextureHandle>(egui::Id::unique(&key))).or_else(|| {
             let mut s = warkah_engine::Session::new(warkah_doc::Document::new());
             // The blank tile shows the region's paper (#838).
             s.system_region = region;
-            let _ = s.run("file.new", &json!({"template": template}));
+            let _ = s.run(command, &params);
             let l = s.export_layout();
             let page = l.pages.first()?;
             let img = warkah_render::render_page(&s.doc, page, 150.0 / page.w * ppp, &crate::canvas::screen_render_options());
@@ -391,11 +398,29 @@ fn template_tile(ui: &mut Ui, app: &mut WordApp, label: &str, template: &str) {
         }
         ui.painter().galley(pos2(r.min.x, r.max.y), galley, ui.visuals().text_color());
         if resp.clicked() {
-            let _ = app.run("file.new", json!({"template": template}));
+            if sheet {
+                open_sheet(app, template);
+            } else {
+                let _ = app.run("file.new", json!({"template": template}));
+            }
             app.ui.backstage = false;
             app.canvas.want_focus = true;
         }
     });
+}
+
+/// Makes a new document from the problem sheet `name` and shows the Formula pane, whose Inputs
+/// tab is where its numbers are filled in.
+fn open_sheet(app: &mut WordApp, name: &str) {
+    if app.run("file.newSheet", json!({"name": name, "replaceBlank": true})).is_ok() {
+        let _ = app.run("view.formulaPane", json!({"value": true}));
+    }
+}
+
+/// The problem sheets whose name contains `query` (case-insensitive); all for an empty query.
+fn matching_sheets(query: &str, sheets: &[&'static str]) -> Vec<&'static str> {
+    let q = query.trim().to_lowercase();
+    sheets.iter().copied().filter(|name| q.is_empty() || name.to_lowercase().contains(&q)).collect()
 }
 
 /// The built-in templates in gallery order: display label and the `file.new` template id.
@@ -461,7 +486,8 @@ fn new_page(app: &mut WordApp, ui: &mut Ui) {
     let found = matching_templates(&query);
     let (folder, personal) = personal_templates(app, ui);
     let personal_found = matching_personal(&query, &personal);
-    if found.is_empty() && personal_found.is_empty() {
+    let sheets = matching_sheets(&query, &warkah_engine::cmd::sheet_templates::names());
+    if found.is_empty() && personal_found.is_empty() && sheets.is_empty() {
         ui.label(egui::RichText::new(tl!("No templates match your search.")).color(t.text_dim));
         return;
     }
@@ -470,6 +496,25 @@ fn new_page(app: &mut WordApp, ui: &mut Ui) {
             ui.spacing_mut().item_spacing = vec2(18.0, 18.0);
             for (label, template) in found {
                 template_tile(ui, app, label, template);
+            }
+        });
+    }
+    // Problem sheets: documents whose numbers are filled in on the Formula pane's Inputs tab.
+    if !sheets.is_empty() {
+        ui.add_space(24.0);
+        ui.label(egui::RichText::new(tl!("Problem sheets")).font(semibold(16.0)));
+        ui.label(
+            egui::RichText::new(tl!(
+                "Questions whose numbers you change on the Formula pane's Inputs tab; the answers follow. Make packets A, B, C from there."
+            ))
+            .font(regular(12.0))
+            .color(t.text_dim),
+        );
+        ui.add_space(8.0);
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(18.0, 18.0);
+            for name in sheets {
+                gallery_tile(ui, app, name, name, true);
             }
         });
     }
