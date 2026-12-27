@@ -749,6 +749,36 @@ fn alt_transition(app: &mut WordApp, pressed: bool, modifiers: egui::Modifiers) 
     }
 }
 
+/// How long after a window comes forward an Alt tap is not taken for the person's.
+const FOCUS_GRACE: f64 = 0.5;
+
+/// Whether this window got the keyboard back within the last [`FOCUS_GRACE`] seconds. On
+/// Windows a window brought forward by the app (the one behind, when the window in front
+/// closes) gets an Alt press and release nobody typed: winit taps Alt to be allowed to take
+/// the foreground (`force_window_active`). Taken for a tap, it showed the KeyTips on the
+/// window that came forward. Kept per window, since each window runs this in turn; a window
+/// that has had the keyboard since it was first drawn has no such moment.
+fn focused_just_now(ctx: &egui::Context) -> bool {
+    /// Whether the window had the keyboard last frame, and when it last got it back.
+    #[derive(Clone, Copy)]
+    struct Focus {
+        focused: bool,
+        regained: Option<f64>,
+    }
+    let id = egui::Id::unique("wc_keytips_focus").with(ctx.viewport_id());
+    let (focused, now) = ctx.input(|i| (i.focused, i.time));
+    ctx.data_mut(|d| {
+        let before = d.get_temp::<Focus>(id);
+        let regained = match before {
+            Some(b) if focused && !b.focused => Some(now),
+            Some(b) if focused => b.regained,
+            _ => None,
+        };
+        d.insert_temp(id, Focus { focused, regained });
+        regained.is_some_and(|t| now - t < FOCUS_GRACE)
+    })
+}
+
 /// Read keytip input every frame, before layout, so the frame paints the new state. Suppression
 /// cancels keytips so letters reach the text; Alt still reaches the rest of the UI (the
 /// registry's Alt+letter shortcuts are untouched).
@@ -757,6 +787,7 @@ fn alt_transition(app: &mut WordApp, pressed: bool, modifiers: egui::Modifiers) 
 /// uses. On macOS they never arm from Alt at all, because Option is how you type accented
 /// characters there and hijacking it would swallow the next letter.
 pub fn logic(app: &mut WordApp, ctx: &egui::Context) {
+    let just_focused = focused_just_now(ctx);
     if suppressed(app, ctx) || !ctx.input(|i| i.focused) {
         app.ui.keytips = Phase::Off;
         app.ui.keytip_prefix.clear();
@@ -834,7 +865,7 @@ pub fn logic(app: &mut WordApp, ctx: &egui::Context) {
             });
         });
     }
-    if ALT_ARMS && alt_released && !other_key {
+    if ALT_ARMS && alt_released && !other_key && !just_focused {
         app.ui.keytips = if app.ui.keytips == Phase::Tabs { Phase::Off } else { Phase::Tabs };
         app.ui.keytip_prefix.clear();
     } else if f10 {
