@@ -2373,3 +2373,25 @@ written_like_the_answer`, `packets_of_a_sheet_with_options_have_letters_in_the_k
 packet's letters against the answers worked out from its own numbers). Not done: a button for
 the two insert commands (they are reached by command, as inputs, checks and answers still
 are), and opening the files in Microsoft Word.
+
+## 118. The Formula pane's Author tab (27 December 2026)
+
+Until now a problem sheet's inputs, checks, answers and options were set by command only
+(sections 109, 116, 117). The pane has a fourth tab before Settings, Author
+(`crates/ui-egui/src/formula_author.rs`), that runs those same commands:
+
+- Each formula variable has a box that says what it is: a variable, an input or an answer.
+  Changing it undoes what it was first, so a variable is never both.
+- An input shows its label for the Inputs tab, its least and most value, its step and whether
+  it takes whole numbers only; a box left empty clears that limit. What stops it being filled
+  in (a definition that is not a plain number) is said under it.
+- An answer shows its question's number and its wrong answers (variables, parted by commas),
+  and two buttons that put its question's five options, or the letter of the right one, at
+  the caret.
+- The checks are listed, each with a button that removes it, and a new one is typed below: a
+  variable, how it compares, a variable or a number, and what to say when it does not hold.
+- A command that refuses says why at the top of the tab.
+
+Tests: `a_variable_becomes_an_input_or_an_answer`, `checks_are_added_and_removed`,
+`the_author_tab_shows_roles_limits_and_checks` (the tab drawn, its controls named, Insert
+options pressed). The tab was looked at as the test draws it, not in the desktop app.

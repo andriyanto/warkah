@@ -3,7 +3,7 @@
 //! View › Show › Formula Pane keeps it open. Closing it while it opened by itself hides it until
 //! the caret leaves the block.
 //!
-//! Its Inputs tab is where a document made to be filled in (a problem sheet, a calculation
+//! Its Author tab ([`crate::formula_author`]) is where such a document is made. Its Inputs tab is where a document made to be filled in (a problem sheet, a calculation
 //! report) gets its numbers: the variables its author marked, each with what it allows, and the
 //! checks that say whether the numbers make sense together.
 
@@ -19,9 +19,12 @@ use crate::i18n::fmt;
 use crate::theme::{Tokens, regular, semibold};
 
 /// The pane's tabs.
-const TABS: [(&str, &str); 4] = [("blocks", "Blocks"), ("variables", "Variables"), ("inputs", "Inputs"), ("settings", "Settings")];
-/// The Inputs tab's place among [`TABS`].
+const TABS: [(&str, &str); 5] =
+    [("blocks", "Blocks"), ("variables", "Variables"), ("inputs", "Inputs"), ("author", "Author"), ("settings", "Settings")];
+/// The Inputs, Author and Settings tabs' places among [`TABS`].
 const INPUTS_TAB: usize = 2;
+const AUTHOR_TAB: usize = 3;
+const SETTINGS_TAB: usize = 4;
 
 fn tab_id() -> egui::Id {
     egui::Id::unique("formula_pane_tab")
@@ -140,8 +143,13 @@ pub fn body(app: &mut WordApp, ui: &mut Ui) {
         }
     });
     ui.separator();
-    if tab == 3 {
+    if tab == SETTINGS_TAB {
         settings(app, ui);
+        return;
+    }
+    if tab == AUTHOR_TAB {
+        let overview = app.session.formula_overview();
+        crate::formula_author::author(app, ui, &overview);
         return;
     }
     if tab == INPUTS_TAB {
