@@ -1206,6 +1206,48 @@ fn double_clicking_a_word_with_the_format_painter_paints_it() {
     assert!(s.painter.is_none(), "the painter is used up");
 }
 
+/// With the caret alone in a paragraph, the Format Painter button and then one click in another
+/// paragraph paints that paragraph: nothing has to be selected at either end.
+#[test]
+fn one_click_with_the_format_painter_paints_the_paragraph_clicked() {
+    use egui::{Event, PointerButton};
+    let mut a = WordApp::new(warkah_engine::Session::new(warkah_doc::Document::new()), Default::default());
+    a.run("document.setText", json!({"text": "Source paragraph\nTarget paragraph words"})).unwrap();
+    a.run("view.commentsPane", json!({"value": false})).unwrap();
+    a.run("select.range", json!({"anchor": {"block": 0, "off": 0}, "focus": {"block": 0, "off": 16}})).unwrap();
+    a.run("format.bold", json!({})).unwrap();
+    a.run("para.alignCenter", json!({})).unwrap();
+    // The caret alone, in the middle of the source.
+    a.run("select.range", json!({"anchor": {"block": 0, "off": 5}, "focus": {"block": 0, "off": 5}})).unwrap();
+    a.run("edit.formatPainter", json!({})).unwrap();
+    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1440.0, 900.0)).with_step_dt(1.0 / 60.0).build_ui_state(
+        |ui, app: &mut WordApp| {
+            let ctx = ui.ctx().clone();
+            app.logic(&ctx);
+            app.ui(ui);
+        },
+        a,
+    );
+    for _ in 0..6 {
+        h.step();
+    }
+    let c = h.state_mut().session.layout().caret(&Pos::body(1, 9)).expect("caret");
+    let at = page_to_screen(h.state_mut(), c.page, c.x, c.top + c.height / 2.0).expect("on screen");
+    h.event(Event::PointerMoved(at));
+    h.event(Event::PointerButton { pos: at, button: PointerButton::Primary, pressed: true, modifiers: Default::default() });
+    h.step();
+    h.event(Event::PointerButton { pos: at, button: PointerButton::Primary, pressed: false, modifiers: Default::default() });
+    for _ in 0..3 {
+        h.step();
+    }
+    let s = &h.state().session;
+    let para = s.doc.para_at(&Pos::body(1, 0)).expect("paragraph");
+    assert!([0, 9, 20].iter().all(|off| para.props_of_char(*off).bold == Some(true)), "all of the clicked paragraph is painted");
+    assert_eq!(para.props.align, Some(warkah_doc::Align::Center));
+    assert!(s.painter.is_none(), "the painter is used up");
+    assert!(s.sel.is_collapsed(), "the click left a caret");
+}
+
 /// #1085: a selected balloon's buttons work (pressing them is not a click on the page that
 /// leaves the balloon): a new comment with no text resolves and deletes from its balloon.
 #[test]

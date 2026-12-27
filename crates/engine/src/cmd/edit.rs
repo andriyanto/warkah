@@ -837,12 +837,53 @@ fn goto(s: &mut Session, v: &Value) -> CmdResult {
     sel_result(s)
 }
 
+/// Where the Format Painter reads character formatting in `para`: with text selected, the
+/// first character of the selection (`from` up to `to`) that is text; with the caret alone
+/// (`from == to`), the character before it, else the one after. Markers that take a place in the
+/// text but show nothing (a bookmark's ends, a comment's anchor) and objects are passed over: a
+/// heading the table of contents points at starts with a bookmark, whose place has no
+/// formatting, and read there the painter picked up nothing. `None` when there is no text.
+fn painter_source(para: &warkah_doc::para::Paragraph, from: usize, to: usize) -> Option<usize> {
+    let obj = warkah_doc::para::OBJ;
+    let text = |range: std::ops::Range<usize>| para.text.get(range.clone()).map(|t| (range.start, t));
+    if from < to {
+        let (start, t) = text(from..to.min(para.len()))?;
+        return t.char_indices().find(|(_, c)| *c != obj).map(|(i, _)| start + i);
+    }
+    let before = text(0..from.min(para.len())).and_then(|(_, t)| t.char_indices().rev().find(|(_, c)| *c != obj).map(|(i, _)| i));
+    let after = || text(from.min(para.len())..para.len()).and_then(|(start, t)| t.char_indices().find(|(_, c)| *c != obj).map(|(i, _)| start + i));
+    before.or_else(after)
+}
+
+/// Where the text of `para` starts: after the markers and objects at its start.
+fn first_text(para: &warkah_doc::para::Paragraph) -> usize {
+    para.text.char_indices().find(|(_, c)| *c != warkah_doc::para::OBJ).map_or(para.len(), |(i, _)| i)
+}
+
 fn painter_pick(s: &mut Session) {
-    let f = s.sel.ordered().0;
-    // A symbol's own font isn't formatting to paint onto text.
-    let chr = s.doc.para_at(&f).map(|p| p.props_of_char(f.off).clone().without_symbol()).unwrap_or_default();
-    let para = s.doc.para_at(&f).map(|p| p.props.clone()).unwrap_or_default();
-    s.painter = Some((chr, para.into_inner(), false));
+    let (a, b) = s.sel.ordered();
+    let caret = a == b;
+    let Some(para) = s.doc.para_at(&a) else {
+        s.painter = None;
+        return;
+    };
+    // A selection that runs into the next paragraphs is read in its first.
+    let to = if caret {
+        a.off
+    } else if b.path == a.path {
+        b.off
+    } else {
+        para.len()
+    };
+    let chr = match painter_source(para, a.off, to) {
+        Some(at) => para.props_of_char(at).clone(),
+        // No text there: an empty paragraph's own formatting, else the selection's first place.
+        None if para.is_empty() => (*para.mark).clone(),
+        None => para.props_of_char(a.off).clone(),
+    };
+    // A symbol's own font isn't formatting to paint onto text; nor is being a link.
+    let chr = chr.without_symbol().formatting();
+    s.painter = Some(crate::session::Painter { chr, para: (*para.props).clone(), sticky: false, paragraph: caret });
 }
 
 fn painter(s: &mut Session, v: &Value) -> CmdResult {
@@ -851,36 +892,58 @@ fn painter(s: &mut Session, v: &Value) -> CmdResult {
         return Ok(json!({"active": false}));
     }
     painter_pick(s);
-    if let Some((_, _, sticky)) = s.painter.as_mut() {
-        *sticky = p::bool(v, "sticky").unwrap_or(false);
+    if let Some(painter) = s.painter.as_mut() {
+        painter.sticky = p::bool(v, "sticky").unwrap_or(false);
     }
-    Ok(json!({"active": true}))
+    Ok(json!({"active": s.painter.is_some()}))
 }
 
-/// Apply the format painter's formatting to the selection.
+/// Apply the format painter's formatting.
+///
+/// - To selected text: its characters take the picked character formatting; the paragraphs take
+///   the picked paragraph formatting when the selection runs over more than one, or starts at
+///   the start of its paragraph's text.
+/// - To the caret alone (a click): the paragraph takes the paragraph formatting. When the
+///   formatting was picked with the caret alone too, it is that paragraph's look, and all of the
+///   clicked paragraph's text takes the character formatting; picked from selected text, only the
+///   word at the caret does, as in Word.
+///
+/// A link stays a link, and a symbol the symbol it is.
 fn paste_format(s: &mut Session, _: &Value) -> CmdResult {
-    let Some((chr, para, sticky)) = s.painter.clone() else { return Err(CmdError::Failed("no formatting copied".into())) };
+    let Some(painter) = s.painter.clone() else { return Err(CmdError::Failed("no formatting copied".into())) };
+    let (chr, para) = (painter.chr, painter.para);
+    let paint = |c: &mut warkah_doc::props::CharProps| {
+        let link = c.link.clone();
+        *c = c.cleared().overlaid(&chr);
+        c.link = link;
+    };
     let (a, b) = s.sel.ordered();
     if a == b {
-        // No selection: apply paragraph formatting (and word formatting like Word).
         let f = s.sel.focus.clone();
         if let Some(pp) = s.doc.para_at(&f) {
-            let (x, y) = pp.word_at(f.off);
-            s.doc.format_range(&Pos { off: x, ..f.clone() }, &Pos { off: y, ..f.clone() }, &|c| *c = chr.cleared().overlaid(&chr))?;
+            let (x, y) = if painter.paragraph { (0, pp.len()) } else { pp.word_at(f.off) };
+            s.doc.format_range(&Pos { off: x, ..f.clone() }, &Pos { off: y, ..f.clone() }, &paint)?;
+        }
+        if painter.paragraph {
+            // What is typed at the end of the paragraph, or into it when it is empty, too.
+            let p = s.doc.para_mut(f.story, &f.path)?;
+            let mut mark = (*p.mark).clone();
+            paint(&mut mark);
+            p.mark = mark.into();
+            p.touch();
         }
         s.doc.format_paragraphs(&a, &b, &|p| *p = para.clone())?;
     } else {
-        s.doc.format_range(&a, &b, &|c| {
-            let link = c.link.clone();
-            *c = c.cleared().overlaid(&chr);
-            c.link = link;
-        })?;
-        if a.path != b.path || a.off == 0 {
+        s.doc.format_range(&a, &b, &paint)?;
+        // Markers before the first letter (a heading's bookmark) are not text the selection left out.
+        let from_start = s.doc.para_at(&a).is_some_and(|p| a.off <= first_text(p));
+        if a.path != b.path || from_start {
             s.doc.format_paragraphs(&a, &b, &|p| *p = para.clone())?;
         }
     }
-    if !sticky {
+    if !painter.sticky {
         s.painter = None;
     }
+    s.pending = None;
     sel_result(s)
 }

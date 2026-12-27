@@ -2436,3 +2436,37 @@ choice, waits in a pull request there; taking it in is another move of the pin.
 adds `templates/Latihan TKA Matematika Pilihan Ganda.docx` (section 117) and its lines in the
 templates' README and `ATTRIBUTION.md`; nothing else changed between the two. File › New now
 offers three problem sheets.
+
+## 122. The Format Painter reads letters, and a click paints a paragraph (28 December 2026)
+
+The owner's recording, on a report with a table of contents: a black heading selected, the
+Format Painter, another heading selected, and that one turned blue, the colour of its style.
+
+- **The cause.** A heading a table of contents points at starts with a bookmark, a marker
+  that takes a place in the paragraph's text and has no formatting. A heading selected whole
+  starts at that place. The painter read the formatting of the selection's first place, got
+  none, and painting cleared the target's own formatting and put nothing in its place.
+  `painter_source` reads the first place in the selection that is text, passing over markers
+  and objects.
+- **The caret alone.** With nothing selected the painter reads the character before the
+  caret (else the one after; an empty paragraph gives what would be typed in it) and
+  remembers that it was picked that way (`Painter::paragraph`): what it holds is that
+  paragraph's look.
+- **A click.** The canvas only painted when the release left a selection, so a click did
+  nothing and a paragraph had to be selected to be painted. A click paints now: picked from
+  the caret, all of the clicked paragraph's text, what is typed at its end, and its paragraph
+  formatting and style; picked from selected text, the word clicked and the paragraph
+  formatting, as in Word.
+- **Painting selected text** gives the paragraph formatting too when the selection starts at
+  the start of the paragraph's text, markers before the first letter not counting (it had to
+  start at the paragraph's very first place).
+- The painter's state is a struct (`warkah_engine::Painter`) in place of a tuple; a link
+  painted over stays a link, as before, and being a link is not picked up.
+
+Tests: `format_painter_reads_the_first_letter_not_a_bookmark_before_it`,
+`format_painter_from_the_caret_paints_the_whole_paragraph_clicked`,
+`format_painter_from_a_selection_paints_the_word_clicked`, and in the canvas
+`one_click_with_the_format_painter_paints_the_paragraph_clicked`. The owner's document was
+run through the commands before and after: before, the painted heading lost its colour;
+after, it is black like its source. Update to Match Selection reads the selection the same
+wrong way; that is the next change.
