@@ -498,6 +498,12 @@ pub fn snippet(base: &Document, para: Paragraph, w: f32, h: f32, ppp: f32, margi
     snippet_blocks(base, vec![Block::Para(para)], SnippetOptions { width: w, height: h, pixels_per_point: ppp, margin, paper: None, dark: false })
 }
 
+/// Lay out `blocks` with `base`'s styles and lists in a `w`×`h` pt box and rasterise it (Modify
+/// Style's preview).
+pub(crate) fn snippet_of(base: &Document, blocks: Vec<Block>, w: f32, h: f32, ppp: f32, margin: f32) -> Option<egui::ColorImage> {
+    snippet_blocks(base, blocks, SnippetOptions { width: w, height: h, pixels_per_point: ppp, margin, paper: None, dark: false })
+}
+
 /// [`snippet`] on the dark page of View › Switch Modes when `dark` (the Styles gallery, #663).
 pub fn style_snippet(base: &Document, para: Paragraph, w: f32, h: f32, ppp: f32, margin: f32, dark: bool) -> Option<egui::ColorImage> {
     snippet_blocks(base, vec![Block::Para(para)], SnippetOptions { width: w, height: h, pixels_per_point: ppp, margin, paper: None, dark })

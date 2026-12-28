@@ -6345,7 +6345,11 @@ fn modify_style_clear_unsets_only_the_named_properties() {
     run(&mut s, "styles.modify", json!({"style": "Heading1", "chr": {"underline": "single", "smallCaps": true}, "para": {"keepNext": true}}));
     let st = |s: &Session| s.doc.styles.get("Heading1").cloned().unwrap();
     assert!(st(&s).chr.underline.is_some() && st(&s).chr.small_caps == Some(true));
-    run(&mut s, "styles.modify", json!({"style": "Heading1", "clear": {"chr": ["underline", "notAProperty"], "para": ["keepNext"]}, "chr": {"italic": true}}));
+    run(
+        &mut s,
+        "styles.modify",
+        json!({"style": "Heading1", "clear": {"chr": ["underline", "notAProperty"], "para": ["keepNext"]}, "chr": {"italic": true}}),
+    );
     assert_eq!(st(&s).chr.underline, None, "cleared");
     assert_eq!(st(&s).para.keep_next, None, "cleared");
     assert_eq!(st(&s).chr.small_caps, Some(true), "not named: kept");

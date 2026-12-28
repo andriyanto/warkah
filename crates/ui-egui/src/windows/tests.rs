@@ -1242,3 +1242,72 @@ fn repeat_and_a_recorded_macro_are_the_users_while_an_agent_works_in_another_win
     assert!(steps.iter().all(|(_, p)| p["text"].as_str().is_none_or(|t| t.starts_with("ab"))), "{steps:?}");
     assert!(steps.len() <= 3, "only the user's steps: {steps:?}");
 }
+
+/// Modify Style is the window's own: two windows on one document each keep their dialog on
+/// the caret paragraph's style, OK in one sends only its own changes (so the other window's
+/// OK later keeps them), and a window on another document changes that document's style alone.
+#[test]
+fn modify_style_in_two_windows_on_one_document_keeps_both_changes() {
+    use crate::dialogs::Dialog;
+    use warkah_doc::props::Underline;
+    let enter = |id: ViewportId| {
+        let key = egui::Event::Key { key: egui::Key::Enter, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+        EVENTS.with(|e| e.borrow_mut().entry(id).or_default().push(key));
+    };
+    let edit = |a: &mut WordApp, f: &dyn Fn(&mut crate::dialogs::modify_style::StyleForm)| match &mut a.dialog {
+        Some(Dialog::ModifyStyle { form, .. }) => f(form),
+        d => panic!("Modify Style isn't open: {d:?}"),
+    };
+    let heading = |a: &WordApp| a.session.doc.styles.get("Heading1").cloned().unwrap();
+    let ctx = backend();
+    let mut a = app("Pendahuluan");
+    a.run("para.style", json!({"style": "Heading 1"})).unwrap();
+    let doc = a.session.document_id();
+    frames(&ctx, &mut a, 2);
+    a.run("view.newWindow", json!({})).unwrap();
+    frames(&ctx, &mut a, 3);
+    let b = a.active_viewport();
+    assert_ne!(b, ViewportId::ROOT);
+    a.run("ui.dialog", json!({"name": "modifyStyle"})).unwrap();
+    edit(&mut a, &|f| f.chr.italic = Some(true));
+    frames(&ctx, &mut a, 2);
+
+    focus(ViewportId::ROOT);
+    frames(&ctx, &mut a, 2);
+    assert_eq!(a.active_viewport(), ViewportId::ROOT);
+    assert!(a.dialog.is_none(), "B's dialog stays in B");
+    a.run("ui.dialog", json!({"name": "modifyStyle"})).unwrap();
+    edit(&mut a, &|f| f.chr.underline = Some(Underline::Double));
+    frames(&ctx, &mut a, 2);
+    enter(ViewportId::ROOT);
+    frames(&ctx, &mut a, 2);
+    assert!(a.dialog.is_none(), "OK closed A's dialog");
+    assert_eq!((heading(&a).chr.underline, heading(&a).chr.italic), (Some(Underline::Double), None));
+
+    focus(b);
+    frames(&ctx, &mut a, 2);
+    assert_eq!(a.active_viewport(), b);
+    assert!(matches!(a.dialog, Some(Dialog::ModifyStyle { .. })), "B kept its dialog");
+    enter(b);
+    frames(&ctx, &mut a, 2);
+    assert!(a.dialog.is_none(), "OK closed B's dialog");
+    assert_eq!((heading(&a).chr.underline, heading(&a).chr.italic), (Some(Underline::Double), Some(true)), "B's OK kept A's change");
+
+    // A third window, on a new document: its Heading 1 is its own.
+    a.run("file.new", json!({})).unwrap();
+    frames(&ctx, &mut a, 3);
+    let c = a.active_viewport();
+    assert_ne!(a.session.document_id(), doc);
+    a.run("para.style", json!({"style": "Heading 1"})).unwrap();
+    a.run("ui.dialog", json!({"name": "modifyStyle"})).unwrap();
+    edit(&mut a, &|f| f.chr.size = Some(40.0));
+    frames(&ctx, &mut a, 2);
+    enter(c);
+    frames(&ctx, &mut a, 2);
+    assert_eq!(heading(&a).chr.size, Some(40.0));
+    focus(ViewportId::ROOT);
+    frames(&ctx, &mut a, 2);
+    assert_eq!(a.session.document_id(), doc);
+    assert_ne!(heading(&a).chr.size, Some(40.0), "the first document's style is untouched");
+    assert_eq!(heading(&a).chr.italic, Some(true));
+}

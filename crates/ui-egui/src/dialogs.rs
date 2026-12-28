@@ -27,6 +27,7 @@ mod find;
 mod font;
 mod forms;
 mod mailings;
+pub(crate) mod modify_style;
 mod page_setup;
 mod paragraph;
 mod styles;
@@ -263,15 +264,7 @@ pub enum Dialog {
         /// The dialog that comes back when this closes (Table of Contents › Modify…).
         #[serde(skip)]
         resume: Option<Box<Dialog>>,
-        id: String,
-        name: String,
-        font: String,
-        size: f32,
-        bold: bool,
-        italic: bool,
-        color: String,
-        before: f32,
-        after: f32,
+        form: Box<modify_style::StyleForm>,
     },
     /// Manage Styles: every style with its preview and description; modify, create, delete and
     /// show or hide them.
@@ -779,6 +772,11 @@ impl Dialog {
             }
             "newStyle" => Dialog::NewStyle { name: "Style1".into(), based_on: "Normal".into(), back: false },
             "manageStyles" => Dialog::ManageStyles { alphabetical: false, selected: s("style") },
+            // Modify Style for the caret paragraph's style.
+            "modifyStyle" => {
+                let id = app.session.doc.styles.find(&s("style")).map(|st| st.id.clone()).unwrap_or_else(|| "Normal".into());
+                Dialog::modify_style(app, &id)?
+            }
             "newTableStyle" | "modifyTableStyle" => crate::dialogs_table_style::open(app, name)?,
             "commands" => Dialog::Commands { query: String::new(), swallow: true },
             "macros" => Dialog::Macros { name: String::new() },
@@ -898,28 +896,7 @@ impl Dialog {
     }
 
     pub fn modify_style(app: &WordApp, id: &str) -> Option<Dialog> {
-        let st = app.session.doc.styles.get(id)?;
-        let rc = app.session.doc.styles.resolve_char(
-            if st.kind == warkah_doc::StyleKind::Paragraph { Some(id) } else { None },
-            &warkah_doc::CharProps { style: if st.kind == warkah_doc::StyleKind::Character { Some(id.into()) } else { None }, ..Default::default() },
-        );
-        let rp = app.session.doc.styles.resolve_para(&warkah_doc::ParaProps { style: Some(id.into()), ..Default::default() });
-        Some(Dialog::ModifyStyle {
-            back: false,
-            resume: None,
-            id: id.into(),
-            name: st.name.clone(),
-            font: rc.font,
-            size: rc.size,
-            bold: rc.bold,
-            italic: rc.italic,
-            color: match rc.color {
-                warkah_doc::TextColor::Rgb(c) => c.hex(),
-                warkah_doc::TextColor::Auto => "auto".into(),
-            },
-            before: rp.space_before,
-            after: rp.space_after,
-        })
+        Some(Dialog::ModifyStyle { back: false, resume: None, form: Box::new(modify_style::StyleForm::read(app, id)?) })
     }
 }
 
