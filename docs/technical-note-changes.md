@@ -2815,3 +2815,31 @@ different. This change follows the design (`dialogs/font_dialog.rs`):
 Not done from the design: the shaded band for each letter on Character Spacing (the preview
 is a picture, without the letters' positions), the arrow on Set As Default, and "(Use Latin
 font)" in the Asian and complex-script boxes.
+
+## 138. The Font dialog drawn as its design, edge to edge (28 December 2026)
+
+After §137 the owner asked for the look of the approved design itself: its layout, frames,
+arrangement, text and button sizes, and the colours of what is selected or in focus. The
+dialog now follows the design's measurements (`dialogs/font_dialog.rs`, `Look`):
+
+- The window adds no margin for this dialog (`dialogs/chrome.rs`): the side menu (180
+  points), the page (padding 12 by 18) and the preview column meet its edges, over a
+  56-point bottom bar, in a body of 900 by 584 points where the window allows.
+- Side menu: the design's icons, 34-point items, the selected one in the dark green.
+- Page: 16-point titles; 12-point labels without Word's colon; boxes 26 points tall with
+  13-point text and a light border; a 128-point label column with the boxes to the page's
+  right edge (Asian and complex-script fonts, emphasis, highlight, OpenType); the underline
+  boxes fill their column; the font and size lists scroll and show their scroll bar.
+- Character Spacing in the design's grid (label, box, By, amount) and the kerning row as
+  designed; notes after a light rule.
+- Effects and shadow tiles with the design's borders and the light green when on; Text
+  Effects' fill is the theme colours (the chosen one again returns to the text's own colour).
+- The preview column tinted, with a white page and a soft shadow.
+- The bottom bar: Set As Default with its chevron, the summary, OK (filled) and Cancel at the
+  right, 30 points tall; Set As Default's menu opens above it, as designed.
+- In dark mode the theme's nearest colours stand in for the design's light ones.
+
+Tests: `font_dialog_font_and_size_lists_scroll`, `font_dialog_boxes_reach_the_pages_right_edge`.
+
+Still different from the design: the Asian and complex-script boxes are the font box used
+elsewhere (type to find a font), drawn as that box is.

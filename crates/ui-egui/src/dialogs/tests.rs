@@ -2356,3 +2356,83 @@ fn font_dialog_shows_and_sets_the_theme_fonts() {
     let Some(d) = Dialog::open("font", &mut app) else { panic!() };
     assert!(matches!(&d, Dialog::Font { font, .. } if font == super::font_dialog::HEADINGS));
 }
+
+/// The Font dialog drawn on its `page` in a 1440×900 window, after a few frames.
+fn font_dialog_harness(page: super::font_dialog::FontPage) -> egui_kittest::Harness<'static, WordApp> {
+    let mut app = app_with("Laporan pengawasan berkala 2026");
+    let _ = app.run("select.text", json!({"text": "pengawasan"}));
+    app.dialog = Dialog::open("font", &mut app);
+    if let Some(Dialog::Font { page: p, .. }) = &mut app.dialog {
+        *p = page;
+    }
+    let mut fonts = false;
+    let mut h = egui_kittest::Harness::builder().with_size(vec2(1440.0, 900.0)).build_ui_state(
+        move |ui, app: &mut WordApp| {
+            let ctx = ui.ctx().clone();
+            if fonts {
+                show(app, &ctx);
+            } else {
+                crate::theme::install_fonts_for(&ctx, false);
+                crate::theme::apply(&ctx, crate::theme::Appearance::Light);
+                fonts = true;
+            }
+        },
+        app,
+    );
+    h.run_steps(6);
+    h
+}
+
+/// The owner's review of the Font dialog: the font and size lists scroll with the wheel, as
+/// the design's scroll bars show.
+#[test]
+fn font_dialog_font_and_size_lists_scroll() {
+    use egui::accesskit::Role;
+    use egui_kittest::kittest::{By, Queryable};
+    let mut h = font_dialog_harness(super::font_dialog::FontPage::Font);
+    let top = |h: &egui_kittest::Harness<'_, WordApp>, label: &str| h.get(By::new().role(Role::ListBoxOption).label(label)).rect().top();
+    for label in ["+Headings", "16"] {
+        let before = top(&h, label);
+        let at = h.get(By::new().role(Role::ListBoxOption).label(label)).rect().center();
+        h.input_mut().events.push(egui::Event::PointerMoved(at));
+        h.run_steps(2);
+        h.input_mut().events.push(egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Line,
+            delta: vec2(0.0, -3.0),
+            phase: egui::TouchPhase::Move,
+            modifiers: egui::Modifiers::NONE,
+            source: egui::MouseWheelSource::Unknown,
+        });
+        h.run_steps(30);
+        let after = top(&h, label);
+        assert!(after < before - 10.0, "the list holding {label} scrolls: {before} -> {after}");
+    }
+}
+
+/// The owner's review of the Font dialog: the drop-downs are as wide as in the design, running
+/// to the right edge of the font page's lists, and of the Effects page's tiles.
+#[test]
+fn font_dialog_boxes_reach_the_pages_right_edge() {
+    use egui::accesskit::Role;
+    use egui_kittest::kittest::{By, Queryable};
+    let h = font_dialog_harness(super::font_dialog::FontPage::Font);
+    let lists_right = h.get(By::new().role(Role::ListBoxOption).label("12")).rect().right();
+    let style_right = h.get(By::new().role(Role::ComboBox).label("Underline style")).rect().right();
+    assert!((style_right - lists_right).abs() < 14.0, "Underline style ends at {style_right}, the lists at {lists_right}");
+    // The complex-script font box: the widest thing on its label's row.
+    let name = h.get_by_label("Complex script font").rect();
+    let right = h
+        .get_all_by_label("Font")
+        .map(|n| n.rect())
+        .filter(|r| r.y_range().contains(name.center().y) && r.left() >= name.right())
+        .map(|r| r.right())
+        .fold(f32::MIN, f32::max);
+    // The box's text field is named, not its arrow (about 20 points at the end).
+    assert!((right - lists_right).abs() < 26.0, "Complex script font's box ends at {right}, the lists at {lists_right}");
+    let h = font_dialog_harness(super::font_dialog::FontPage::Effects);
+    let tiles_right = h.get(By::new().label("Emboss")).rect().right();
+    for label in ["Emphasis mark", "Highlight"] {
+        let right = h.get(By::new().role(Role::ComboBox).label(label)).rect().right();
+        assert!((right - tiles_right).abs() < 10.0, "{label} ends at {right}, the tiles at {tiles_right}");
+    }
+}
