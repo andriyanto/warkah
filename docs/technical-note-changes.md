@@ -2637,3 +2637,16 @@ hover.
 Tests: `protect::tests::a_style_change_is_refused_under_protection` now covers the three
 commands (it fails without the change), `style_buttons_are_off_while_the_document_is_protected`
 covers their buttons.
+
+## 131. Units in Modify Style (28 December 2026)
+
+The owner asked for the Modify Style dialog's lengths, shown in inches, to be offered in
+millimetres or centimetres. The dialog already showed lengths (indents, tab stops, frame size
+and position, list positions) in File › Options › Advanced › Measurement units, which follows
+the region when not set (inches in the United States), and took another unit typed in
+(`2 cm`), but said nothing about it. Its bottom bar now has a Units box: Centimeters,
+Millimeters or Inches. It sets that same option, so the ruler and the other dialogs follow, and
+it is remembered. Spacing, font sizes and border widths stay in points, as in Word.
+
+Test: `the_units_box_shows_lengths_in_centimetres` (an indent of half an inch reads `0.50"`,
+then `1.27 cm`).

@@ -256,3 +256,31 @@ fn style_buttons_are_off_while_the_document_is_protected() {
         }
     }
 }
+
+/// The bottom bar's Units box picks centimetres, millimetres or inches for the dialog's
+/// lengths (File › Options › Advanced › Measurement units): the Paragraph page's indents are
+/// then shown and typed in that unit. Set `WARKAH_MODIFY_STYLE_SHOTS` to a folder to save a
+/// picture.
+#[test]
+fn the_units_box_shows_lengths_in_centimetres() {
+    let mut app = app_with("Pendahuluan", "Heading 1");
+    let _ = app.run("file.options", json!({"units": "inches"}));
+    let _ = app.run("styles.modify", json!({"style": "Heading1", "para": {"indentLeft": 36.0}}));
+    app.dialog = Dialog::modify_style(&app, "Heading1");
+    if let Some(Dialog::ModifyStyle { form, .. }) = &mut app.dialog {
+        form.page = StylePage::Paragraph;
+    }
+    let mut h = harness(app);
+    h.run_steps(2);
+    let left = |h: &egui_kittest::Harness<'_, WordApp>| h.get_by_label("Left:").accesskit_node().value().map(|v| v.to_string());
+    assert_eq!(left(&h).as_deref(), Some("0.50\""), "half an inch, in inches");
+    h.get_by_label("Units:").click();
+    h.run_steps(2);
+    h.get_by_label("Centimeters").click();
+    h.run_steps(3);
+    assert_eq!(h.state().session.units(), warkah_geom::Unit::Centimeters);
+    assert_eq!(left(&h).as_deref(), Some("1.27 cm"), "the indent is shown in centimetres");
+    if let Some(dir) = std::env::var_os("WARKAH_MODIFY_STYLE_SHOTS") {
+        h.render().unwrap().save(std::path::Path::new(&dir).join("units-cm.png")).unwrap();
+    }
+}
