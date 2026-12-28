@@ -2694,3 +2694,23 @@ keeps Aptos and Aptos Display as its theme fonts.
 Tests: `new_documents_are_in_arial_and_files_without_a_theme_keep_aptos` (the part about a file
 without a theme fails without the reader's change); `modify_style_font_box_finds_the_family`
 now types a bundled family, since Aptos Display is no longer listed.
+
+## 133. Font › Set As Default (28 December 2026)
+
+After §132 the owner asked for Word's Set As Default in the Font dialog, so a person can
+choose the default font themselves. The dialog's Set As Default button offers **This document
+only** and **This document and all new documents**, as Word asks; the font and size in the
+dialog become the default for Normal text (the document defaults, and Normal's own where it
+names a font or size). Headings keep their style's font, and text with its own font keeps it.
+
+- `format.setDefault {"font"?, "size"?, "scope"?: "document" | "all"}`: one undo step in the
+  document. With `all` it is also saved (`Prefs::default_font`): every new blank document
+  (`file.new`) starts with it, and so does the blank document a session starts with, while
+  nobody has touched it (`Session::apply_default_font`, not an edit). A damaged saved value
+  reads as none.
+- Refused under Restrict Editing (as §129) and when formatting is limited to styles.
+- Without a saved default, new documents are Arial 12 pt (§132).
+
+Tests: `set_as_default_font_changes_this_documents_normal_text`,
+`set_as_default_font_for_new_documents`, the protection test with `format.setDefault`, and the
+dialog's `font_dialog_set_as_default_changes_normal_text`.

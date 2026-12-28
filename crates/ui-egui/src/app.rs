@@ -269,6 +269,8 @@ impl WordApp {
         };
         if self.applied_editing.as_ref().is_none_or(|(l, e)| *l != lang || *e != editing) {
             self.session.set_editing_language(editing.as_deref());
+            // The starting blank document takes the font Set As Default saved for new ones.
+            self.session.apply_default_font();
             self.applied_editing = Some((lang, editing));
         }
         options::sync(self);
