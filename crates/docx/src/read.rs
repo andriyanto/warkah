@@ -247,6 +247,9 @@ fn read_opened_in(pkg: &Package, chunks: ChunkState) -> Result<(Document, usize,
         chunks,
     };
     r.doc.missing_pictures.main = main.clone();
+    // A file with no theme of its own keeps Word's theme fonts, not a new document's (Arial).
+    r.doc.settings.major_font = warkah_doc::styles::UNNAMED_HEADING_FONT.into();
+    r.doc.settings.minor_font = warkah_doc::styles::UNNAMED_FONT.into();
     r.pc.major_font = r.doc.settings.major_font.clone();
     r.pc.minor_font = r.doc.settings.minor_font.clone();
     let part = |t: &str| rels.by_type(t).filter(|x| !x.external).map(|x| x.target.clone());

@@ -495,9 +495,18 @@ impl Default for StyleSheet {
 
 /// The default heading colour.
 pub const HEADING_BLUE: Rgb = Rgb(0x0F, 0x47, 0x61);
-/// Default body/heading fonts (theme minor/major). Substituted by layout when not installed.
-pub const BODY_FONT: &str = "Aptos";
-pub const HEADING_FONT: &str = "Aptos Display";
+/// New documents' body and heading fonts (theme minor/major): Arial, installed on every Windows
+/// and Mac and drawn with a metric-compatible open face (Liberation Sans, Arimo) elsewhere. They
+/// were Word 365's Aptos and Aptos Display until 28 December 2026, which aren't installed without
+/// Microsoft Office and can't be bundled, so most computers showed a substitute.
+pub const BODY_FONT: &str = "Arial";
+pub const HEADING_FONT: &str = "Arial";
+/// The font of text whose document names none at all, not even in its defaults (a file from
+/// another program): Word 365's body font, as it was before new documents moved to Arial, so
+/// such files lay out as they did.
+pub const UNNAMED_FONT: &str = "Aptos";
+/// The heading font ([`UNNAMED_FONT`]'s) of a file that has no theme of its own.
+pub const UNNAMED_HEADING_FONT: &str = "Aptos Display";
 
 fn chr() -> CharProps {
     CharProps::default()
