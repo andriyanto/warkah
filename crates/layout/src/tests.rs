@@ -10498,6 +10498,45 @@ fn a_frame_inside_a_text_box_flows_with_its_text() {
     assert!(commissioner > secretary + 5.0, "the text after them follows: {commissioner} vs {secretary}");
 }
 
+/// A text frame in the body text, the paragraph's own or its style's, is placed apart as in a
+/// header or cell: it takes no room in the flow, the next paragraph's lines start beside it,
+/// clear of it, and a frame that sets text above and below it (`notBeside`) pushes them under
+/// it. Warkah laid a framed body paragraph out as an ordinary one.
+#[test]
+fn a_text_frame_in_the_body_floats_beside_the_text() {
+    crate::test_fonts();
+    use warkah_doc::props::TextFrame;
+    let lay_with = |wrap: &str, by_style: bool| {
+        let long = "Words that run on for a while so that this paragraph needs several lines in its column. ".repeat(4);
+        let mut d = Document::from_text(&format!("Framed\n{long}"));
+        let frame =
+            TextFrame { w: Some(100.0), h_anchor: "text".into(), v_anchor: "text".into(), wrap: wrap.into(), h_space: 9.0, ..Default::default() };
+        if by_style {
+            let st = warkah_doc::styles::Style {
+                id: "Boxed".into(),
+                name: "Boxed".into(),
+                kind: warkah_doc::styles::StyleKind::Paragraph,
+                para: ParaProps { frame: Some(frame), ..Default::default() },
+                ..Default::default()
+            };
+            Arc::make_mut(&mut d.styles).upsert(st);
+            d.body[0] = warkah_doc::para_block(warkah_doc::Paragraph::with_text("Framed", Default::default()).styled("Boxed"));
+        } else if let Some(warkah_doc::Block::Para(p)) = d.body.get_mut(0).map(Arc::make_mut) {
+            p.props.frame = Some(frame);
+        }
+        let l = lay(&d);
+        let at = |i: usize| l.caret(&Pos { story: StoryRef::Body, path: Path::top(i), off: 0 }).unwrap();
+        (at(0), at(1))
+    };
+    for by_style in [false, true] {
+        let (frame, text) = lay_with("around", by_style);
+        assert!((frame.top - text.top).abs() < 2.0, "the frame takes no room (style {by_style}): {} vs {}", frame.top, text.top);
+        assert!(text.x > frame.x + 100.0, "the text starts right of the 100 pt frame (style {by_style}): {} vs {}", text.x, frame.x);
+    }
+    let (frame, text) = lay_with("notBeside", false);
+    assert!(text.top > frame.top + 5.0, "text above and below only: {} vs {}", text.top, frame.top);
+}
+
 /// Where a list paragraph's text starts when its style has indents of its own (measured in Word,
 /// `plan/word` R16): the list level's indents go on top of the most derived style that gives the
 /// list, so that style's own indent (and those of styles based on it) win, its base styles' don't

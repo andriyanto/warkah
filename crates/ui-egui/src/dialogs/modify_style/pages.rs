@@ -853,16 +853,6 @@ fn frame(app: &mut WordApp, ui: &mut Ui, form: &mut StyleForm) {
         }
         ui.end_row();
     });
-    // Layout places frames in headers, footers, table cells and text boxes; the body text runs
-    // a framed paragraph with the text for now (crates/layout, `boxes::layout_box`).
-    let t = Tokens::get(ui.ctx());
-    ui.label(
-        egui::RichText::new(tl!(
-            "Warkah places a frame in headers, footers and table cells; in the body text it is kept in the style and saved files, and shows in Word."
-        ))
-        .small()
-        .color(t.text_dim),
-    );
     let mut lock = f.anchor_lock.unwrap_or(false);
     if ui.checkbox(&mut lock, tl!("Lock anchor")).changed() {
         f.anchor_lock = Some(lock);
