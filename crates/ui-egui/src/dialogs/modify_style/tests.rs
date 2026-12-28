@@ -256,3 +256,24 @@ fn style_buttons_are_off_while_the_document_is_protected() {
         }
     }
 }
+
+/// Automatically update: the Styles page's check box sends `autoUpdate`, and the style then
+/// takes formatting given to its paragraphs. Normal can't update automatically.
+#[test]
+fn automatically_update_is_sent_and_normal_cant_have_it() {
+    let mut app = app_with("Pendahuluan", "Heading 1");
+    let mut f = StyleForm::read(&app, "Heading1").unwrap();
+    f.auto_update = true;
+    let p = f.params().unwrap();
+    assert_eq!(p["autoUpdate"], json!(true));
+    assert!(app.run("styles.modify", p).is_ok());
+    assert!(style(&app, "Heading1").auto_update);
+    let _ = app.run("para.alignCenter", json!({}));
+    assert_eq!(style(&app, "Heading1").para.align, Some(warkah_doc::props::Align::Center), "the style took the formatting");
+    // The check box is greyed out for Normal.
+    let mut app = app_with("Isi", "Normal");
+    app.dialog = Dialog::modify_style(&app, "Normal");
+    let h = harness(app);
+    let node = h.get_by_label("Automatically update");
+    assert!(node.accesskit_node().is_disabled(), "Normal doesn't update automatically");
+}
