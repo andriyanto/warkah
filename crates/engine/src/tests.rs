@@ -6681,6 +6681,82 @@ fn update_to_match_takes_a_numbered_paragraphs_list_into_the_style() {
     assert_eq!(s.doc.styles.get("Heading1").and_then(|st| st.para.numbering).map(|x| x.num), Some(roman));
 }
 
+/// Update to Match Selection and the Format Painter take every kind of formatting, not only the
+/// font: tab stops (with the style's own), a frame, borders and shading, indents and spacing,
+/// and character effects, spacing and text effects. The paragraph made to match, or painted,
+/// resolves to what the source does.
+#[test]
+fn update_to_match_and_the_painter_take_every_kind_of_formatting() {
+    let mut s = Session::new(warkah_doc::Document::from_text("Source text\nHeading text\nPainted text"));
+    // Normal has a stop of its own at 0.5", which the source's stops add to.
+    run(&mut s, "styles.modify", json!({"style": "Normal", "para": {"tabs": [{"pos": 36.0, "align": "left", "leader": "none"}]}}));
+    caret_in(&mut s, 1, 0);
+    run(&mut s, "para.style", json!({"style": "Heading 1"}));
+    select_all_of(&mut s, 0);
+    let para = json!({
+        "tabs": [{"pos": 216.0, "align": "right", "leader": "dot"}],
+        "frame": {"w": 120.0, "wrap": "around", "hAnchor": "text", "vAnchor": "text"},
+        "borders": {"top": {"style": "single", "width": 1.0, "color": "5B7559", "space": 1.0}, "bottom": {"style": "double", "width": 1.5, "color": "5B7559", "space": 1.0}},
+        "shading": "EEF1EC",
+        "indentLeft": 18.0,
+        "spaceBefore": 9.0,
+        "keepLines": true
+    });
+    run(&mut s, "para.set", json!({"props": para}));
+    let chr = json!({"smallCaps": true, "spacing": 1.5, "scale": 90.0, "underline": "dotted",
+        "textEffects": {"glow": {"color": "C9962B", "size": 6.0, "transparency": 40.0}}});
+    run(&mut s, "format.set", json!({"props": chr}));
+    let looks = |s: &Session, block: usize| {
+        let p = para_at(s, block);
+        let rp = s.doc.styles.resolve_para(&p.props);
+        let rc = s.doc.styles.resolve_char(p.props.style.as_deref(), p.props_of_char(1));
+        let tabs: Vec<(f32, warkah_doc::props::TabAlign)> = rp.tabs.iter().map(|t| (t.pos, t.align)).collect();
+        (
+            tabs,
+            rp.frame.clone(),
+            rp.borders,
+            rp.shading,
+            rp.indent_left,
+            rp.space_before,
+            rp.keep_lines,
+            rc.small_caps,
+            rc.spacing,
+            rc.scale,
+            rc.underline,
+            rc.text_effects.clone(),
+        )
+    };
+    let source = looks(&s, 0);
+    assert_eq!(source.0.len(), 2, "the style's stop and the source's own: {:?}", source.0);
+    // The Format Painter, from the caret, clicked onto the third paragraph.
+    caret_in(&mut s, 0, 3);
+    run(&mut s, "edit.formatPainter", json!({}));
+    caret_in(&mut s, 2, 2);
+    run(&mut s, "edit.pasteFormat", json!({}));
+    assert_eq!(looks(&s, 2), source, "painted");
+    // Update Heading 1 to match the source: the heading looks the same.
+    select_all_of(&mut s, 0);
+    run(&mut s, "styles.updateToMatch", json!({"style": "Heading1"}));
+    let heading = looks(&s, 1);
+    assert_eq!(heading.0, source.0, "tab stops");
+    assert_eq!(heading.1, source.1, "frame");
+    assert_eq!((heading.2, heading.3), (source.2, source.3), "borders and shading");
+    assert_eq!((heading.4, heading.5, heading.6), (source.4, source.5, source.6), "indent, spacing, keep lines");
+    assert_eq!((heading.7, heading.8, heading.9, heading.10), (source.7, source.8, source.9, source.10), "character effects");
+    assert_eq!(heading.11, source.11, "text effects");
+    // A style based on no style takes the stops the painted paragraph has from Normal too, not
+    // only its own (the style is made on the heading: a new style is applied where it is made).
+    caret_in(&mut s, 1, 0);
+    run(&mut s, "styles.create", json!({"name": "Standalone", "fromSelection": false}));
+    let id = s.doc.styles.find("Standalone").map(|x| x.id.clone()).unwrap();
+    run(&mut s, "styles.modify", json!({"style": id, "basedOn": ""}));
+    select_all_of(&mut s, 2);
+    run(&mut s, "styles.updateToMatch", json!({"style": id}));
+    let tabs: Vec<f32> =
+        s.doc.styles.resolve_para(&warkah_doc::ParaProps { style: Some(id), ..Default::default() }).tabs.iter().map(|t| t.pos).collect();
+    assert_eq!(tabs, [36.0, 216.0]);
+}
+
 #[test]
 fn styles_apply_rejected_on_protected_document() {
     let mut s = s();
