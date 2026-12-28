@@ -89,19 +89,28 @@ impl DefaultFont {
 
     /// Make it `doc`'s default (Normal's too, where Normal names its own font or size).
     pub fn apply(&self, doc: &mut warkah_doc::Document) {
+        // +Body and +Headings are the theme's fonts, and Normal text follows them; any other
+        // font is named directly.
+        let theme = self.font.as_deref().and_then(crate::cmd::format::theme_font_named);
+        let font = match theme {
+            Some(t) => Some(t.font(&doc.settings.major_font, &doc.settings.minor_font).to_string()),
+            None => self.font.clone(),
+        };
         let styles = std::sync::Arc::make_mut(&mut doc.styles);
-        if let Some(f) = &self.font {
+        if let Some(f) = &font {
             styles.default_chr.font = Some(f.clone());
             styles.default_chr.font_cs = Some(f.clone());
+            styles.default_chr.font_theme = theme;
         }
         if let Some(sz) = self.size {
             styles.default_chr.size = Some(sz);
             styles.default_chr.size_cs = Some(sz);
         }
         if let Some(n) = styles.styles.iter_mut().find(|x| x.id == "Normal") {
-            if let Some(f) = self.font.as_ref().filter(|_| n.chr.font.is_some()) {
+            if let Some(f) = font.as_ref().filter(|_| n.chr.font.is_some()) {
                 n.chr.font = Some(f.clone());
                 n.chr.font_cs = n.chr.font_cs.as_ref().map(|_| f.clone());
+                n.chr.font_theme = theme;
             }
             if let Some(sz) = self.size.filter(|_| n.chr.size.is_some()) {
                 n.chr.size = Some(sz);

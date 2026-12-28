@@ -19,6 +19,9 @@ pub const MAX_DROP_CAP_DISTANCE: f32 = 1584.0;
 #[serde(rename_all = "camelCase")]
 pub struct ResolvedChar {
     pub font: String,
+    /// The theme font the font refers to (+Body, +Headings), if it does.
+    #[serde(default)]
+    pub font_theme: Option<crate::props::ThemeFont>,
     pub size: f32,
     pub bold: bool,
     pub italic: bool,
@@ -92,6 +95,8 @@ impl ResolvedChar {
         ResolvedChar {
             // A symbol character is shown in its own font (`w:sym`), whatever the run's font.
             font: c.shown_font().map(str::to_string).unwrap_or_else(|| crate::styles::UNNAMED_FONT.to_string()),
+            // A symbol's own font is no theme font.
+            font_theme: c.font_theme.filter(|_| c.sym_font.as_deref().is_none_or(|f| f.trim().is_empty())),
             size: c.size.unwrap_or(crate::props::DEFAULT_FONT_SIZE).clamp(1.0, 1638.0),
             bold: c.bold.unwrap_or(false),
             italic: c.italic.unwrap_or(false),

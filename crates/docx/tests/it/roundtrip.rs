@@ -72,6 +72,8 @@ fn every_char_prop_round_trips() {
     let all = CharProps {
         style: Some("Strong".into()),
         font: Some("Georgia".into()),
+        // A theme font is its own test (`theme_fonts_round_trip`).
+        font_theme: None,
         // The symbol's own font: the run is written as `w:sym` characters (#2036).
         sym_font: Some("Wingdings".into()),
         size: Some(10.5),
@@ -3007,6 +3009,42 @@ fn a_style_that_updates_automatically_round_trips() {
     let back = warkah_docx::read(&bytes).expect("read");
     assert!(back.styles.get("Catatan").is_some_and(|st| st.auto_update));
     assert!(back.styles.get("Normal").is_some_and(|st| !st.auto_update));
+}
+
+/// Theme fonts (+Body, +Headings) stay references: written as `w:asciiTheme`/`w:hAnsiTheme`
+/// beside the font they are now, read back as references, and a font named without a theme
+/// isn't one. A new document's Normal is +Body and its Heading 1 +Headings, as in Word.
+#[test]
+fn theme_fonts_round_trip() {
+    use warkah_doc::props::ThemeFont;
+    let mut d = Document::from_text("Body\nHeading\nGeorgia");
+    let minor = d.settings.minor_font.clone();
+    if let Some(Block::Para(p)) = d.body.get_mut(2).map(Arc::make_mut) {
+        let _ = p.format(0, 7, &|c| c.font = Some("Georgia".into()));
+    }
+    if let Some(Block::Para(p)) = d.body.get_mut(1).map(Arc::make_mut) {
+        p.props = ParaProps { style: Some("Heading1".into()), ..Default::default() }.into();
+    }
+    let xml = {
+        use std::io::Read;
+        let bytes = warkah_docx::write(&d).expect("write");
+        let mut z = zip::ZipArchive::new(std::io::Cursor::new(bytes)).expect("zip");
+        let mut s = String::new();
+        z.by_name("word/styles.xml").expect("styles").read_to_string(&mut s).expect("read");
+        s
+    };
+    assert!(xml.contains(&format!(r#"w:ascii="{minor}" w:hAnsi="{minor}" w:asciiTheme="minorHAnsi" w:hAnsiTheme="minorHAnsi""#)), "{xml}");
+    assert!(xml.contains(r#"w:asciiTheme="majorHAnsi""#), "{xml}");
+    let back = rt(&d);
+    assert_eq!(back.styles.default_chr.font_theme, Some(ThemeFont::Minor));
+    assert_eq!(back.styles.get("Heading1").and_then(|s| s.chr.font_theme), Some(ThemeFont::Major));
+    let p = paras(&back);
+    let rc = |i: usize| {
+        p.get(i).map(|p| back.styles.resolve_char(p.props.style.as_deref(), &p.runs.first().map(|r| (*r.props).clone()).unwrap_or_default()))
+    };
+    assert_eq!(rc(0).and_then(|r| r.font_theme), Some(ThemeFont::Minor), "Normal text is +Body");
+    assert_eq!(rc(1).and_then(|r| r.font_theme), Some(ThemeFont::Major), "Heading 1 is +Headings");
+    assert_eq!(rc(2).map(|r| (r.font, r.font_theme)), Some(("Georgia".to_string(), None)), "Georgia isn't a theme font");
 }
 
 /// New documents are in Arial (body and headings), saved as the theme's fonts; a file with no

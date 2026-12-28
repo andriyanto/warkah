@@ -2717,3 +2717,25 @@ ODT, RTF and HTML don't carry them yet.
 Tests: `layout::tests::opentype::*` (the figures and Cyrillic alternates of the bundled Source
 Serif 4 change; they fail without passing the features), the docx
 `opentype_features_are_read_and_written_in_order` and `every_char_prop_round_trips`.
+
+## 135. Theme fonts as references: +Body and +Headings (28 December 2026)
+
+Word's Font list starts with +Body and +Headings, the document theme's minor and major fonts;
+text in them follows when the theme's fonts change (Design › Fonts). Warkah turned them into
+plain font names as a file was read. The owner asked for real references:
+
+- `CharProps::font_theme` (`ThemeFont::Minor` for +Body, `Major` for +Headings) beside
+  `font`, which keeps the name it is now, so layout, export and everything else that reads the
+  font are unchanged. `ResolvedChar::font_theme` says which theme font resolved text is in.
+- .docx: read from `w:asciiTheme`/`w:hAnsiTheme` (`minorHAnsi`, `majorHAnsi`…), written back
+  beside `w:ascii`/`w:hAnsi`. A font named directly drops the reference (`CharProps::overlay`).
+- New documents: Normal text is +Body; Heading 1, Heading 2 and Title are +Headings, the
+  other headings +Body, as in Word.
+- `Document::refresh_theme_fonts` gives text in a theme font the theme's fonts as they are now,
+  in the defaults, the styles and every run of every story; Design › Fonts and Themes run it.
+  Styles that name a font of their own keep Design › Fonts' earlier guess.
+- `format.font {"name": "+Body"}` (or `"+Headings"`) and `format.set {"props": {"fontTheme":
+  "minor"}}` set a theme font; `format.state` reports `fontTheme`.
+
+Tests: `theme_fonts_follow_design_fonts` (fails without the refresh), the docx
+`theme_fonts_round_trip`.
