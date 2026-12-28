@@ -872,14 +872,14 @@ fn modify_style_font_box_finds_the_family() {
     let key = |key, modifiers| egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers };
     h.event(key(egui::Key::A, egui::Modifiers::COMMAND));
     h.step();
-    h.event(egui::Event::Text("aptos disp".into()));
+    h.event(egui::Event::Text("source ser".into()));
     h.step();
     // Enter both picks the highlighted family and presses OK, as in the Font dialog.
     h.event(key(egui::Key::Enter, egui::Modifiers::NONE));
     h.run_steps(2);
     assert!(h.state().dialog.is_none(), "Enter pressed OK");
     let rc = h.state().session.doc.styles.resolve_char(Some("Normal"), &warkah_doc::CharProps::default());
-    assert_eq!(rc.font, warkah_doc::styles::HEADING_FONT);
+    assert_eq!(rc.font, warkah_fonts::DEFAULT_FAMILY);
 }
 
 /// A dialog was pinned by its anchor, so dragging its title bar did nothing (#732).
@@ -2222,4 +2222,46 @@ fn font_dialog_opens_at_its_final_size() {
         widths.push(h.get_by_label("OK").rect().min.x);
     }
     assert!(widths[2..].windows(2).all(|w| w[0] == w[1]), "the dialog keeps growing: {widths:?}");
+}
+
+/// The Font dialog's Set As Default asks where (this document, or new ones too) and makes the
+/// dialog's font and size Normal text's default; the dialog closes. Set
+/// `WARKAH_FONT_DEFAULT_SHOTS` to a folder to save a picture of the menu.
+#[test]
+fn font_dialog_set_as_default_changes_normal_text() {
+    use egui_kittest::kittest::Queryable;
+    for (choice, all) in [("This document only", false), ("This document and all new documents", true)] {
+        let mut app = app_with("Isi laporan");
+        app.dialog = Dialog::open("font", &mut app);
+        if let Some(Dialog::Font { font, size, .. }) = &mut app.dialog {
+            *font = "Georgia".into();
+            *size = "11".into();
+        }
+        let mut fonts = false;
+        let mut h = egui_kittest::Harness::builder().with_size(vec2(1000.0, 800.0)).build_ui_state(
+            move |ui, app: &mut WordApp| {
+                let ctx = ui.ctx().clone();
+                if fonts {
+                    show(app, &ctx);
+                } else {
+                    crate::theme::install_fonts_for(&ctx, false);
+                    crate::theme::apply(&ctx, crate::theme::Appearance::Light);
+                    fonts = true;
+                }
+            },
+            app,
+        );
+        h.run_steps(3);
+        h.get_by_label("Set As Default").click();
+        h.run_steps(2);
+        if let Some(dir) = std::env::var_os("WARKAH_FONT_DEFAULT_SHOTS") {
+            h.render().unwrap().save(std::path::Path::new(&dir).join("font-set-as-default.png")).unwrap();
+        }
+        h.get_by_label(choice).click();
+        h.run_steps(2);
+        assert!(h.state().dialog.is_none(), "{choice}: the dialog closes");
+        let rc = h.state().session.doc.styles.resolve_char(Some("Normal"), &warkah_doc::CharProps::default());
+        assert_eq!((rc.font.as_str(), rc.size), ("Georgia", 11.0), "{choice}");
+        assert_eq!(h.state().session.prefs.default_font.is_some(), all, "{choice}");
+    }
 }

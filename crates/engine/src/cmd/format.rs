@@ -151,6 +151,8 @@ pub fn specs() -> Vec<CommandSpec> {
         .params(r#"{"mark"?: "none" | "dot" | "comma" | "circle" | "underDot"}"#),
         CommandSpec::new("format.charStyle", "Apply Character Style", "Home › Styles", char_style).params(r#"{"style": string}"#),
         CommandSpec::new("format.set", "Set Character Formatting", "Home › Font › Font", set).params(r#"{"props": CharProps}"#),
+        CommandSpec::new("format.setDefault", "Set As Default Font", "Home › Font › Font", set_default)
+            .params(r#"{"font"?: string, "size"?: points, "scope"?: "document" (default) | "all" (also every new blank document, saved)}"#),
         CommandSpec::new("format.fontDialog", "Font Dialog", "Home › Font", |s, _| {
             s.push_ui_request(json!({"open": "font"}));
             sel_result(s)
@@ -1034,6 +1036,38 @@ fn enclose(s: &mut Session, v: &Value) -> CmdResult {
     };
     s.sel = crate::Selection { anchor: at, focus: end };
     sel_result(s)
+}
+
+/// Font › Set As Default: the font and size become the document's default (its Normal text),
+/// and with `scope: "all"` every new blank document's too (a saved preference). Text with its
+/// own font keeps it; headings keep their style's font.
+fn set_default(s: &mut Session, v: &Value) -> CmdResult {
+    let font = match v.get("font") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(f)) if !f.trim().is_empty() && f.chars().count() <= crate::prefs::DefaultFont::MAX_NAME => Some(f.trim().to_string()),
+        Some(_) => return Err(CmdError::Params("`font` must be a font name".into())),
+    };
+    let size = match v.get("size") {
+        None | Some(Value::Null) => None,
+        Some(n) => Some(
+            n.as_f64()
+                .map(|x| x as f32)
+                .filter(|x| x.is_finite() && (1.0..=1638.0).contains(x))
+                .ok_or_else(|| CmdError::Params("`size` must be 1 to 1638 points".into()))?,
+        ),
+    };
+    let all = match p::str(v, "scope") {
+        None | Some("document") => false,
+        Some("all") => true,
+        Some(o) => return Err(CmdError::Params(format!("`scope` must be \"document\" or \"all\", not {o:?}"))),
+    };
+    let chosen = crate::prefs::DefaultFont { font, size }.valid().ok_or_else(|| CmdError::Params("`font` or `size` is required".into()))?;
+    chosen.apply(&mut s.doc);
+    if all {
+        s.prefs.default_font = Some(chosen.clone());
+    }
+    super::para::touch_all(s);
+    Ok(json!({"font": chosen.font, "size": chosen.size, "scope": if all { "all" } else { "document" }}))
 }
 
 #[cfg(test)]

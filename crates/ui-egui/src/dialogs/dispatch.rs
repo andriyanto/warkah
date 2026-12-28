@@ -272,11 +272,58 @@ fn font_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     ui.separator();
     ui.label(egui::RichText::new(tl!("Preview")).small().weak());
     font_sample_box(app, ui, sample_paper(app), &sample_props, (*sup, *sub), *hidden);
-    let (ok, cancel) = buttons(ui, tl!("OK"));
+    let mut scope = None;
+    let (ok, cancel) = ui
+        .horizontal(|ui| {
+            ui.add_space(0.0);
+            set_as_default_button(app, ui, &mut scope);
+            buttons(ui, tl!("OK"))
+        })
+        .inner;
+    if let Some(scope) = scope {
+        set_default_font(app, d, scope);
+        return true;
+    }
     if ok {
         apply_font(app, d);
     }
     ok || cancel
+}
+
+/// The Font dialog's Set As Default: a menu of where the font and size become the default, as
+/// Word asks. `scope` is what was picked (`document` or `all`). Greyed out, the reason on hover,
+/// while the document can't change its default (Restrict Editing).
+fn set_as_default_button(app: &WordApp, ui: &mut Ui, scope: &mut Option<&'static str>) {
+    let why = app.session.why_disabled("format.setDefault");
+    let r = ui.add_enabled(why.is_none(), egui::Button::new(tl!("Set As Default")));
+    let r = match why {
+        Some(w) => r.on_disabled_hover_text(tl!(w)),
+        None => r.on_hover_text(tl!("Make this font and size the default for Normal text")),
+    };
+    egui::Popup::menu(&r).show(|ui| {
+        if ui.button(tl!("This document only")).clicked() {
+            *scope = Some("document");
+        }
+        if ui.button(tl!("This document and all new documents")).clicked() {
+            *scope = Some("all");
+        }
+    });
+}
+
+/// Set As Default: the dialog's font (by its stored name) and size, for `scope`.
+fn set_default_font(app: &mut WordApp, d: &Dialog, scope: &str) {
+    let props = super::font::font_props(d);
+    let mut v = serde_json::Map::new();
+    if let Some(f) = props.get("font").and_then(Value::as_str).filter(|f| !f.trim().is_empty()) {
+        v.insert("font".into(), json!(app.previews.font_stored(f)));
+    }
+    if let Some(sz) = props.get("size").filter(|s| s.is_number()) {
+        v.insert("size".into(), sz.clone());
+    }
+    v.insert("scope".into(), json!(scope));
+    if let Err(e) = app.run("format.setDefault", Value::Object(v)) {
+        app.status(e);
+    }
 }
 
 fn paragraph_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {

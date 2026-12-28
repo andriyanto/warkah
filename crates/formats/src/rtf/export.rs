@@ -893,7 +893,7 @@ pub fn export(doc: &Document) -> String {
     };
     let doc = marked.as_ref().unwrap_or(doc);
     let flow = model::from_doc_tracked(doc);
-    let base_font = doc.styles.default_chr.font.clone().unwrap_or_else(|| warkah_doc::styles::BODY_FONT.to_string());
+    let base_font = doc.styles.default_chr.font.clone().unwrap_or_else(|| warkah_doc::styles::UNNAMED_FONT.to_string());
     let mut w = Writer {
         marks,
         t: Tables { fonts: vec![base_font], colors: Vec::new() },
