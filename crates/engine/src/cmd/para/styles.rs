@@ -90,14 +90,22 @@ pub(super) fn create_style(s: &mut Session, v: &Value) -> CmdResult {
         priority: Some(50),
         ..Default::default()
     };
+    let (a, b) = s.sel.ordered();
     if p::bool(v, "fromSelection").unwrap_or(true)
-        && let Some(para) = s.doc.para_at(&s.sel.focus)
+        && let Some(para) = s.doc.para_at(&a)
     {
         st.para = para.props.clone().into_inner();
         st.para.style = None;
         st.para.numbering = None;
-        // A symbol's own font is the symbol's, not the style's.
-        st.chr = para.props_at(s.sel.focus.off).clone().without_symbol();
+        // The selection's first letter, past a bookmark before it (as Update to Match reads
+        // it). A symbol's own font is the symbol's, not the style's.
+        let to = if a.path == b.path && a.story == b.story { b.off } else { para.len() };
+        st.chr = match crate::cmd::edit::painter_source(para, a.off, to) {
+            Some(i) => para.props_of_char(i),
+            None => para.props_at(a.off),
+        }
+        .clone()
+        .without_symbol();
         st.chr.style = None;
         st.chr.link = None;
         st.chr.ins = None;
@@ -276,8 +284,16 @@ pub(super) fn update_to_match(s: &mut Session, v: &Value) -> CmdResult {
     if !matches!(target.kind, StyleKind::Paragraph | StyleKind::Character) {
         return Err(CmdError::Failed(format!("`{}` can't be updated to match the selection", target.name)));
     }
-    // A symbol's own font is the symbol's, not the style's.
-    let direct = if s.sel.is_collapsed() { para.props_at(a.off) } else { para.props_of_char(a.off) }.clone().without_symbol();
+    // The selection's look is its first letter's: a heading selected whole starts with the
+    // bookmark a table of contents points at, which has no formatting (the Format Painter reads
+    // it the same way). A symbol's own font is the symbol's, not the style's.
+    let to = if a.path == b.path && a.story == b.story { b.off } else { para.len() };
+    let direct = match crate::cmd::edit::painter_source(&para, a.off, to) {
+        Some(i) => para.props_of_char(i),
+        None => para.props_at(a.off),
+    }
+    .clone()
+    .without_symbol();
     let para_style = para.props.style.clone().unwrap_or_else(|| "Normal".into());
     // How the selection looks: document defaults, its paragraph style chain, its character
     // style chain, direct formatting (the resolve order, before defaults are filled in).
@@ -302,7 +318,14 @@ pub(super) fn update_to_match(s: &mut Session, v: &Value) -> CmdResult {
         _ => sheet.para_style_props(&id),
     };
     let chr = retarget(&target.chr, &have_c, &want_c, CHAR_KEEP)?;
-    let pp = if target.kind == StyleKind::Paragraph { retarget(&target.para, &have_p, &want_p, PARA_KEEP)? } else { target.para.clone() };
+    let mut pp = if target.kind == StyleKind::Paragraph { retarget(&target.para, &have_p, &want_p, PARA_KEEP)? } else { target.para.clone() };
+    // A numbered paragraph's list goes into the style, as in Word: every paragraph in the style
+    // is then numbered with it (a heading numbered I, II keeps I, II when the style is applied
+    // again). A paragraph with no list of its own leaves the style's numbering as it is.
+    let list = para.props.numbering.filter(|n| n.num != 0 && target.kind == StyleKind::Paragraph);
+    if let Some(n) = list {
+        pp.numbering = Some(n);
+    }
     if let Some(st) = Arc::make_mut(&mut s.doc.styles).get_mut(&id) {
         st.chr = chr;
         st.para = pp;
@@ -314,6 +337,10 @@ pub(super) fn update_to_match(s: &mut Session, v: &Value) -> CmdResult {
             let p = s.doc.para_mut(a.story, &path)?;
             p.props.style = Some(id.clone());
             p.props = strip_matching(&*p.props, &want_p, PARA_KEEP).into();
+            // Its list is the style's now.
+            if list.is_some() && p.props.numbering == list {
+                p.props = ParaProps { numbering: None, ..(*p.props).clone() }.into();
+            }
             let len = p.len();
             p.format(0, len, &|c| *c = strip_matching(c, &want_c, CHAR_KEEP))?;
             p.mark = strip_matching(&*p.mark, &want_c, CHAR_KEEP).into();
@@ -328,7 +355,8 @@ pub(super) fn update_to_match(s: &mut Session, v: &Value) -> CmdResult {
 const CHAR_KEEP: &[&str] = &["style", "link", "ins", "del", "fmtChange"];
 
 /// Paragraph properties Update to Match leaves alone: the style, its outline level (a heading
-/// stays a heading), list numbering and revisions.
+/// stays a heading), list numbering (a numbered paragraph's list is taken separately) and
+/// revisions.
 const PARA_KEEP: &[&str] = &["style", "outlineLevel", "numbering", "numChange", "fmtChange"];
 
 fn props_map<T: serde::Serialize>(t: &T) -> serde_json::Map<String, Value> {

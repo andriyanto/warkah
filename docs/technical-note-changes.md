@@ -2552,3 +2552,25 @@ beside the text, `notBeside` under it; fails without the change), engine
 framed paragraphs, the layout checked against the document laid out from scratch, and once with
 pagination resumed before every block). Layout, engine, render, PDF, DOCX and formats test
 suites pass. Not compared with Word on a real document.
+
+## 126. Update to Match Selection reads letters and takes the list number (28 December 2026)
+
+The owner's recording, on the report of section 122: Update to Match Selection on a black
+heading did nothing, and Heading 1 applied to a heading numbered "II" made it "1" and blue.
+
+- **The first letter.** Update to Match read the formatting of the selection's first place,
+  the bookmark a table of contents points at, which has none, so the style didn't change. It
+  reads the first letter now, past markers, as the Format Painter does (section 122,
+  `painter_source`). New Style from the selection read the place before the caret the same
+  way and reads the first letter too.
+- **The list number.** The report's headings are numbered I, II by a list of their own, while
+  Heading 1 is tied to another list (1, 2). Update to Match left the style's list as it was on
+  purpose, so applying Heading 1 again took the heading's own list away and gave it the
+  style's. Now, as in Word, a numbered paragraph's list goes into the style, and the selected
+  paragraphs no longer keep it as their own; a paragraph with no list of its own leaves the
+  style's numbering alone. The style's outline level is still kept.
+
+Tests: `update_to_match_reads_the_first_letter_not_a_bookmark_before_it` (and New Style from
+the selection) and `update_to_match_takes_a_numbered_paragraphs_list_into_the_style`; both fail
+without the change. On the owner's report, Update to Match from "I PENDAHULUAN" selected whole,
+then Heading 1 applied to "II DATA PROYEK": the heading stays "II", black, as before it.

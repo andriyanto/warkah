@@ -6611,6 +6611,76 @@ fn update_heading_to_match_selection_takes_the_selections_formatting() {
     assert_eq!(para_style(&s, 1).as_deref(), Some("Normal"));
 }
 
+/// Update to Match Selection on a heading selected whole, the bookmark a table of contents
+/// points at before its first letter: the style takes the letters' look. It read the bookmark's
+/// place, which has none, and changed nothing (the owner's report, as with the Format Painter).
+#[test]
+fn update_to_match_reads_the_first_letter_not_a_bookmark_before_it() {
+    use warkah_doc::props::TextColor;
+    let mut s = bookmarked_headings();
+    for block in [0, 1] {
+        caret_in(&mut s, block, 1);
+        run(&mut s, "para.style", json!({"style": "Heading 1"}));
+    }
+    // Applying the style took the red off: the letters are red again, the bookmark not.
+    let from = para_at(&s, 0).text.find('F').unwrap();
+    run(&mut s, "select.range", json!({"anchor": {"block": 0, "off": from}, "focus": {"block": 0, "off": from + "FIRST HEADING".len()}}));
+    run(&mut s, "format.color", json!({"color": "FF0000"}));
+    let red = Some(TextColor::Rgb(warkah_doc::Rgb(0xFF, 0, 0)));
+    // New Style from the selection reads it the same way.
+    select_all_of(&mut s, 0);
+    let r = run(&mut s, "styles.create", json!({"name": "Red heading"}));
+    assert_eq!(s.doc.styles.get(r["id"].as_str().unwrap()).and_then(|st| st.chr.color), red);
+    run(&mut s, "edit.undo", json!({}));
+    select_all_of(&mut s, 0);
+    run(&mut s, "styles.updateToMatch", json!({}));
+    assert_eq!(s.doc.styles.get("Heading1").and_then(|st| st.chr.color), red, "the style is red now");
+    assert_eq!(letter_colours(&s, 1), [None], "the other heading has no colour of its own");
+    let p = para_at(&s, 1);
+    let i = p.text.find('S').unwrap();
+    assert_eq!(s.doc.styles.resolve_char(p.props.style.as_deref(), p.props_of_char(i)).color, TextColor::Rgb(warkah_doc::Rgb(0xFF, 0, 0)));
+}
+
+/// A heading numbered I, II by a list of its own, its style tied to another list (1, 2): Update
+/// to Match Selection puts the heading's list in the style, as Word does, so applying the style
+/// to another paragraph numbers it on with I, II, III, not 1. The style kept its own list, and
+/// Heading 1 turned "II" into "1" (the owner's report).
+#[test]
+fn update_to_match_takes_a_numbered_paragraphs_list_into_the_style() {
+    use warkah_doc::numbering::{ListKind, levels_for};
+    use warkah_doc::section::NumFormat;
+    let mut s = Session::new(warkah_doc::Document::from_text("Pendahuluan\nData proyek\nHasil pengawasan"));
+    let mut levels = levels_for(ListKind::Numbered);
+    if let Some(l) = levels.first_mut() {
+        l.format = NumFormat::UpperRoman;
+        l.text = "%1".into();
+    }
+    let roman = Arc::make_mut(&mut s.doc.numbering).try_add_levels(None, levels).unwrap();
+    run(&mut s, "styles.modify", json!({"style": "Heading1", "numbering": {"levels": [{"format": "decimal", "text": "%1."}], "level": 0}}));
+    let decimal = s.doc.styles.get("Heading1").and_then(|st| st.para.numbering).unwrap().num;
+    assert_ne!(decimal, roman);
+    for block in [0, 1] {
+        caret_in(&mut s, block, 0);
+        run(&mut s, "para.style", json!({"style": "Heading 1"}));
+        run(&mut s, "para.set", json!({"props": {"numbering": {"num": roman, "level": 0}}}));
+    }
+    caret_in(&mut s, 0, 2);
+    run(&mut s, "styles.updateToMatch", json!({}));
+    let n = s.doc.styles.get("Heading1").and_then(|st| st.para.numbering).unwrap();
+    assert_eq!((n.num, n.level), (roman, 0), "the heading's list is the style's");
+    assert_eq!(para_at(&s, 0).props.numbering, None, "and no longer the paragraph's own");
+    caret_in(&mut s, 2, 0);
+    run(&mut s, "para.style", json!({"style": "Heading 1"}));
+    let third = para_at(&s, 2);
+    assert_eq!(s.doc.styles.resolve_para(&third.props).numbering.map(|x| x.num), Some(roman), "numbered on with I, II, III");
+    // A paragraph with no list of its own leaves the style's list alone.
+    run(&mut s, "styles.create", json!({"name": "Plain", "basedOn": "Normal"}));
+    caret_in(&mut s, 2, 0);
+    let r = s.run("styles.updateToMatch", &json!({"style": "Plain"}));
+    assert!(r.is_ok(), "{r:?}");
+    assert_eq!(s.doc.styles.get("Heading1").and_then(|st| st.para.numbering).map(|x| x.num), Some(roman));
+}
+
 #[test]
 fn styles_apply_rejected_on_protected_document() {
     let mut s = s();
