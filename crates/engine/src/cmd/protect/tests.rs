@@ -1079,16 +1079,22 @@ fn typing_boundary_keeps_duplicate_ids_across_stories_and_start_precedence() {
     assert_eq!(typing_pos(&s, &Pos::body(0, 3)), Pos::body(0, 6));
 }
 
-/// Modify Style and Update Style to Match Selection change a style's definition, which isn't
-/// tracked: under Restrict Editing they are refused in every mode, tracked changes included,
-/// where they reformatted every paragraph in the style with no revision to show for it.
+/// Modify Style, Update Style to Match Selection, and deleting, renaming or copying in a style
+/// change the style sheet, which isn't tracked: under Restrict Editing they are refused in every
+/// mode, tracked changes included, where they reformatted every paragraph in the style with no
+/// revision to show for it.
 #[test]
 fn a_style_change_is_refused_under_protection() {
     for mode in ["readOnly", "forms", "comments", "trackedChanges"] {
-        for (id, params) in
-            [("styles.modify", json!({"style": "Heading1", "chr": {"italic": true}})), ("styles.updateToMatch", json!({"style": "Heading1"}))]
-        {
+        for (id, params) in [
+            ("styles.modify", json!({"style": "Heading1", "chr": {"italic": true}})),
+            ("styles.updateToMatch", json!({"style": "Heading1"})),
+            ("styles.delete", json!({"style": "Mine"})),
+            ("styles.rename", json!({"style": "Mine", "name": "Yours"})),
+            ("styles.copyFrom", json!({"path": "/nonexistent/template.dotx", "styles": ["Memo"]})),
+        ] {
             let mut s = Session::new(Document::from_text("Some text."));
+            s.run("styles.create", &json!({"name": "Mine", "fromSelection": false})).unwrap();
             s.run("review.restrict", &json!({"mode": mode})).unwrap();
             let before = s.doc.clone();
             let e = s.run(id, &params).unwrap_err().to_string();
@@ -1097,5 +1103,8 @@ fn a_style_change_is_refused_under_protection() {
         }
     }
     let mut s = Session::new(Document::from_text("Some text."));
+    s.run("styles.create", &json!({"name": "Mine", "fromSelection": false})).unwrap();
     s.run("styles.modify", &json!({"style": "Heading1", "chr": {"italic": true}})).unwrap();
+    s.run("styles.rename", &json!({"style": "Mine", "name": "Yours"})).unwrap();
+    s.run("styles.delete", &json!({"style": "Yours"})).unwrap();
 }

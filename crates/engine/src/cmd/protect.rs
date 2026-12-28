@@ -296,10 +296,11 @@ pub(crate) fn greyed_out(s: &Session, id: &str, facts: impl FnOnce() -> Facts) -
     if always_allowed(id, &Value::Null) {
         return None;
     }
-    // A style's definition isn't tracked: changing it reformats every paragraph in the style with
-    // no revision to show for it, so it waits for Stop Protection in every mode, tracked changes
-    // included, as the document's properties do.
-    if matches!(id, "styles.modify" | "styles.updateToMatch") {
+    // A style's definition isn't tracked: changing, deleting, renaming or copying in a style
+    // reformats every paragraph in it with no revision to show for it, so it waits for Stop
+    // Protection in every editing mode, tracked changes included, as the document's properties
+    // do. (Formatting limited to styles alone, mode "none", is `check_formatting`'s.)
+    if mode != "none" && matches!(id, "styles.modify" | "styles.updateToMatch" | "styles.delete" | "styles.rename" | "styles.copyFrom") {
         return Some("stop protection before changing a style");
     }
     if mode == "forms" {

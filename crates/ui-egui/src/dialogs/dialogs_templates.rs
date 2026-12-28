@@ -199,9 +199,12 @@ pub fn organizer(app: &mut WordApp, ui: &mut Ui, f: &mut OrganizerForm) -> bool 
             let w = vec2(96.0, 0.0);
             // Point at the Document column (destination of copyFrom): left in LTR, right in RTL.
             let copy_arrow = if crate::rtl::flows(ui) { "▶" } else { "◀" };
-            copy = ui.add_enabled(!f.right.is_empty(), egui::Button::new(format!("{copy_arrow} {}", tl!("Copy"))).min_size(w)).clicked();
-            delete = ui.add_enabled(!left_builtin, egui::Button::new(tl!("Delete")).min_size(w)).clicked();
-            rename = ui.add_enabled(!left_builtin, egui::Button::new(tl!("Rename…")).min_size(w)).clicked();
+            let button = |ui: &mut Ui, cmd: &str, label: String, on: bool| {
+                super::modify_style::style_button_if(ui, app, cmd, egui::Button::new(label).min_size(w), on).clicked()
+            };
+            copy = button(ui, "styles.copyFrom", format!("{copy_arrow} {}", tl!("Copy")), !f.right.is_empty());
+            delete = button(ui, "styles.delete", tl!("Delete").to_string(), !left_builtin);
+            rename = button(ui, "styles.rename", tl!("Rename…").to_string(), !left_builtin);
         });
         crate::rtl::vertical(ui, |ui| {
             let name = std::path::Path::new(&f.file).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "—".into());

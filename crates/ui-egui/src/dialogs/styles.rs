@@ -98,7 +98,7 @@ pub(super) fn manage_styles(app: &mut WordApp, ui: &mut Ui, alphabetical: &mut b
         if ui.button(tl!("New Style…")).clicked() {
             app.dialog = Some(Dialog::NewStyle { name: "Style1".into(), based_on: str_of(&cur, "name"), back: true });
         }
-        let del = ui.add_enabled(!builtin, egui::Button::new(tl!("Delete")));
+        let del = super::modify_style::style_button_if(ui, app, "styles.delete", egui::Button::new(tl!("Delete")), !builtin);
         let del = if builtin { del.on_disabled_hover_text(tl!("Built-in styles can't be deleted.")) } else { del };
         if del.clicked() {
             let _ = app.run("styles.delete", json!({"style": selected}));
