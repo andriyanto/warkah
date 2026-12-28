@@ -2787,3 +2787,31 @@ Tests: `every_font_dialog_page_draws` (each page in a large and a small window;
 `WARKAH_FONT_DIALOG_SHOTS` saves pictures), `font_dialog_pages_send_what_they_change`,
 `font_dialog_shows_and_sets_the_theme_fonts`, `set_as_default_font_names_or_follows_the_theme`,
 and the Font dialog's earlier tests, unchanged.
+
+## 137. The Font dialog matched to its approved design (28 December 2026)
+
+The owner compared §136 with the approved design and found the Font page and others
+different. This change follows the design (`dialogs/font_dialog.rs`):
+
+- Font: three framed lists side by side as in the design, font, font style and size, each
+  with its box above; +Body and +Headings first with the theme's font beside them, the
+  current font listed even when it is missing ("not installed"), and the list narrowed only
+  while part of a name is typed. The styles are shown in their own style. The colour palette
+  is the theme row, two tints, a shade and the standard colours.
+- Effects: the design's nine tiles (shadow and engrave are on Text Effects; emboss turns
+  engrave off).
+- Character Spacing: scale is a list of values; the preview shows "AVA To" on a dashed
+  baseline.
+- OpenType: the preview shows two amounts in rupiah and "office · fluff · Th", with a line on
+  whether ligatures are on.
+- Text Effects: the page of the design (fill colours, outline, glow size, reflection, and
+  shadows as tiles). The design's inner and perspective shadows are not in the model; the
+  tiles are None, Outer, Below, Left and Soft, from the model's presets.
+- The preview: "Your selected text", the selection in a sentence between grey lines, then the
+  page's sample and the font's line. The side menu names the paragraph style under the
+  selection. Set As Default's menu says what becomes the default, with a line under each
+  choice. The summary leaves out "Font:".
+
+Not done from the design: the shaded band for each letter on Character Spacing (the preview
+is a picture, without the letters' positions), the arrow on Set As Default, and "(Use Latin
+font)" in the Asian and complex-script boxes.
