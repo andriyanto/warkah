@@ -369,7 +369,7 @@ fn styles_xml(
     // Warkah's page layouts take another prefix next to the file's own (see `super::kept`).
     let pm = if doc.kept.of("odt").is_some() { "wcpm" } else { "pm" };
     // The document defaults: Normal's font, spacing and indents, pair kerning and tab interval.
-    let body_font = doc.styles.default_chr.font.clone().unwrap_or_else(|| warkah_doc::styles::BODY_FONT.to_string());
+    let body_font = doc.styles.default_chr.font.clone().unwrap_or_else(|| warkah_doc::styles::UNNAMED_FONT.to_string());
     let normal = doc.styles.resolve_para(&Default::default());
     let defaults = &model::Spacing {
         before: Some(normal.space_before),

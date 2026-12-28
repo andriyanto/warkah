@@ -2637,3 +2637,21 @@ hover.
 Tests: `protect::tests::a_style_change_is_refused_under_protection` now covers the three
 commands (it fails without the change), `style_buttons_are_off_while_the_document_is_protected`
 covers their buttons.
+
+## 132. New documents in Arial (28 December 2026)
+
+New documents used Word 365's fonts, Aptos for the body and Aptos Display for headings. They
+are Microsoft's, come with Office and can't be bundled (font files aren't kept here, and these
+aren't open), so on most computers the font box said "not installed" and a substitute was
+drawn. The owner chose Arial: new documents' Normal, headings, Title and theme fonts
+(`BODY_FONT`, `HEADING_FONT`) are now Arial, installed on Windows and macOS and drawn with a
+metric-compatible open face (Liberation Sans, Arimo) where it isn't. The Craft theme and a new
+watermark follow.
+
+Files from elsewhere don't change: text whose document names no font at all still resolves to
+Aptos (`UNNAMED_FONT`, also what RTF and ODT export write then), and a .docx with no theme part
+keeps Aptos and Aptos Display as its theme fonts.
+
+Tests: `new_documents_are_in_arial_and_files_without_a_theme_keep_aptos` (the part about a file
+without a theme fails without the reader's change); `modify_style_font_box_finds_the_family`
+now types a bundled family, since Aptos Display is no longer listed.
