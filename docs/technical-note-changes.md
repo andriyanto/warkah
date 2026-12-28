@@ -2677,6 +2677,8 @@ it is remembered. Spacing, font sizes and border widths stay in points, as in Wo
 Test: `the_units_box_shows_lengths_in_centimetres` (an indent of half an inch reads `0.50"`,
 then `1.27 cm`).
 
+
+
 ## 132. New documents in Arial (28 December 2026)
 
 New documents used Word 365's fonts, Aptos for the body and Aptos Display for headings. They
@@ -2752,6 +2754,7 @@ plain font names as a file was read. The owner asked for real references:
 
 Tests: `theme_fonts_follow_design_fonts` (fails without the refresh), the docx
 `theme_fonts_round_trip`.
+
 
 ## 136. The Font dialog laid out as Modify Style (28 December 2026)
 
