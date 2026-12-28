@@ -2663,3 +2663,16 @@ without the change), `a_style_doesnt_update_automatically_while_changes_are_trac
 `only_a_paragraph_style_updates_automatically`, the docx round trip
 `a_style_that_updates_automatically_round_trips`, and the dialog's
 `automatically_update_is_sent_and_normal_cant_have_it`.
+
+## 131. Units in Modify Style (28 December 2026)
+
+The owner asked for the Modify Style dialog's lengths, shown in inches, to be offered in
+millimetres or centimetres. The dialog already showed lengths (indents, tab stops, frame size
+and position, list positions) in File › Options › Advanced › Measurement units, which follows
+the region when not set (inches in the United States), and took another unit typed in
+(`2 cm`), but said nothing about it. Its bottom bar now has a Units box: Centimeters,
+Millimeters or Inches. It sets that same option, so the ruler and the other dialogs follow, and
+it is remembered. Spacing, font sizes and border widths stay in points, as in Word.
+
+Test: `the_units_box_shows_lengths_in_centimetres` (an indent of half an inch reads `0.50"`,
+then `1.27 cm`).

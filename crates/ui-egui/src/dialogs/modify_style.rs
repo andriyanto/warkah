@@ -355,6 +355,7 @@ pub(super) fn modify_style_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog
     let summary = form.summary(&app.session.doc);
     let (ok, cancel) = crate::rtl::horizontal_top(ui, |ui| {
         ui.allocate_ui_with_layout(vec2(size.x - 200.0, 34.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            unit_picker(app, ui);
             ui.add(egui::Label::new(egui::RichText::new(summary).small().color(t.text_dim)).wrap());
         });
         buttons(ui, tl!("OK"))
@@ -372,6 +373,35 @@ pub(super) fn modify_style_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog
         app.dialog = Some(*r);
     }
     ok || cancel
+}
+
+/// The units the dialog's lengths (indents, tab stops, frames, list positions) are shown and
+/// typed in: inches, centimetres or millimetres. It is File › Options › Advanced › Measurement
+/// units, so the ruler and the other dialogs follow too. Spacing and font sizes stay in points,
+/// as in Word.
+fn unit_picker(app: &mut WordApp, ui: &mut Ui) {
+    use warkah_geom::Unit;
+    const OFFERED: [(Unit, &str); 3] = [(Unit::Centimeters, "Centimeters"), (Unit::Millimeters, "Millimeters"), (Unit::Inches, "Inches")];
+    let now = app.session.units();
+    let label = ui.label(tl!("Units:"));
+    let name = crate::options::UNITS.iter().find(|(u, _)| *u == now).map_or("Inches", |(_, n)| n);
+    let shown = tl!(name);
+    let mut picked = None;
+    let r = craft_ui::ComboBox::from_id_salt("modify_style_units").selected_text(shown).width(110.0).show_ui(ui, |ui| {
+        for (u, name) in OFFERED {
+            if ui.selectable_label(u == now, tl!(name)).clicked() {
+                picked = Some(u);
+            }
+        }
+    });
+    r.response.labelled_by(label.id).on_hover_text(tl!("Also File › Options › Advanced › Measurement units"));
+    if let Some(u) = picked.filter(|u| *u != now) {
+        if let Err(e) = app.run("file.options", json!({"units": u})) {
+            app.status(e);
+        }
+        // The fields read the unit without the app: they show it from this frame on.
+        crate::options::sync(app);
+    }
 }
 
 /// A Modify… or Update to Match Selection button (command `cmd`): greyed out, the reason on
