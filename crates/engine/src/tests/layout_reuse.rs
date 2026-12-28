@@ -89,8 +89,12 @@ fn step(r: &mut Rng) -> (&'static str, Value) {
 /// Returns how many of the edits the document took (a command that isn't available where the
 /// caret is changes nothing) and how many pages it ended with.
 fn script(seed: u64, steps: usize, replay: bool) -> (usize, usize) {
+    script_on(Session::new(Document::new()), seed, steps, replay)
+}
+
+/// [`script`] on the document `s` starts with.
+fn script_on(mut s: Session, seed: u64, steps: usize, replay: bool) -> (usize, usize) {
     let mut r = Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
-    let mut s = Session::new(Document::new());
     warkah_layout::verify_against_full(true);
     // A mark on every page, so that a pass starts wherever one can.
     warkah_layout::mark_every(1);
@@ -129,6 +133,30 @@ fn layouts_after_random_edits_are_the_layouts_from_scratch() {
     // The scripts must really edit and really paginate, or the check checks nothing.
     assert!(taken > 1500, "only {taken} edits were taken");
     assert!(most_pages >= 3, "the longest document was {most_pages} page(s)");
+}
+
+/// Text frames in the body text are placed apart and the text after them wraps around them:
+/// the layout after random edits, and pagination resumed before every block, must still be the
+/// document laid out from scratch.
+#[test]
+fn layouts_with_body_text_frames_are_the_layouts_from_scratch() {
+    for (seed, replay) in [(3u64, false), (5, false), (7, true)] {
+        let mut s = Session::new(Document::new());
+        for i in 0..24 {
+            let words = (0..=(i * 7 % 40)).map(|k| WORDS[(i * 13 + k) % WORDS.len()]).collect::<Vec<_>>().join(" ");
+            s.run("text.insert", &json!({"text": words})).unwrap();
+            if i % 4 == 1 {
+                let wrap = if i % 8 == 1 { "around" } else { "notBeside" };
+                let frame = json!({"w": 90.0 + i as f32, "wrap": wrap, "hAnchor": "text", "vAnchor": "text", "hSpace": 9.0});
+                s.run("para.set", &json!({"props": {"frame": frame}})).unwrap();
+            }
+            s.run("text.newParagraph", &json!({})).unwrap();
+        }
+        let framed = s.doc.body.iter().filter_map(|b| b.as_para()).filter(|p| p.props.frame.is_some()).count();
+        assert!(framed >= 4, "{framed} framed paragraph(s)");
+        let (_, pages) = script_on(s, seed, 160, replay);
+        assert!(pages >= 1);
+    }
 }
 
 /// The same scripts with every block placed, taken back to the checkpoint before it, and placed

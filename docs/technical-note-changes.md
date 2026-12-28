@@ -2526,3 +2526,29 @@ Tests: engine `modify_style_clear_unsets_only_the_named_properties`,
 Cancel, Numbering, a character style's pages, own tab stops, and every page drawn in a large
 and a small window; in `windows/tests.rs` two windows on one document and a third on another.
 The desktop app was not run.
+
+## 125. Text frames in the body text (28 December 2026)
+
+Section 124 left frames in the body text unplaced: layout placed a paragraph's text frame
+(`w:framePr`, its own or its style's) in headers, footers, table cells and text boxes only, and
+ran a framed body paragraph with the text.
+
+- **Placed apart** (`crates/layout/src/flow.rs`, `place_framed`), the way a header or cell
+  places one: as wide as the frame (its widest line when the frame gives no width), as tall as
+  it says or as its text, where its position, alignment and anchors put it on the page
+  (`boxes::frame_float`, `floats::float_rect`), taking no room in the flow. Its wrap area joins
+  the page's, so the text after it wraps around it, or goes under it for text above and below
+  (`notBeside`).
+- A frame anchored to the paragraph that would run past the bottom of the column goes to the
+  next page; Page break before still applies.
+- Not in Web Layout (no pages), and not a paragraph that ends a section.
+- The Frame page of Modify Style no longer says frames aren't placed in the body.
+- Not yet: Word stacks consecutive paragraphs with the same frame in one frame; here each is
+  placed by itself.
+
+Tests: layout `a_text_frame_in_the_body_floats_beside_the_text` (own frame and style's frame
+beside the text, `notBeside` under it; fails without the change), engine
+`layouts_with_body_text_frames_are_the_layouts_from_scratch` (random edits on a document with
+framed paragraphs, the layout checked against the document laid out from scratch, and once with
+pagination resumed before every block). Layout, engine, render, PDF, DOCX and formats test
+suites pass. Not compared with Word on a real document.

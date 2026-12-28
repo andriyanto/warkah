@@ -1,9 +1,9 @@
-use super::boxes::{BoxInput, BoxLayout, Edges, joined, layout_box, push_para};
+use super::boxes::{BoxInput, BoxLayout, Edges, frame_float, joined, layout_box, natural_width, push_para};
 use super::cache::has_page_number_fields;
 use super::ctx::Ctx;
 use super::floats::{
-    FloatAnchor, LateFloats, ObjFrame, ObjectPlacement, anchor_floats, body_wraps, continued_exclusions, fitting, late_floats, place_late,
-    place_objects,
+    FloatAnchor, LateFloats, ObjFrame, ObjectPlacement, anchor_floats, body_wraps, continued_exclusions, fitting, float_rect, late_floats,
+    place_late, place_objects, wrap_area,
 };
 use super::notes::{DECOR_STORY, NoteBox, para_notes};
 use super::page::{PageBuilder, PageFrame, item_bottom};
@@ -68,7 +68,58 @@ pub(crate) fn place_para(ctx: &mut Ctx, pb: &mut PageBuilder, p: &Paragraph, blo
         }
         return;
     }
+    if place_framed(ctx, pb, p, block, body_top) {
+        return;
+    }
     place_para_in_flow(ctx, pb, p, block, body_top);
+}
+
+/// A paragraph in a text frame (`w:framePr`, its own or its style's, ECMA-376 §17.3.1.11) is
+/// placed apart from the body text, as headers, footers and cells place one
+/// ([`super::boxes::layout_box`]): as wide as the frame (its widest line when the frame gives
+/// no width), where its position and anchors say, taking no room in the flow; the text after
+/// it wraps around it. One that would run past the bottom of the column, anchored to the
+/// paragraph, goes to the next page. Not in Web Layout (no pages), and not a paragraph that
+/// ends a section. Whether `p` was placed so.
+fn place_framed(ctx: &mut Ctx, pb: &mut PageBuilder, p: &Paragraph, block: usize, body_top: f32) -> bool {
+    if pb.web || p.section.is_some() {
+        return false;
+    }
+    let Some(fr) = crate::memo::resolved_para(ctx.doc, &p.props).frame.clone() else {
+        return false;
+    };
+    let label = ctx.next_label(p);
+    let width = pb.col_w();
+    let pl = ctx.para_labelled(p, width, None, &[], label.clone());
+    if pl.rp.page_break_before && !pb.fresh() {
+        pb.new_page(block, body_top);
+    }
+    let fw = fr.w.unwrap_or_else(|| natural_width(&pl)).clamp(1.0, 1584.0);
+    let pf = if (fw - width).abs() > 0.01 { ctx.para_labelled(p, fw, None, &[], label) } else { pl };
+    let h = match fr.h {
+        Some(h) if fr.h_exact => h,
+        Some(h) => h.max(pf.height),
+        None => pf.height,
+    };
+    let float = frame_float(&fr);
+    let place = |pb: &PageBuilder| {
+        let sect = pb.sect.clone();
+        let frame = PageFrame { sect: &sect, margin_top: None, origin: (0.0, 0.0), number: pb.number, mirror: ctx.mirror };
+        float_rect(Some(frame), (pb.col_x(), pb.col_w()), pb.y, fw, h, &float)
+    };
+    let mut r = place(pb);
+    if r.bottom() > pb.bottom + 0.01 && !pb.fresh() && fr.v_anchor != "page" && fr.v_anchor != "margin" {
+        pb.new_page(block, body_top);
+        r = place(pb);
+    }
+    let mut items = Vec::new();
+    let path = [block as u32];
+    push_para(&mut items, (StoryRef::Body, &path), &pf, (0, pf.lines.len()), (r.x, r.y), fw, Edges::own(&pf, 0, pf.lines.len()));
+    add_items(pb, Vec::new(), items);
+    if let Some(a) = wrap_area(r, &float, None) {
+        pb.excl.push(a);
+    }
+    true
 }
 
 /// Remove the list label from a mark's lines; optionally keep its other drawing items.
