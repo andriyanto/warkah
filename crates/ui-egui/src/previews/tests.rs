@@ -523,3 +523,70 @@ fn font_sample_shows_small_caps_and_the_script_mark() {
     assert_ne!(draw(&plain, None, false), draw(&plain, sup, false), "the mark is drawn");
     assert_ne!(draw(&plain, None, false), draw(&plain, None, true), "Switch Modes transforms the preview");
 }
+
+/// The Styles gallery is drawn from the document's style sheet: after Modify Style changes a
+/// style, its tile is drawn again with the new formatting (here red, larger and italic), not
+/// left as the picture cached before. Set `WARKAH_STYLE_GALLERY_SHOTS` to a folder to save a
+/// picture of the gallery before and after.
+#[test]
+fn a_modified_style_redraws_its_gallery_tile() {
+    let mut doc = Document::new();
+    for st in &mut Arc::make_mut(&mut doc.styles).styles {
+        st.quick = st.id == "Heading1";
+    }
+    let mut app = WordApp::new(warkah_engine::Session::new(doc), Default::default());
+    app.ui.language = "en".into();
+    let ctx = egui::Context::default();
+    let mut frame = 0u32;
+    // Runs the gallery a few frames; returns the tile pictures uploaded on the way.
+    let mut run = |app: &mut WordApp| {
+        let mut images = Vec::new();
+        for _ in 0..6 {
+            frame += 1;
+            let input = egui::RawInput {
+                time: Some(f64::from(frame) * 0.1),
+                screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(800.0, 200.0))),
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| {
+                ui.add_space(20.0);
+                style_gallery(app, ui, &json!({}));
+            });
+            for (_, deltas) in out.textures_delta.set.drain() {
+                for delta in deltas {
+                    if let (None, egui::ImageData::Color(img)) = (delta.pos, &delta.image)
+                        && (200..300).contains(&img.size[0])
+                        && (20..60).contains(&img.size[1])
+                    {
+                        images.push(egui::ColorImage::clone(img));
+                    }
+                }
+            }
+            out.textures_delta.clear();
+        }
+        images
+    };
+    let red = |img: &egui::ColorImage| img.pixels.iter().filter(|p| p.a() > 0 && p.r() > 150 && p.g() < 80 && p.b() < 80).count();
+    let height = |img: &egui::ColorImage| {
+        let [w, h] = img.size;
+        let rows: Vec<usize> =
+            (0..h).filter(|&y| (0..w).any(|x| img.pixels.get(y * w + x).is_some_and(|p| p.a() > 0 && p.r().min(p.g()) < 160))).collect();
+        rows.last().zip(rows.first()).map_or(0, |(l, f)| l - f)
+    };
+    let before = run(&mut app);
+    let before = before.last().expect("the Heading 1 tile is drawn");
+    assert_eq!(red(before), 0, "Heading 1 starts blue, not red");
+    assert!(app.run("styles.modify", json!({"style": "Heading1", "chr": {"color": "C00000", "size": 22, "italic": true}})).is_ok());
+    let after = run(&mut app);
+    let after = after.last().expect("the modified tile is drawn again");
+    assert!(red(after) > 30, "the tile shows the style's new red ({} red pixels)", red(after));
+    assert!(height(after) > height(before), "the tile shows the larger size ({} -> {} rows)", height(before), height(after));
+    if let Some(dir) = std::env::var_os("WARKAH_STYLE_GALLERY_SHOTS") {
+        for (name, img) in [("before", before), ("after", after)] {
+            let [w, h] = img.size;
+            let px: Vec<u8> = img.pixels.iter().flat_map(|p| p.to_srgba_unmultiplied()).collect();
+            let _ =
+                image::RgbaImage::from_raw(w as u32, h as u32, px).map(|i| i.save(std::path::Path::new(&dir).join(format!("gallery-{name}.png"))));
+        }
+    }
+}
