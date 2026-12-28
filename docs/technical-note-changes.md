@@ -2739,3 +2739,35 @@ plain font names as a file was read. The owner asked for real references:
 
 Tests: `theme_fonts_follow_design_fonts` (fails without the refresh), the docx
 `theme_fonts_round_trip`.
+
+## 136. The Font dialog laid out as Modify Style (28 December 2026)
+
+The owner approved a design for the Font dialog in the shape of Modify Style (§124): a side
+menu (Font, Effects, Character Spacing, OpenType, Text Effects), the page's fields, a preview
+and a bottom bar with Set As Default, a summary, OK and Cancel, with Word's Font dialog's
+settings all there (`dialogs/font_dialog.rs`).
+
+- Font: the font list with +Body and +Headings first (§135), font style, size, the Asian
+  text font where Asian text is in use, the complex-script font, the colour palette, and the
+  underline style and colour.
+- Effects: tiles for strikethrough and double strikethrough, superscript and subscript, small
+  caps and all caps, hidden, outline, shadow, emboss and engrave (pairs turn each other off,
+  as in Word), the emphasis mark and the highlight.
+- Character Spacing: scale; spacing (Normal, Expanded, Condensed) and position (Normal,
+  Raised, Lowered) by points; kerning.
+- OpenType: ligatures, number spacing, number forms, stylistic sets and contextual
+  alternates (§134).
+- Text Effects: Modify Style's page, shared (`modify_style::pages::text_effects`).
+- The preview draws the selected text as edited, large and in a sentence of grey text, with
+  a pangram, by the document's renderer, and says which font the theme's is or what a missing
+  font is shown as.
+
+OK still sends only what changed (#505): the fields the dialog always had as before, the
+pages' others (`FontMore::chr`) as edited, in one step. Set As Default with a font named
+directly drops the theme reference; with +Body it keeps it; Design › Fonts leaves a default
+font named directly alone.
+
+Tests: `every_font_dialog_page_draws` (each page in a large and a small window;
+`WARKAH_FONT_DIALOG_SHOTS` saves pictures), `font_dialog_pages_send_what_they_change`,
+`font_dialog_shows_and_sets_the_theme_fonts`, `set_as_default_font_names_or_follows_the_theme`,
+and the Font dialog's earlier tests, unchanged.

@@ -229,7 +229,7 @@ fn side_menu(ui: &mut Ui, d: &mut Dialog, size: Vec2, t: &Tokens) {
     let title = if more.sample.is_empty() { tl!("At the cursor").to_string() } else { tl!("Selection").to_string() };
     p.text(pos2(r.min.x + 14.0, r.min.y + 14.0), egui::Align2::LEFT_TOP, &title, semibold(14.0), white);
     let quoted: String = more.sample.chars().take(18).collect();
-    let line = if quoted.is_empty() { String::new() } else { format!("“{quoted}”") };
+    let line = if quoted.is_empty() { String::new() } else { crate::i18n::fmt(tl!("“{text}”"), &[("text", &quoted)]) };
     p.text(pos2(r.min.x + 14.0, r.min.y + 34.0), egui::Align2::LEFT_TOP, &line, crate::theme::regular(11.5), white.gamma_multiply(0.85));
     let mut y = r.min.y + 60.0;
     for (pg, label, icon) in PAGES {
@@ -835,13 +835,14 @@ fn font_note(app: &mut WordApp, font: &str) -> String {
 fn summary(app: &mut WordApp, d: &Dialog) -> String {
     let Dialog::Font { font, size, bold, italic, color, strike, sup, sub, small_caps, caps, hidden, more, .. } = d else { return String::new() };
     let s = &app.session.doc.settings;
-    let mut parts = vec![match font.as_str() {
-        BODY => format!("{BODY} ({})", s.minor_font),
-        HEADINGS => format!("{HEADINGS} ({})", s.major_font),
+    let shown = match font.as_str() {
+        BODY => crate::i18n::fmt(tl!("{theme} ({font})"), &[("theme", BODY), ("font", &s.minor_font)]),
+        HEADINGS => crate::i18n::fmt(tl!("{theme} ({font})"), &[("theme", HEADINGS), ("font", &s.major_font)]),
         f => f.to_string(),
-    }];
+    };
+    let mut parts = vec![crate::i18n::fmt(tl!("Font: {font}"), &[("font", &shown)])];
     if !size.trim().is_empty() {
-        parts.push(format!("{} {}", size.trim(), tl!("pt")));
+        parts.push(crate::i18n::fmt(tl!("{size} pt"), &[("size", size.trim())]));
     }
     let style = match (*bold, *italic) {
         (true, true) => Some("Bold Italic"),
