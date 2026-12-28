@@ -307,7 +307,15 @@ pub(super) fn update_to_match(s: &mut Session, v: &Value) -> CmdResult {
     };
     char_chain(&mut want_c, direct.style.as_deref());
     want_c.overlay(&CharProps { style: None, ..direct.formatting() });
-    want_p.overlay(&ParaProps { style: None, numbering: None, ..para.props.formatting() });
+    // The paragraph's own tab stops add to its style's, as they resolve.
+    let mut own = ParaProps { style: None, numbering: None, ..para.props.formatting() };
+    if let (Some(base), Some(add)) = (want_p.tabs.clone(), own.tabs.clone()) {
+        let mut merged: Vec<warkah_doc::props::TabStop> = base.into_iter().filter(|t| !add.iter().any(|a| (a.pos - t.pos).abs() < 0.5)).collect();
+        merged.extend(add.into_iter().filter(|t| t.align != warkah_doc::props::TabAlign::Clear));
+        merged.sort_by(|a, b| a.pos.total_cmp(&b.pos));
+        own.tabs = Some(merged);
+    }
+    want_p.overlay(&own);
     // How the style looks now, in the same terms.
     let (have_p, have_c) = match target.kind {
         StyleKind::Character => {

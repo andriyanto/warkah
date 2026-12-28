@@ -2574,3 +2574,22 @@ Tests: `update_to_match_reads_the_first_letter_not_a_bookmark_before_it` (and Ne
 the selection) and `update_to_match_takes_a_numbered_paragraphs_list_into_the_style`; both fail
 without the change. On the owner's report, Update to Match from "I PENDAHULUAN" selected whole,
 then Heading 1 applied to "II DATA PROYEK": the heading stays "II", black, as before it.
+
+## 127. Update to Match and the Format Painter: every kind of formatting (28 December 2026)
+
+The owner asked whether Update to Match Selection and the Format Painter take all of a
+paragraph's formatting (tab stops, frame and the rest), not only the font.
+
+They do: Update to Match compares every paragraph and character property of the model (all but
+the style, its outline level, links and revision marks), and the painter copies the paragraph
+properties whole and every character property. A test now holds this for tab stops, a frame,
+borders and shading, indents, spacing, keep lines, small caps, character spacing and scale,
+underline and text effects: the paragraph made to match, and the one painted, resolve to what
+the source does.
+
+One gap it found: a paragraph's own tab stops add to its style's, and Update to Match took the
+paragraph's own stops in place of both, so a style not based on the paragraph's style lost the
+stops the paragraph had from its own style. They are merged as they resolve now.
+
+Test: `update_to_match_and_the_painter_take_every_kind_of_formatting` (its tab-stop part fails
+without the change).
