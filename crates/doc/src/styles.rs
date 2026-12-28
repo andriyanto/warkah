@@ -50,6 +50,10 @@ pub struct Style {
     /// the default character, table and list styles something other than the English ids.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub default: bool,
+    /// Automatically update (`w:autoRedefine`): formatting a paragraph in this style directly
+    /// changes the style instead, and every paragraph in it follows.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub auto_update: bool,
     /// Table style: conditional formatting for header row, banding etc.
     pub table: Option<TableStyleParts>,
 }

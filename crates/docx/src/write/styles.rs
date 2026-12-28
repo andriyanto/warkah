@@ -80,28 +80,7 @@ fn style_xml(w: &mut W, st: &Style, flagged: &[StyleKind]) {
     }
     w.open("w:style", &a);
     w.val("w:name", &file_style_name(if st.name.is_empty() { &st.id } else { &st.name }));
-    if let Some(b) = &st.based_on {
-        w.val("w:basedOn", b);
-    }
-    if let Some(b) = &st.next {
-        w.val("w:next", b);
-    }
-    if let Some(b) = &st.linked {
-        w.val("w:link", b);
-    }
-    if let Some(p) = st.priority {
-        w.val("w:uiPriority", &p.to_string());
-    }
-    if st.hidden {
-        w.empty("w:semiHidden", &[]);
-        w.empty("w:unhideWhenUsed", &[]);
-    }
-    if st.quick {
-        w.empty("w:qFormat", &[]);
-    }
-    if st.locked {
-        w.empty("w:locked", &[]);
-    }
+    style_flags(w, st);
     if !st.para.is_empty() && st.kind != StyleKind::Character {
         w.open("w:pPr", &[]);
         props::ppr_inner(w, &st.para, false, None);
@@ -177,6 +156,36 @@ fn style_xml(w: &mut W, st: &Style, flagged: &[StyleKind]) {
         }
     }
     w.close("w:style");
+}
+
+/// A style's `w:basedOn` … `w:locked`, in CT_Style's order.
+fn style_flags(w: &mut W, st: &Style) {
+    if let Some(b) = &st.based_on {
+        w.val("w:basedOn", b);
+    }
+    if let Some(b) = &st.next {
+        w.val("w:next", b);
+    }
+    if let Some(b) = &st.linked {
+        w.val("w:link", b);
+    }
+    // After `w:link` and before `w:hidden`, as CT_Style orders them.
+    if st.auto_update && st.kind == StyleKind::Paragraph {
+        w.empty("w:autoRedefine", &[]);
+    }
+    if let Some(p) = st.priority {
+        w.val("w:uiPriority", &p.to_string());
+    }
+    if st.hidden {
+        w.empty("w:semiHidden", &[]);
+        w.empty("w:unhideWhenUsed", &[]);
+    }
+    if st.quick {
+        w.empty("w:qFormat", &[]);
+    }
+    if st.locked {
+        w.empty("w:locked", &[]);
+    }
 }
 
 pub(super) fn numbering_xml(doc: &Document) -> Vec<u8> {
