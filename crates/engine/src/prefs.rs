@@ -62,6 +62,58 @@ pub struct Prefs {
     /// in Word). A damaged saved value reads as the defaults.
     #[serde(deserialize_with = "crate::cmd::tools::lenient_autocorrect")]
     pub autocorrect: crate::cmd::tools::AutoCorrectPrefs,
+    /// Font › Set As Default › All new documents: the font and size new blank documents start
+    /// with. `None`: a new document's own (Arial 12 pt). A damaged saved value reads as `None`.
+    #[serde(deserialize_with = "lenient_default_font")]
+    pub default_font: Option<DefaultFont>,
+}
+
+/// The font and size Set As Default saved for new documents.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct DefaultFont {
+    pub font: Option<String>,
+    pub size: Option<f32>,
+}
+
+impl DefaultFont {
+    /// Longest font name kept (hostile preferences or parameters).
+    pub const MAX_NAME: usize = 128;
+
+    /// The saved value, if it names a usable font or size.
+    pub fn valid(self) -> Option<DefaultFont> {
+        let font = self.font.map(|f| f.trim().to_string()).filter(|f| !f.is_empty() && f.chars().count() <= Self::MAX_NAME);
+        let size = self.size.filter(|s| s.is_finite() && (1.0..=1638.0).contains(s));
+        (font.is_some() || size.is_some()).then_some(DefaultFont { font, size })
+    }
+
+    /// Make it `doc`'s default (Normal's too, where Normal names its own font or size).
+    pub fn apply(&self, doc: &mut warkah_doc::Document) {
+        let styles = std::sync::Arc::make_mut(&mut doc.styles);
+        if let Some(f) = &self.font {
+            styles.default_chr.font = Some(f.clone());
+            styles.default_chr.font_cs = Some(f.clone());
+        }
+        if let Some(sz) = self.size {
+            styles.default_chr.size = Some(sz);
+            styles.default_chr.size_cs = Some(sz);
+        }
+        if let Some(n) = styles.styles.iter_mut().find(|x| x.id == "Normal") {
+            if let Some(f) = self.font.as_ref().filter(|_| n.chr.font.is_some()) {
+                n.chr.font = Some(f.clone());
+                n.chr.font_cs = n.chr.font_cs.as_ref().map(|_| f.clone());
+            }
+            if let Some(sz) = self.size.filter(|_| n.chr.size.is_some()) {
+                n.chr.size = Some(sz);
+                n.chr.size_cs = n.chr.size_cs.map(|_| sz);
+            }
+        }
+    }
+}
+
+fn lenient_default_font<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<DefaultFont>, D::Error> {
+    let v = serde_json::Value::deserialize(d)?;
+    Ok(serde_json::from_value::<DefaultFont>(v).ok().and_then(DefaultFont::valid))
 }
 
 impl Default for Prefs {
@@ -88,6 +140,7 @@ impl Default for Prefs {
             detect_language: true,
             default_language: None,
             autocorrect: Default::default(),
+            default_font: None,
         }
     }
 }

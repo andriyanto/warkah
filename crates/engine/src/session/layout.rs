@@ -220,4 +220,23 @@ impl Session {
             self.relayout();
         }
     }
+
+    /// The blank document a session starts with takes the saved default font (Font › Set As
+    /// Default › All new documents), when nobody has touched it yet. No undo step is added.
+    pub fn apply_default_font(&mut self) {
+        let Some(f) = self.prefs.default_font.clone() else { return };
+        let untouched = self.path.is_none() && !self.dirty && self.history.is_empty() && self.redo.is_empty();
+        if untouched && self.doc.plain_text(StoryRef::Body).trim().is_empty() && self.doc.paragraph_count() <= 1 {
+            let before = self.doc.styles.clone();
+            f.apply(&mut self.doc);
+            if self.doc.styles == before {
+                return;
+            }
+            self.rev = self.rev.wrapping_add(1);
+            if self.made_rev == self.rev.wrapping_sub(1) {
+                self.made_rev = self.rev;
+            }
+            self.relayout();
+        }
+    }
 }

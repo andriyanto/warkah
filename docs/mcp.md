@@ -260,6 +260,10 @@ refused, so check the spelling. Lengths are points. A colour is a hex string `"R
 | `link` | string | hyperlink target: a URL, or `#bookmark` |
 | `ins`, `del`, `fmtChange` | | Track Changes bookkeeping (revision indexes) |
 
+`format.setDefault {"font"?, "size"?, "scope"?: "document" | "all"}` is the Font dialog's Set As
+Default: the font and size become Normal text's default in the document, and with `"all"` in
+every new blank document too (saved with the preferences).
+
 `format.set` also applies `size`, `bold` and `italic` to `sizeCs`, `boldCs` and `italicCs` when
 those aren't given; `styles.modify` sets only what it is given. It also takes `clear`
 (`{"chr": [...], "para": [...]}`: property names the style stops setting, so it inherits them

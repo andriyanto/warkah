@@ -14903,3 +14903,54 @@ fn shape_outline_sets_dash_cap_and_arrowheads() {
     assert!(again.arrow_end && !again.arrow_start && again.dash == LineDash::SystemDot && again.end_style.width == ArrowSize::Large);
     assert_eq!(again.end_style.kind, ArrowKind::Stealth, "the kind is saved");
 }
+
+fn normal_font(s: &Session) -> (String, f32) {
+    let rc = s.doc.styles.resolve_char(Some("Normal"), &warkah_doc::CharProps::default());
+    (rc.font, rc.size)
+}
+
+/// Font › Set As Default, this document only: Normal text takes the font and size, headings keep
+/// theirs, new documents don't change, and one undo step puts it back.
+#[test]
+fn set_as_default_font_changes_this_documents_normal_text() {
+    let mut s = Session::new(warkah_doc::Document::from_text("Isi laporan"));
+    assert_eq!(normal_font(&s), ("Arial".to_string(), 12.0));
+    run(&mut s, "format.setDefault", json!({"font": "Georgia", "size": 11}));
+    assert_eq!(normal_font(&s), ("Georgia".to_string(), 11.0));
+    let h = s.doc.styles.resolve_char(Some("Heading1"), &warkah_doc::CharProps::default());
+    assert_eq!(h.font, "Arial", "headings keep their own font");
+    assert!(s.prefs.default_font.is_none(), "new documents are left alone");
+    run(&mut s, "file.new", json!({}));
+    assert_eq!(normal_font(&s).0, "Arial");
+    s.activate(s.documents()[0].id).unwrap();
+    run(&mut s, "edit.undo", json!({}));
+    assert_eq!(normal_font(&s), ("Arial".to_string(), 12.0));
+    for bad in [json!({}), json!({"font": ""}), json!({"size": 0}), json!({"size": "x"}), json!({"font": "Georgia", "scope": "elsewhere"})] {
+        assert!(s.run("format.setDefault", &bad).is_err(), "{bad}");
+    }
+}
+
+/// Set As Default for all new documents: saved, and every new blank document starts with it,
+/// the one a session starts with too while nobody has touched it.
+#[test]
+fn set_as_default_font_for_new_documents() {
+    let mut s = Session::new(warkah_doc::Document::from_text("Isi"));
+    run(&mut s, "format.setDefault", json!({"font": "Georgia", "scope": "all"}));
+    assert_eq!(s.prefs.default_font, Some(crate::prefs::DefaultFont { font: Some("Georgia".into()), size: None }));
+    run(&mut s, "file.new", json!({}));
+    assert_eq!(normal_font(&s), ("Georgia".to_string(), 12.0));
+    // A saved preference reaches a new session's starting document, not one already edited.
+    let prefs = s.prefs.clone();
+    let mut fresh = Session::new(warkah_doc::Document::new());
+    fresh.prefs = prefs.clone();
+    fresh.apply_default_font();
+    assert_eq!(normal_font(&fresh).0, "Georgia");
+    assert!(!fresh.can_undo() && !fresh.dirty, "not an edit");
+    let mut edited = Session::new(warkah_doc::Document::from_text("Sudah ditulis"));
+    edited.prefs = prefs;
+    edited.apply_default_font();
+    assert_eq!(normal_font(&edited).0, "Arial");
+    // A damaged saved value reads as none.
+    let p: crate::prefs::Prefs = serde_json::from_value(json!({"defaultFont": {"size": -5}})).unwrap();
+    assert!(p.default_font.is_none());
+}
