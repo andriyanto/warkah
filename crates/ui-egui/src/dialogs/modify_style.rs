@@ -368,6 +368,20 @@ pub(super) fn modify_style_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog
     ok || cancel
 }
 
+/// A Modify… or Update to Match Selection button (command `cmd`): greyed out, the reason on
+/// hover, while the document doesn't let a style change (Restrict Editing). `true` when clicked.
+pub(crate) fn style_button(ui: &mut Ui, app: &WordApp, cmd: &str, label: &str) -> bool {
+    let why = app.session.why_disabled(cmd);
+    let r = ui.add_enabled(why.is_none(), egui::Button::new(label));
+    match why {
+        Some(w) => {
+            r.on_disabled_hover_text(tl!(w));
+            false
+        }
+        None => r.clicked(),
+    }
+}
+
 /// The side menu: the style's name, then a row per page.
 fn side_menu(ui: &mut Ui, form: &mut StyleForm, size: Vec2, t: &Tokens) {
     let (r, _) = ui.allocate_exact_size(size, Sense::hover());

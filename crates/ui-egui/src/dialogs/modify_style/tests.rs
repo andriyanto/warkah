@@ -1,7 +1,7 @@
 //! Modify Style tests.
 
 use egui::accesskit::Role;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use serde_json::json;
 use warkah_doc::props::{TabAlign, TabLeader, TabStop};
 use warkah_doc::section::NumFormat;
@@ -225,6 +225,30 @@ fn every_page_draws() {
                 let name = format!("{}-{}x{}.png", label.replace(' ', "-"), size.x, size.y);
                 h.render().unwrap().save(std::path::Path::new(&dir).join(name)).unwrap();
             }
+        }
+    }
+}
+
+/// While the document is protected (tracked changes only, here) Modify… and Update to Match
+/// Selection are greyed out: OK closed the dialog and lost what was set in it, the refusal only
+/// on the status line.
+#[test]
+fn style_buttons_are_off_while_the_document_is_protected() {
+    for protected in [false, true] {
+        let mut app = app_with("Pendahuluan", "Heading 1");
+        if protected {
+            let _ = app.run("review.restrict", json!({"mode": "trackedChanges"}));
+        }
+        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(400.0, 200.0)).build_ui_state(
+            |ui, app: &mut WordApp| {
+                super::style_button(ui, app, "styles.modify", "Modify…");
+                super::style_button(ui, app, "styles.updateToMatch", "Update to Match Selection");
+            },
+            app,
+        );
+        h.run_steps(2);
+        for label in ["Modify…", "Update to Match Selection"] {
+            assert_eq!(h.get_by_label(label).accesskit_node().is_disabled(), protected, "{label}, protected: {protected}");
         }
     }
 }

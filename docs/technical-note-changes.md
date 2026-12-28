@@ -2593,3 +2593,31 @@ stops the paragraph had from its own style. They are merged as they resolve now.
 
 Test: `update_to_match_and_the_painter_take_every_kind_of_formatting` (its tab-stop part fails
 without the change).
+
+## 128. Format Painter and style changes: other documents and protection (28 December 2026)
+
+The owner asked for the Format Painter and Modify Style to be audited on a cover page, a table
+of contents, the document's pages and per window. Painting works into and out of a cover's text
+boxes, headers, footers and table cells, in one undo step; a table of contents' style changed in
+Modify Style stays after an update; each window has its own Modify Style. The audit found:
+
+- **Painting in another document.** The painter is shared by every window, as the clipboard
+  is, so formatting picked in one document can be painted in another, as in Word. The paragraph
+  took the first document's style and list ids, which the other doesn't have or means something
+  else by: it showed as Normal, its number from another list. The painter now keeps the styles
+  the formatting names (with their base styles) and their lists' levels; painting in another
+  document uses a style it has by name, brings in one it hasn't, brings the lists in, and
+  changes the ids to that document's, once per document (again after an undo took them away).
+- **Protection.** Modify Style and Update Style to Match Selection change a style's definition,
+  which isn't tracked: under Restrict Editing they were allowed in tracked-changes mode and
+  reformatted every paragraph in the style with no revision. They wait for Stop Protection in
+  every mode now, as the document's properties do (`protect::greyed_out`), and their buttons
+  (the Styles gallery's and pane's menus, Manage Styles, Table of Contents › Modify) are greyed
+  out with the reason, where OK used to close the dialog and lose its settings.
+- Not a fault, after a closer look: painting under Track Changes records character formatting
+  as a revision, as Bold does. The audit's case had no character formatting of its own to
+  paint.
+
+Tests: `the_format_painter_brings_styles_and_lists_into_another_document` (fails without the
+change), `protect::tests::a_style_change_is_refused_under_protection` (tracked-changes mode
+fails without it), `style_buttons_are_off_while_the_document_is_protected`.

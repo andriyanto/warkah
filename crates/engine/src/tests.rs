@@ -6795,7 +6795,10 @@ fn the_format_painter_brings_styles_and_lists_into_another_document() {
     assert_eq!(st.based_on.as_deref(), Some("Heading1"), "based on this document's Heading 1");
     let n = p.props.numbering.expect("numbered");
     assert_eq!(s.doc.numbering.level(n.num, 0).map(|l| l.format), Some(NumFormat::UpperRoman), "the list came along");
-    assert_eq!(s.doc.styles.resolve_char(p.props.style.as_deref(), p.props_of_char(1)).color, warkah_doc::props::TextColor::Rgb(warkah_doc::Rgb(0xC0, 0, 0)));
+    assert_eq!(
+        s.doc.styles.resolve_char(p.props.style.as_deref(), p.props_of_char(1)).color,
+        warkah_doc::props::TextColor::Rgb(warkah_doc::Rgb(0xC0, 0, 0))
+    );
     assert_eq!((s.doc.styles.styles.len(), s.doc.numbering.nums.len()), (styles + 1, lists + 1));
     // Painting there again brings nothing twice, and numbers on with the same list.
     let q = paint(&mut s, 1);

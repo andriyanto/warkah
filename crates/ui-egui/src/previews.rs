@@ -658,11 +658,11 @@ pub fn style_gallery(app: &mut WordApp, ui: &mut Ui, state: &Value) {
         ui.painter().with_clip_rect(r).galley(label_pos, galley, t.text);
         // Right-click a tile: the same style actions as the Styles pane.
         resp.context_menu(|ui| {
-            if ui.button(tl!("Update to Match Selection")).clicked() {
+            if crate::dialogs::modify_style::style_button(ui, app, "styles.updateToMatch", tl!("Update to Match Selection")) {
                 let _ = app.run("styles.updateToMatch", json!({"style": id}));
                 ui.close();
             }
-            if ui.button(tl!("Modify…")).clicked() {
+            if crate::dialogs::modify_style::style_button(ui, app, "styles.modify", tl!("Modify…")) {
                 app.dialog = crate::dialogs::Dialog::modify_style(app, id);
                 ui.close();
             }

@@ -296,6 +296,12 @@ pub(crate) fn greyed_out(s: &Session, id: &str, facts: impl FnOnce() -> Facts) -
     if always_allowed(id, &Value::Null) {
         return None;
     }
+    // A style's definition isn't tracked: changing it reformats every paragraph in the style with
+    // no revision to show for it, so it waits for Stop Protection in every mode, tracked changes
+    // included, as the document's properties do.
+    if matches!(id, "styles.modify" | "styles.updateToMatch") {
+        return Some("stop protection before changing a style");
+    }
     if mode == "forms" {
         match id {
             "developer.removeControl" => return Some("stop protection before removing a content control"),
@@ -342,6 +348,7 @@ pub(crate) fn check_before(s: &Session, id: &str, params: &Value) -> Result<bool
     // tracked: a document that tracks changes would take them with no revision to show for it, and
     // the revision trail would say nothing about them. They're refused while the document is
     // protected, as the content control's properties are (#3278 follow-up).
+    // Modify Style and Update to Match change a style's definition, which isn't tracked either.
     // The inspector's removals take content out of the document — the comments, the revisions,
     // the properties, the hidden text, the headers — so they are refused in every mode too: under
     // tracked changes they would change the document with no revision to show for it, and under
