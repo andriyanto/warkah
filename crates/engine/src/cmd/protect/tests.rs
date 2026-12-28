@@ -1078,3 +1078,24 @@ fn typing_boundary_keeps_duplicate_ids_across_stories_and_start_precedence() {
     // A start to the right wins over an end to the left.
     assert_eq!(typing_pos(&s, &Pos::body(0, 3)), Pos::body(0, 6));
 }
+
+/// Modify Style and Update Style to Match Selection change a style's definition, which isn't
+/// tracked: under Restrict Editing they are refused in every mode, tracked changes included,
+/// where they reformatted every paragraph in the style with no revision to show for it.
+#[test]
+fn a_style_change_is_refused_under_protection() {
+    for mode in ["readOnly", "forms", "comments", "trackedChanges"] {
+        for (id, params) in
+            [("styles.modify", json!({"style": "Heading1", "chr": {"italic": true}})), ("styles.updateToMatch", json!({"style": "Heading1"}))]
+        {
+            let mut s = Session::new(Document::from_text("Some text."));
+            s.run("review.restrict", &json!({"mode": mode})).unwrap();
+            let before = s.doc.clone();
+            let e = s.run(id, &params).unwrap_err().to_string();
+            assert!(e.contains("stop protection"), "{mode} {id}: {e}");
+            assert_eq!(s.doc, before, "{mode} {id}: the document changed");
+        }
+    }
+    let mut s = Session::new(Document::from_text("Some text."));
+    s.run("styles.modify", &json!({"style": "Heading1", "chr": {"italic": true}})).unwrap();
+}

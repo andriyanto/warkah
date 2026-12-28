@@ -84,7 +84,13 @@ pub(super) fn manage_styles(app: &mut WordApp, ui: &mut Ui, alphabetical: &mut b
     ui.add_space(4.0);
     ui.horizontal(|ui| {
         // Table styles are edited from Table Design.
-        if ui.add_enabled(ty != "table", egui::Button::new(tl!("Modify…"))).clicked()
+        let refused = app.session.why_disabled("styles.modify");
+        let modify = ui.add_enabled(ty != "table" && refused.is_none(), egui::Button::new(tl!("Modify…")));
+        let modify = match refused {
+            Some(w) => modify.on_disabled_hover_text(tl!(w)),
+            None => modify,
+        };
+        if modify.clicked()
             && let Some(Dialog::ModifyStyle { form, .. }) = Dialog::modify_style(app, selected)
         {
             app.dialog = Some(Dialog::ModifyStyle { back: true, resume: None, form });

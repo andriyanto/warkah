@@ -888,7 +888,95 @@ fn painter_pick(s: &mut Session) {
     };
     // A symbol's own font isn't formatting to paint onto text; nor is being a link.
     let chr = chr.without_symbol().formatting();
-    s.painter = Some(crate::session::Painter { chr, para: (*para.props).clone(), sticky: false, paragraph: caret });
+    let para = (*para.props).clone();
+    // The styles and lists the formatting names, for painting in another document.
+    let mut styles: Vec<warkah_doc::Style> = Vec::new();
+    for id in [para.style.clone().or_else(|| Some("Normal".into())), chr.style.clone()].into_iter().flatten() {
+        for st in s.doc.styles.chain(&id) {
+            if !styles.iter().any(|x| x.id == st.id) {
+                styles.push(st.clone());
+            }
+        }
+    }
+    let mut nums: Vec<u32> = Vec::new();
+    for n in para.numbering.iter().chain(styles.iter().filter_map(|st| st.para.numbering.as_ref())) {
+        if n.num != 0 && !nums.contains(&n.num) {
+            nums.push(n.num);
+        }
+    }
+    let lists = nums.into_iter().filter_map(|n| super::lists::levels_of(s, n).map(|l| (n, l))).collect();
+    let source = s.document_id();
+    s.painter = Some(crate::session::Painter { chr, para, sticky: false, paragraph: caret, source, styles, lists, imported: None });
+}
+
+/// The painter's formatting for the document painted in: as picked in its own document; in
+/// another, with the styles and lists it names brought in (a style the document has by name is
+/// used as it is there) and their ids changed to the ones here.
+fn painted_here(s: &mut Session, painter: &crate::session::Painter) -> (warkah_doc::props::CharProps, warkah_doc::props::ParaProps) {
+    use std::collections::HashMap;
+    use std::sync::Arc;
+    let here = s.document_id();
+    if here == painter.source {
+        return (painter.chr.clone(), painter.para.clone());
+    }
+    // Brought in before, and still here (an undo takes what was brought in away again).
+    if let Some((doc, c, p)) = &painter.imported
+        && *doc == here
+    {
+        let style_ok = |id: &Option<String>| id.as_deref().is_none_or(|i| s.doc.styles.get(i).is_some());
+        let list_ok = p.numbering.is_none_or(|n| n.num == 0 || s.doc.numbering.num(n.num).is_some());
+        if style_ok(&p.style) && style_ok(&c.style) && list_ok {
+            return (c.clone(), p.clone());
+        }
+    }
+    let mut nums: HashMap<u32, u32> = HashMap::new();
+    for (num, levels) in &painter.lists {
+        if let Ok(n) = Arc::make_mut(&mut s.doc.numbering).try_add_levels(None, levels.clone()) {
+            nums.insert(*num, n);
+        }
+    }
+    let list = |n: Option<warkah_doc::props::NumRef>| -> Option<warkah_doc::props::NumRef> {
+        let n = n?;
+        if n.num == 0 {
+            return Some(n);
+        }
+        nums.get(&n.num).map(|m| warkah_doc::props::NumRef { num: *m, level: n.level })
+    };
+    let mut ids: HashMap<String, String> = HashMap::new();
+    for st in &painter.styles {
+        if let Some(t) = s.doc.styles.find(&st.name).filter(|t| t.kind == st.kind) {
+            ids.insert(st.id.clone(), t.id.clone());
+            continue;
+        }
+        let mut id = st.id.clone();
+        let mut k = 1;
+        while s.doc.styles.get(&id).is_some() && k < 1000 {
+            id = format!("{}{k}", st.id);
+            k += 1;
+        }
+        let mut new = st.clone();
+        new.id = id.clone();
+        if s.doc.styles.find(&new.name).is_some() {
+            new.name = format!("{} ({})", st.name, id);
+        }
+        new.based_on = st.based_on.as_ref().and_then(|b| ids.get(b).cloned());
+        new.linked = None;
+        new.default = false;
+        new.next = st.next.as_ref().and_then(|n| ids.get(n).cloned().or_else(|| s.doc.styles.get(n).map(|x| x.id.clone())));
+        new.para.numbering = list(st.para.numbering);
+        Arc::make_mut(&mut s.doc.styles).upsert(new);
+        ids.insert(st.id.clone(), id);
+    }
+    let local = |id: &Option<String>| id.as_ref().map(|i| ids.get(i).cloned().unwrap_or_else(|| i.clone()));
+    let mut c = painter.chr.clone();
+    c.style = local(&c.style);
+    let mut p = painter.para.clone();
+    p.style = local(&p.style);
+    p.numbering = list(p.numbering);
+    if let Some(pp) = s.painter.as_mut() {
+        pp.imported = Some((here, c.clone(), p.clone()));
+    }
+    (c, p)
 }
 
 fn painter(s: &mut Session, v: &Value) -> CmdResult {
@@ -916,7 +1004,7 @@ fn painter(s: &mut Session, v: &Value) -> CmdResult {
 /// A link stays a link, and a symbol the symbol it is.
 fn paste_format(s: &mut Session, _: &Value) -> CmdResult {
     let Some(painter) = s.painter.clone() else { return Err(CmdError::Failed("no formatting copied".into())) };
-    let (chr, para) = (painter.chr, painter.para);
+    let (chr, para) = painted_here(s, &painter);
     let paint = |c: &mut warkah_doc::props::CharProps| {
         let link = c.link.clone();
         *c = c.cleared().overlaid(&chr);

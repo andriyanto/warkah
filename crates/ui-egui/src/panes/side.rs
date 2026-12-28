@@ -59,7 +59,7 @@ pub(super) fn styles(app: &mut WordApp, ui: &mut Ui) {
         if ui.button(tl!("New Style…")).clicked() {
             app.dialog = crate::dialogs::Dialog::open("newStyle", app);
         }
-        if ui.button(tl!("Update to Match")).clicked() {
+        if crate::dialogs::modify_style::style_button(ui, app, "styles.updateToMatch", tl!("Update to Match")) {
             let _ = app.run("styles.updateToMatch", json!({}));
         }
         if ui.button(tl!("Clear")).clicked() {
@@ -98,11 +98,11 @@ pub(super) fn styles(app: &mut WordApp, ui: &mut Ui) {
                     app.canvas.want_focus = true;
                 }
                 crate::rtl::context_menu(&r, |ui| {
-                    if ui.button(tl!("Modify…")).clicked() {
+                    if crate::dialogs::modify_style::style_button(ui, app, "styles.modify", tl!("Modify…")) {
                         app.dialog = crate::dialogs::Dialog::modify_style(app, &id);
                         ui.close();
                     }
-                    if ui.button(tl!("Update to Match Selection")).clicked() {
+                    if crate::dialogs::modify_style::style_button(ui, app, "styles.updateToMatch", tl!("Update to Match Selection")) {
                         let _ = app.run("styles.updateToMatch", json!({"style": id}));
                         app.canvas.want_focus = true;
                         ui.close();

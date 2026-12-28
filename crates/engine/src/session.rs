@@ -53,6 +53,18 @@ pub struct Painter {
     /// Picked with the caret alone, no text selected: the look of that paragraph, which a click
     /// gives to the whole paragraph clicked.
     pub paragraph: bool,
+    /// The document it was picked in. Painting in another one (another window) brings the
+    /// styles and lists the formatting names along, as Word does: style and list ids are each
+    /// document's own.
+    pub source: u64,
+    /// The styles the formatting names, each with the styles it is based on (base first).
+    pub styles: Vec<warkah_doc::Style>,
+    /// The levels of the lists the paragraph and those styles number with, by their id there.
+    pub lists: Vec<(u32, Vec<warkah_doc::numbering::Level>)>,
+    /// The formatting as brought into the last other document painted: (that document, its
+    /// character formatting, its paragraph formatting), so painting there again brings nothing
+    /// twice.
+    pub imported: Option<(u64, CharProps, warkah_doc::props::ParaProps)>,
 }
 
 /// An editing session: the app-wide state (clipboard, preferences, macros, the command registry…)

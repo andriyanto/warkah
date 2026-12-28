@@ -193,7 +193,7 @@ pub(super) fn toc_styles_ui(app: &mut WordApp, ui: &mut Ui, f: &mut TocForm, lev
         }
     });
     ui.add_space(6.0);
-    if ui.button(tl!("Modify…")).clicked()
+    if crate::dialogs::modify_style::style_button(ui, app, "styles.modify", tl!("Modify…"))
         && let Some(mut d) = Dialog::modify_style(app, &format!("TOC{level}"))
     {
         if let Dialog::ModifyStyle { resume, .. } = &mut d {
