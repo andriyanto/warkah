@@ -261,7 +261,12 @@ refused, so check the spelling. Lengths are points. A colour is a hex string `"R
 | `ins`, `del`, `fmtChange` | | Track Changes bookkeeping (revision indexes) |
 
 `format.set` also applies `size`, `bold` and `italic` to `sizeCs`, `boldCs` and `italicCs` when
-those aren't given; `styles.modify` sets only what it is given.
+those aren't given; `styles.modify` sets only what it is given. It also takes `clear`
+(`{"chr": [...], "para": [...]}`: property names the style stops setting, so it inherits them
+again; cleared before `chr` and `para` are applied), `basedOn` (a style of the same kind, `""`
+for none), `quick` (shown in the Styles gallery) and `numbering` (`null` for none, or
+`{"levels": [...], "level": n}` with levels as `list.define` takes them: a new list for the
+style, its level linked to it).
 
 A **Border** is `{"style": …, "width": pt, "color": colour | null, "space": pt}` (`space` is
 the distance from the text). Missing fields are `none`, 0, no colour and 0, so a border needs a

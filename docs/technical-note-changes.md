@@ -2484,3 +2484,45 @@ alone. A click after picking with the caret alone already painted the mark.
 
 Test: the first of section 122's holds the mark for both cases. On the owner's document the
 page was drawn before and after: the "II" is blue before, black after.
+
+## 124. Modify Style: a side menu of pages and a preview (28 December 2026)
+
+The owner asked for Modify Style to cover a style's whole formatting, as Word's does through
+its Format menu, in a dialog of Warkah's own design: a side menu down the left with the
+background of the File menu's, a page of settings for each entry, a preview filling the room
+beside them, and palettes for colours. The design was reviewed first as a mock-up at 900 × 620.
+
+- **The dialog** (`crates/ui-egui/src/dialogs/modify_style.rs`, its `pages.rs` and
+  `preview.rs`): Styles (name, type, base style, next paragraph style, quick formatting, shown
+  in the gallery), Fonts (font, style, size, the colour grid of the document's theme, underline
+  and its colour, effects, character spacing), Paragraph (alignment, outline level, indents,
+  spacing, line spacing, breaks), Tabs (stops with alignment and leader), Border (the Borders
+  and Shading dialog's lines editor, and shading), Frame, Numbering (a library and the style's
+  list level: format, number style, start, alignment and indents, what follows the number) and
+  Text Effect (fill, outline, shadow, glow, reflection). A character style shows Styles, Fonts
+  and Text Effect only. The bottom bar sums the style up. It opens 880 × 540 inside the dialog
+  frame and smaller in a small window, where the page scrolls.
+- **The preview** lays out paragraphs in the style as edited between grey paragraphs in Normal,
+  through the document's own layout and renderer: the font, numbering (two headings, so I and
+  II show), tab leaders, borders and text effects as they print.
+- **Fields and OK.** The fields show the style as it resolves, with what it inherits; a change
+  is written into the style's own formatting. OK sends one `styles.modify` with only what
+  changed since the dialog opened: one undo step, and another window that changed the same
+  style meanwhile keeps its change.
+- **`styles.modify`** takes `clear` (properties the style stops setting, so it inherits them
+  again), `basedOn` (not itself or a style based on it, and of its kind), `quick`, and
+  `numbering` (`null`, or levels as `list.define` takes them and the style's level: a new list,
+  its level linked to the style; a list that linked a level to the style no longer does).
+- **Windows.** Each document window has its own dialog, on its own document's style; the
+  dialog's page and edits are kept in the window's state while another window is drawn.
+- `ui.dialog` `modifyStyle` opens it on the caret paragraph's style.
+- **Frames.** Layout places a paragraph's frame in headers, footers, table cells and text
+  boxes, not yet in the body text; the Frame page says so, and the setting is kept in the style
+  and in saved files.
+
+Tests: engine `modify_style_clear_unsets_only_the_named_properties`,
+`modify_style_changes_base_and_gallery`, `modify_style_gives_the_style_its_own_numbering`; in
+`crates/ui-egui/src/dialogs/modify_style/tests.rs` OK sending only what changed, pages and OK,
+Cancel, Numbering, a character style's pages, own tab stops, and every page drawn in a large
+and a small window; in `windows/tests.rs` two windows on one document and a third on another.
+The desktop app was not run.
