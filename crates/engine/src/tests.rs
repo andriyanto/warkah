@@ -6337,6 +6337,93 @@ fn modify_style_takes_hex_colours_like_format_color() {
     assert_eq!(color(&s), Some(TextColor::Rgb(Rgb(0x1B, 0x16, 0x11))), "the hex string also reads inside {{\"Rgb\": …}}");
 }
 
+/// Modify Style's dialog sends only what changed: `clear` makes the style inherit a property
+/// again, and a property it doesn't name stays as it is.
+#[test]
+fn modify_style_clear_unsets_only_the_named_properties() {
+    let mut s = s();
+    run(&mut s, "styles.modify", json!({"style": "Heading1", "chr": {"underline": "single", "smallCaps": true}, "para": {"keepNext": true}}));
+    let st = |s: &Session| s.doc.styles.get("Heading1").cloned().unwrap();
+    assert!(st(&s).chr.underline.is_some() && st(&s).chr.small_caps == Some(true));
+    run(
+        &mut s,
+        "styles.modify",
+        json!({"style": "Heading1", "clear": {"chr": ["underline", "notAProperty"], "para": ["keepNext"]}, "chr": {"italic": true}}),
+    );
+    assert_eq!(st(&s).chr.underline, None, "cleared");
+    assert_eq!(st(&s).para.keep_next, None, "cleared");
+    assert_eq!(st(&s).chr.small_caps, Some(true), "not named: kept");
+    assert_eq!(st(&s).chr.italic, Some(true), "the overlay comes after the clear");
+    for bad in [json!({"chr": "underline"}), json!({"para": [1]})] {
+        let r = s.run("styles.modify", &json!({"style": "Heading1", "clear": bad}));
+        assert!(matches!(r, Err(crate::CmdError::Params(_))), "{r:?}");
+    }
+}
+
+/// Modify Style changes the base style (not to itself, a style based on it, or another kind)
+/// and whether the style shows in the Styles gallery.
+#[test]
+fn modify_style_changes_base_and_gallery() {
+    let mut s = s();
+    run(&mut s, "styles.create", json!({"name": "Mine", "basedOn": "Normal"}));
+    let id = s.doc.styles.find("Mine").map(|x| x.id.clone()).unwrap();
+    run(&mut s, "styles.modify", json!({"style": "Mine", "basedOn": "Heading 1", "quick": false}));
+    let st = s.doc.styles.get(&id).cloned().unwrap();
+    assert_eq!(st.based_on.as_deref(), Some("Heading1"));
+    assert!(!st.quick);
+    run(&mut s, "styles.modify", json!({"style": "Mine", "basedOn": ""}));
+    assert_eq!(s.doc.styles.get(&id).and_then(|x| x.based_on.clone()), None, "based on no style");
+    run(&mut s, "styles.modify", json!({"style": "Mine", "basedOn": "Normal"}));
+    for (base, why) in [("Mine", "itself"), ("Strong", "a character style")] {
+        let r = s.run("styles.modify", &json!({"style": "Mine", "basedOn": base}));
+        assert!(matches!(r, Err(crate::CmdError::Params(_))), "{why}: {r:?}");
+    }
+    // Normal can't be based on Mine, which is based on Normal.
+    let r = s.run("styles.modify", &json!({"style": "Normal", "basedOn": "Mine"}));
+    assert!(matches!(r, Err(crate::CmdError::Params(_))), "a loop: {r:?}");
+    assert_eq!(s.doc.styles.get("Normal").and_then(|x| x.based_on.clone()), None);
+}
+
+/// Modify Style › Numbering gives the style a list of its own, linked to it, in one undo step;
+/// `null` takes it away again (switched off when the base style gives one).
+#[test]
+fn modify_style_gives_the_style_its_own_numbering() {
+    use warkah_doc::section::NumFormat;
+    let mut s = Session::new(warkah_doc::Document::from_text("Pendahuluan\nIsi"));
+    run(&mut s, "para.style", json!({"style": "Heading 1"}));
+    let lists = s.doc.numbering.nums.len();
+    let level = json!({"format": "upperRoman", "text": "%1", "indentAt": 28.0, "alignedAt": 0.0});
+    run(&mut s, "styles.modify", json!({"style": "Heading1", "numbering": {"levels": [level], "level": 0}}));
+    let n = s.doc.styles.get("Heading1").and_then(|x| x.para.numbering).unwrap();
+    assert_eq!(s.doc.numbering.nums.len(), lists + 1, "a new list");
+    let l = s.doc.numbering.level(n.num, 0).cloned().unwrap();
+    assert_eq!(l.format, NumFormat::UpperRoman);
+    assert_eq!(l.text, "%1");
+    assert_eq!(l.style.as_deref(), Some("Heading1"), "linked to the style");
+    let first = s.doc.body.first().and_then(|b| b.as_para()).map(|p| s.doc.styles.resolve_para(&p.props)).unwrap();
+    assert_eq!(first.numbering.map(|x| x.num), Some(n.num), "the heading is numbered by its style");
+    run(&mut s, "edit.undo", json!({}));
+    assert_eq!(s.doc.numbering.nums.len(), lists, "one undo step takes the list away too");
+    assert_eq!(s.doc.styles.get("Heading1").and_then(|x| x.para.numbering), None);
+    run(&mut s, "edit.redo", json!({}));
+    run(&mut s, "styles.modify", json!({"style": "Heading1", "numbering": null}));
+    assert_eq!(s.doc.styles.get("Heading1").and_then(|x| x.para.numbering), None);
+    assert_eq!(s.doc.numbering.level(n.num, 0).and_then(|l| l.style.clone()), None, "the old list no longer links to it");
+    // A style based on a numbered one switches the number off.
+    run(&mut s, "styles.modify", json!({"style": "Heading1", "numbering": {"levels": [], "level": 99}}));
+    let n = s.doc.styles.get("Heading1").and_then(|x| x.para.numbering).unwrap();
+    assert_eq!(n.level, 8, "a hostile level is clamped");
+    run(&mut s, "styles.create", json!({"name": "Sub", "basedOn": "Heading 1"}));
+    run(&mut s, "styles.modify", json!({"style": "Sub", "numbering": null}));
+    assert_eq!(s.doc.styles.find("Sub").and_then(|x| x.para.numbering), Some(warkah_doc::props::NumRef { num: 0, level: 0 }));
+    for bad in [json!({"level": 0}), json!("roman")] {
+        let r = s.run("styles.modify", &json!({"style": "Heading1", "numbering": bad}));
+        assert!(matches!(r, Err(crate::CmdError::Params(_))), "{r:?}");
+    }
+    let r = s.run("styles.modify", &json!({"style": "Strong", "numbering": null}));
+    assert!(matches!(r, Err(crate::CmdError::Params(_))), "a character style: {r:?}");
+}
+
 #[test]
 fn undo_steps_share_the_style_sheet_and_lists_until_a_command_changes_them() {
     // Every undo step copied the whole style sheet and list definitions: kilobytes a style, so

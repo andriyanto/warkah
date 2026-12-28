@@ -31,7 +31,7 @@ pub(super) fn body(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         Dialog::Watermark { .. } => watermark_dialog(app, ui, d),
         Dialog::Phonetic { .. } => phonetic_dialog(app, ui, d),
         Dialog::NewStyle { .. } => new_style_dialog(app, ui, d),
-        Dialog::ModifyStyle { .. } => modify_style_dialog(app, ui, d),
+        Dialog::ModifyStyle { .. } => super::modify_style::modify_style_dialog(app, ui, d),
         Dialog::ManageStyles { alphabetical, selected } => manage_styles(app, ui, alphabetical, selected),
         Dialog::TableStyle { .. } => table_style_dialog(app, ui, d),
         Dialog::Insert(f) => crate::dialogs_insert::body(app, ui, f),
@@ -1006,71 +1006,6 @@ fn new_style_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     }
     if (ok || cancel) && *back {
         app.dialog = Some(Dialog::ManageStyles { alphabetical: false, selected: created.unwrap_or_default() });
-    }
-    ok || cancel
-}
-
-fn modify_style_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
-    let Dialog::ModifyStyle { back, resume, id, name, font, size, bold, italic, color, before, after } = d else {
-        return false;
-    };
-    crate::rtl::Table::new("ms").columns(2).show(ui, |t| {
-        t.row(|r| {
-            let name_label = r.cell(|ui| ui.label(tl!("Name:")));
-            r.cell(|ui| ui.text_edit_singleline(name).labelled_by(name_label.id));
-        });
-        t.row(|r| {
-            r.cell(|ui| ui.label(tl!("Font:")));
-            r.cell(|ui| {
-                let shown = app.previews.font_shown(font);
-                let fams = app.previews.families();
-                let prev = app.previews.font_preview_fn();
-                if let Some(f) = crate::widgets::font_combo(ui, "ms_font", 220.0, &shown, &fams, Some(&*prev)) {
-                    if f == crate::widgets::ADD_FONT {
-                        let _ = app.run("font.add", json!({}));
-                    } else {
-                        *font = app.previews.font_stored(&f);
-                    }
-                }
-            });
-        });
-        t.row(|r| {
-            let size_label = r.cell(|ui| ui.label(tl!("Size:")));
-            r.cell(|ui| ui.add(egui::DragValue::new(size).range(1.0..=1638.0).speed(0.5)).labelled_by(size_label.id));
-        });
-        t.row(|r| {
-            let color_label = r.cell(|ui| ui.label(tl!("Color:")));
-            r.cell(|ui| ui.text_edit_singleline(color).labelled_by(color_label.id));
-        });
-        t.row(|r| {
-            r.cell(|ui| ui.label(tl!("Space before/after:")));
-            r.cell(|ui| {
-                ui.horizontal(|ui| {
-                    ui.add(egui::DragValue::new(before).range(0.0..=1584.0)).accessible_name(tl!("Space before"));
-                    ui.add(egui::DragValue::new(after).range(0.0..=1584.0)).accessible_name(tl!("Space after"));
-                });
-            });
-        });
-    });
-    ui.horizontal(|ui| {
-        ui.checkbox(bold, tl!("Bold"));
-        ui.checkbox(italic, tl!("Italic"));
-    });
-    let (ok, cancel) = buttons(ui, tl!("OK"));
-    if ok {
-        let mut chr = json!({"font": font, "size": *size, "bold": *bold, "italic": *italic});
-        if let Some(c) = warkah_doc::Rgb::parse(color) {
-            chr["color"] = json!({"Rgb": [c.0, c.1, c.2]});
-        }
-        let _ = app.run("styles.modify", json!({"style": id, "name": name, "chr": chr, "para": {"spaceBefore": *before, "spaceAfter": *after}}));
-    }
-    if (ok || cancel) && *back {
-        app.dialog = Some(Dialog::ManageStyles { alphabetical: false, selected: id.clone() });
-    }
-    if (ok || cancel)
-        && let Some(r) = resume.take()
-    {
-        app.dialog = Some(*r);
     }
     ok || cancel
 }

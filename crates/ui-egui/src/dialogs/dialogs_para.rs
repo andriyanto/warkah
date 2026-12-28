@@ -392,7 +392,7 @@ const STYLES: [(BorderStyle, &str); 8] = [
 const WIDTHS: [f32; 9] = [0.25, 0.5, 0.75, 1.0, 1.5, 2.25, 3.0, 4.5, 6.0];
 
 impl LineForm {
-    fn read(b: Option<&Borders>) -> LineForm {
+    pub(crate) fn read(b: Option<&Borders>) -> LineForm {
         let side = |x: Option<Border>| x.filter(Border::is_visible);
         let s = b.map(|b| [side(b.top), side(b.bottom), side(b.left), side(b.right), side(b.between)]).unwrap_or_default();
         let on = s.map(|x| x.is_some());
@@ -455,6 +455,13 @@ impl LineForm {
 
     fn border(&self, side: usize) -> Border {
         Border { style: self.style, width: self.side_width(side), color: Rgb::parse(&self.color), space: 0.0 }
+    }
+
+    /// The paragraph borders these lines stand for (Modify Style keeps them in the style): the
+    /// chosen sides, and none on the others.
+    pub(crate) fn borders(&self) -> Borders {
+        let side = |i: usize| self.sides.get(i).copied().unwrap_or(false).then(|| self.border(i));
+        Borders { top: side(TOP), bottom: side(BOTTOM), left: side(LEFT), right: side(RIGHT), between: side(BETWEEN), inside_v: None }
     }
 
     /// The `sides` parameter of `para.borders` / `design.pageBorders`.
@@ -603,7 +610,7 @@ pub fn borders(app: &mut WordApp, ui: &mut Ui, f: &mut BordersForm) -> bool {
 
 /// What the borders in a preview go around.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Target {
+pub(crate) enum Target {
     Paragraph,
     Text,
     Page,
@@ -617,7 +624,7 @@ impl From<bool> for Target {
 }
 
 /// Setting, style, colour and width on the left; the preview with its side toggles on the right.
-fn lines(ui: &mut Ui, id: &str, l: &mut LineForm, theme: &[Rgb], fill: Option<Rgb>, target: Target) {
+pub(crate) fn lines(ui: &mut Ui, id: &str, l: &mut LineForm, theme: &[Rgb], fill: Option<Rgb>, target: Target) {
     let between = target == Target::Paragraph;
     crate::rtl::horizontal_top(ui, |ui| {
         crate::rtl::vertical(ui, |ui| {
@@ -634,11 +641,16 @@ fn lines(ui: &mut Ui, id: &str, l: &mut LineForm, theme: &[Rgb], fill: Option<Rg
         crate::rtl::vertical(ui, |ui| {
             ui.label(tl!("Style:"));
             let current = STYLES.iter().find(|(s, _)| *s == l.style).map(|(_, n)| *n).unwrap_or("Single");
-            craft_ui::ComboBox::from_id_salt((id, "style")).selected_text(tl!(current)).width(120.0).show_ui(ui, |ui| {
-                for (s, n) in STYLES {
-                    ui.selectable_value(&mut l.style, s, tl!(n));
-                }
-            });
+            craft_ui::ComboBox::from_id_salt((id, "style"))
+                .selected_text(tl!(current))
+                .width(120.0)
+                .show_ui(ui, |ui| {
+                    for (s, n) in STYLES {
+                        ui.selectable_value(&mut l.style, s, tl!(n));
+                    }
+                })
+                .response
+                .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, tl!("Style")));
             ui.label(tl!("Color:"));
             color_menu(ui, theme, &mut l.color);
             ui.label(tl!("Width:"));
@@ -649,7 +661,9 @@ fn lines(ui: &mut Ui, id: &str, l: &mut LineForm, theme: &[Rgb], fill: Option<Rg
                     for w in WIDTHS {
                         ui.selectable_value(&mut l.width, w, crate::i18n::fmt(tl!("{n} pt"), &[("n", &w.to_string())]));
                     }
-                });
+                })
+                .response
+                .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, tl!("Width")));
         });
         ui.add_space(8.0);
         crate::rtl::vertical(ui, |ui| {

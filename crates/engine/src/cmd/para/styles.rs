@@ -1,7 +1,10 @@
 use super::format::fmt;
 use super::lists::touch_all;
 use super::{CharProps, CmdError, CmdResult, ParaProps, Session, Style, StyleKind, Value, json, p, sel_result};
+use crate::cmd::lists::{LEVELS, level_from};
 use std::sync::Arc;
+use warkah_doc::numbering::{Level, ListKind, levels_for};
+use warkah_doc::props::NumRef;
 
 pub(super) fn style_id(s: &Session, name: &str) -> Result<String, CmdError> {
     s.doc.styles.find(name).map(|x| x.id.clone()).ok_or_else(|| CmdError::Params(format!("no style `{name}`")))
@@ -107,6 +110,13 @@ pub(super) fn create_style(s: &mut Session, v: &Value) -> CmdResult {
     Ok(json!({"id": id}))
 }
 
+/// Modify Style. `chr` and `para` are overlaid on the style's own formatting; `clear` names
+/// properties (`{"chr": [...], "para": [...]}`, as the model names them) the style stops setting,
+/// so it inherits them again — done before the overlay. Modify Style's dialog sends only what was
+/// changed in it, so a second window that changed the same style meanwhile keeps its changes.
+/// `basedOn` (a style of the same kind, or `""` for none), `quick` (shown in the Styles gallery)
+/// and `numbering` (`null` for none, or `{"levels": [...], "level": n}` as `list.define` takes
+/// levels: a new list for the style) change the rest. One edit, one undo step.
 pub(super) fn modify_style(s: &mut Session, v: &Value) -> CmdResult {
     let id = style_id(s, p::req_str(v, "style")?)?;
     let chr: Option<CharProps> = v.get("chr").map(|c| serde_json::from_value(c.clone())).transpose().map_err(|e| CmdError::Params(e.to_string()))?;
@@ -114,12 +124,101 @@ pub(super) fn modify_style(s: &mut Session, v: &Value) -> CmdResult {
         v.get("para").map(|c| serde_json::from_value(c.clone())).transpose().map_err(|e| CmdError::Params(e.to_string()))?;
     let next = p::str(v, "next").map(str::to_string);
     let name = p::str(v, "name").map(str::to_string);
+    let quick = p::bool(v, "quick");
+    let clear_chr = clear_keys(v, "chr")?;
+    let clear_para = clear_keys(v, "para")?;
+    let kind = s.doc.styles.get(&id).map(|x| x.kind).unwrap_or_default();
+    // `Some(None)`: based on no style.
+    let based_on: Option<Option<String>> = match v.get("basedOn") {
+        None => None,
+        Some(Value::Null) => Some(None),
+        Some(Value::String(b)) if b.trim().is_empty() => Some(None),
+        Some(Value::String(b)) => {
+            let base = style_id(s, b)?;
+            let sheet = &s.doc.styles;
+            if base == id || sheet.chain(&base).iter().any(|x| x.id == id) {
+                return Err(CmdError::Params(format!("`{b}` is based on this style: a style can't be based on itself")));
+            }
+            if sheet.get(&base).map(|x| x.kind) != Some(kind) {
+                return Err(CmdError::Params(format!("`{b}` is another kind of style")));
+            }
+            Some(Some(base))
+        }
+        Some(_) => return Err(CmdError::Params("`basedOn` must be a style name or id".into())),
+    };
+    // `Some(None)`: no numbering; `Some(Some(..))`: the levels and the style's level.
+    let numbering: Option<Option<(Vec<Level>, u8)>> = match v.get("numbering") {
+        None => None,
+        Some(Value::Null) => Some(None),
+        Some(n) => {
+            let given = n.get("levels").and_then(Value::as_array).ok_or_else(|| CmdError::Params("`numbering.levels` (array) is required".into()))?;
+            let level = p::u64(n, "level").unwrap_or(0).min(LEVELS as u64 - 1) as u8;
+            let mut levels: Vec<Level> = levels_for(ListKind::Numbered)
+                .into_iter()
+                .chain(std::iter::repeat_with(Level::default))
+                .take(LEVELS)
+                .enumerate()
+                .map(|(i, l)| match given.get(i) {
+                    Some(lv) if lv.is_object() => level_from(l, i, lv),
+                    _ => l,
+                })
+                .collect();
+            // The style's level is linked to the style, and no other level is.
+            for (i, l) in levels.iter_mut().enumerate() {
+                if i == level as usize {
+                    l.style = Some(id.clone());
+                } else if l.style.as_deref() == Some(id.as_str()) {
+                    l.style = None;
+                }
+            }
+            Some(Some((levels, level)))
+        }
+    };
+    if kind != StyleKind::Paragraph && numbering.is_some() {
+        return Err(CmdError::Params("only a paragraph style can have list numbering".into()));
+    }
+    let num_ref: Option<Option<NumRef>> = match numbering {
+        None => None,
+        Some(chosen) => {
+            // A list that linked one of its levels to this style no longer does.
+            for a in &mut Arc::make_mut(&mut s.doc.numbering).abstracts {
+                for l in &mut a.levels {
+                    if l.style.as_deref() == Some(id.as_str()) {
+                        l.style = None;
+                    }
+                }
+            }
+            match chosen {
+                Some((levels, level)) => {
+                    let num = Arc::make_mut(&mut s.doc.numbering).try_add_levels(None, levels).map_err(|e| CmdError::Failed(e.to_string()))?;
+                    Some(Some(NumRef { num, level }))
+                }
+                // No numbering: switched off when the style it is based on gives some.
+                None => {
+                    let base = based_on.clone().unwrap_or_else(|| s.doc.styles.get(&id).and_then(|x| x.based_on.clone()));
+                    let inherited = base
+                        .map(|b| s.doc.styles.resolve_para(&ParaProps { style: Some(b), ..Default::default() }).numbering.is_some_and(|n| n.num != 0))
+                        .unwrap_or(false);
+                    Some(inherited.then_some(NumRef { num: 0, level: 0 }))
+                }
+            }
+        }
+    };
     let st = Arc::make_mut(&mut s.doc.styles).get_mut(&id).ok_or_else(|| CmdError::Params("no such style".into()))?;
+    if !clear_chr.is_empty() {
+        st.chr = without_keys(&st.chr, &clear_chr)?;
+    }
+    if !clear_para.is_empty() {
+        st.para = without_keys(&st.para, &clear_para)?;
+    }
     if let Some(c) = chr {
         st.chr.overlay(&c);
     }
     if let Some(pp) = para {
         st.para.overlay(&pp);
+    }
+    if let Some(n) = num_ref {
+        st.para.numbering = n;
     }
     if let Some(n) = next {
         st.next = Some(n);
@@ -127,9 +226,37 @@ pub(super) fn modify_style(s: &mut Session, v: &Value) -> CmdResult {
     if let Some(n) = name.filter(|n| !n.trim().is_empty()) {
         st.name = n;
     }
+    if let Some(b) = based_on {
+        st.based_on = b;
+    }
+    if let Some(q) = quick {
+        st.quick = q;
+    }
     // Every paragraph's layout depends on styles: bump all revisions.
     touch_all(s);
     sel_result(s)
+}
+
+/// The property names `styles.modify`'s `clear` gives for `part` (`chr` or `para`).
+fn clear_keys(v: &Value, part: &str) -> Result<Vec<String>, CmdError> {
+    let Some(list) = v.get("clear").and_then(|c| c.get(part)) else { return Ok(Vec::new()) };
+    let list = list.as_array().ok_or_else(|| CmdError::Params(format!("`clear.{part}` must be an array of property names")))?;
+    list.iter()
+        .take(128)
+        .map(|k| k.as_str().map(str::to_string).ok_or_else(|| CmdError::Params(format!("`clear.{part}` must be an array of property names"))))
+        .collect()
+}
+
+/// `props` with the properties named `keys` unset (inherited again). Names the model doesn't
+/// have are ignored.
+fn without_keys<T: serde::Serialize + serde::de::DeserializeOwned>(props: &T, keys: &[String]) -> Result<T, CmdError> {
+    let mut v = serde_json::to_value(props).map_err(|e| CmdError::Failed(e.to_string()))?;
+    if let Some(m) = v.as_object_mut() {
+        for k in keys {
+            m.remove(k);
+        }
+    }
+    serde_json::from_value(v).map_err(|e| CmdError::Failed(e.to_string()))
 }
 
 /// Update Style to Match Selection: the style takes on how the selection looks — its paragraph
