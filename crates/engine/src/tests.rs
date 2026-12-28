@@ -6757,6 +6757,62 @@ fn update_to_match_and_the_painter_take_every_kind_of_formatting() {
     assert_eq!(tabs, [36.0, 216.0]);
 }
 
+/// The Format Painter picked in one document and used in another (another window): the style
+/// and the list the formatting names come along, as Word brings them, once however often it
+/// paints there. The paragraph took the other document's style and list ids, which this one
+/// doesn't have or means something else by: it showed as Normal, its number from another list.
+#[test]
+fn the_format_painter_brings_styles_and_lists_into_another_document() {
+    use warkah_doc::numbering::{ListKind, levels_for};
+    use warkah_doc::section::NumFormat;
+    let mut s = Session::new(warkah_doc::Document::from_text("Judul laporan\nIsi"));
+    caret_in(&mut s, 0, 2);
+    run(&mut s, "styles.create", json!({"name": "Judul Laporan", "basedOn": "Heading 1", "fromSelection": false}));
+    run(&mut s, "styles.modify", json!({"style": "Judul Laporan", "chr": {"color": "C00000"}}));
+    let mut levels = levels_for(ListKind::Numbered);
+    if let Some(l) = levels.first_mut() {
+        l.format = NumFormat::UpperRoman;
+        l.text = "%1".into();
+    }
+    let roman = Arc::make_mut(&mut s.doc.numbering).try_add_levels(None, levels).unwrap();
+    run(&mut s, "para.set", json!({"props": {"numbering": {"num": roman, "level": 0}}}));
+    let source = s.document_id();
+    run(&mut s, "edit.formatPainter", json!({"sticky": true}));
+    run(&mut s, "file.new", json!({}));
+    assert_ne!(s.document_id(), source);
+    run(&mut s, "text.insert", json!({"text": "Pendahuluan"}));
+    run(&mut s, "text.newParagraph", json!({}));
+    run(&mut s, "text.insert", json!({"text": "Data proyek"}));
+    let (styles, lists) = (s.doc.styles.styles.len(), s.doc.numbering.nums.len());
+    let paint = |s: &mut Session, block: usize| {
+        caret_in(s, block, 2);
+        run(s, "edit.pasteFormat", json!({}));
+        para_at(s, block).clone()
+    };
+    let p = paint(&mut s, 0);
+    let st = p.props.style.clone().and_then(|id| s.doc.styles.get(&id).cloned()).expect("the style is defined here");
+    assert_eq!(st.name, "Judul Laporan");
+    assert_eq!(st.based_on.as_deref(), Some("Heading1"), "based on this document's Heading 1");
+    let n = p.props.numbering.expect("numbered");
+    assert_eq!(s.doc.numbering.level(n.num, 0).map(|l| l.format), Some(NumFormat::UpperRoman), "the list came along");
+    assert_eq!(s.doc.styles.resolve_char(p.props.style.as_deref(), p.props_of_char(1)).color, warkah_doc::props::TextColor::Rgb(warkah_doc::Rgb(0xC0, 0, 0)));
+    assert_eq!((s.doc.styles.styles.len(), s.doc.numbering.nums.len()), (styles + 1, lists + 1));
+    // Painting there again brings nothing twice, and numbers on with the same list.
+    let q = paint(&mut s, 1);
+    assert_eq!((q.props.style.clone(), q.props.numbering), (p.props.style.clone(), p.props.numbering));
+    assert_eq!((s.doc.styles.styles.len(), s.doc.numbering.nums.len()), (styles + 1, lists + 1));
+    // An undo takes what was brought in away; painting brings it again.
+    run(&mut s, "edit.undo", json!({}));
+    run(&mut s, "edit.undo", json!({}));
+    assert!(s.doc.styles.find("Judul Laporan").is_none());
+    let p = paint(&mut s, 0);
+    assert!(p.props.style.as_deref().and_then(|id| s.doc.styles.get(id)).is_some());
+    // Back in its own document it paints with its own ids.
+    s.switch_document(source).unwrap();
+    let p = paint(&mut s, 1);
+    assert_eq!(p.props.numbering.map(|n| n.num), Some(roman));
+}
+
 #[test]
 fn styles_apply_rejected_on_protected_document() {
     let mut s = s();
