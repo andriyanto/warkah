@@ -800,6 +800,56 @@ impl Document {
         }
     }
 
+    /// Text in a theme font (+Body, +Headings: [`crate::props::CharProps::font_theme`]) takes
+    /// the theme's fonts as they are now ([`crate::settings::Settings::major_font`],
+    /// `minor_font`): in the document defaults, the styles and every run of every story. Run
+    /// after the theme's fonts change. Only paragraphs in a theme font are copied.
+    pub fn refresh_theme_fonts(&mut self) {
+        let (major, minor) = (self.settings.major_font.clone(), self.settings.minor_font.clone());
+        let fix = |c: &mut crate::props::CharProps| -> bool {
+            let Some(t) = c.font_theme else { return false };
+            let f = t.font(&major, &minor);
+            if f.trim().is_empty() || c.font.as_deref() == Some(f) {
+                return false;
+            }
+            c.font = Some(f.to_string());
+            true
+        };
+        let stale = |c: &crate::props::CharProps| c.font_theme.is_some_and(|t| c.font.as_deref() != Some(t.font(&major, &minor)));
+        if stale(&self.styles.default_chr) || self.styles.styles.iter().any(|s| stale(&s.chr)) {
+            let sheet = Arc::make_mut(&mut self.styles);
+            fix(&mut sheet.default_chr);
+            for s in &mut sheet.styles {
+                fix(&mut s.chr);
+            }
+        }
+        let mut stories: Vec<&mut Blocks> = vec![&mut self.body];
+        stories.extend(self.parts.values_mut().map(|p| &mut p.blocks));
+        for blocks in stories {
+            for b in blocks.iter_mut() {
+                let mut any = false;
+                edit::each_para(b, 0, &mut |p| any |= stale(&p.mark) || p.runs.iter().any(|r| stale(&r.props)));
+                if !any {
+                    continue;
+                }
+                edit::each_para_mut(Arc::make_mut(b), 0, &mut |p| {
+                    let mut changed = false;
+                    if stale(&p.mark) {
+                        changed |= fix(&mut p.mark);
+                    }
+                    for r in &mut p.runs {
+                        if stale(&r.props) {
+                            changed |= fix(&mut r.props);
+                        }
+                    }
+                    if changed {
+                        p.touch();
+                    }
+                });
+            }
+        }
+    }
+
     /// Repair every paragraph's runs (see [`Paragraph::normalize`]); for models from untrusted
     /// JSON, whose run lengths may overflow, fall short or split a character.
     pub fn normalize_runs(&mut self) {

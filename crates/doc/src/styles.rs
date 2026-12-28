@@ -6,8 +6,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 use crate::props::{
-    Align, Border, BorderStyle, Borders, CharProps, LineSpacing, ParaProps, Rgb, TabAlign, TabLeader, TabStop, TableLook, TextColor, Underline,
-    VAlign,
+    Align, Border, BorderStyle, Borders, CharProps, LineSpacing, ParaProps, Rgb, TabAlign, TabLeader, TabStop, TableLook, TextColor, ThemeFont,
+    Underline, VAlign,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
@@ -523,7 +523,16 @@ impl StyleSheet {
     /// The built-in style set used for new documents.
     pub fn builtin() -> Self {
         let mut s = StyleSheet {
-            default_chr: CharProps { font: Some(BODY_FONT.into()), size: Some(12.0), kern: Some(1.0), lang: Some("en-US".into()), ..chr() },
+            // Normal text is in +Body and the first headings and Title in +Headings, as in Word:
+            // they follow the theme's fonts.
+            default_chr: CharProps {
+                font: Some(BODY_FONT.into()),
+                font_theme: Some(ThemeFont::Minor),
+                size: Some(12.0),
+                kern: Some(1.0),
+                lang: Some("en-US".into()),
+                ..chr()
+            },
             default_para: ParaProps {
                 space_after: Some(8.0),
                 space_before: Some(0.0),
@@ -582,7 +591,14 @@ impl StyleSheet {
                     outline_level: Some(i as u8),
                     ..para()
                 },
-                chr: CharProps { font: Some(font.into()), size: Some(size), italic, color: color(c), ..chr() },
+                chr: CharProps {
+                    font: Some(font.into()),
+                    font_theme: Some(if i < 2 { ThemeFont::Major } else { ThemeFont::Minor }),
+                    size: Some(size),
+                    italic,
+                    color: color(c),
+                    ..chr()
+                },
                 priority: Some(9 + n as u32),
                 quick: n <= 3,
                 ..p_style()
@@ -594,7 +610,14 @@ impl StyleSheet {
             based_on: Some("Normal".into()),
             next: Some("Normal".into()),
             para: ParaProps { space_after: Some(4.0), contextual_spacing: Some(true), line_spacing: Some(LineSpacing::Multiple(1.0)), ..para() },
-            chr: CharProps { font: Some(HEADING_FONT.into()), size: Some(28.0), spacing: Some(-0.5), kern: Some(14.0), ..chr() },
+            chr: CharProps {
+                font: Some(HEADING_FONT.into()),
+                font_theme: Some(ThemeFont::Major),
+                size: Some(28.0),
+                spacing: Some(-0.5),
+                kern: Some(14.0),
+                ..chr()
+            },
             priority: Some(10),
             quick: true,
             ..p_style()

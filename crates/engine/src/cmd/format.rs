@@ -344,6 +344,12 @@ fn font(s: &mut Session, v: &Value) -> CmdResult {
     if name.is_none() && east_asia.is_none() {
         return Err(CmdError::Params("`name` or `eastAsia` (string) is required".into()));
     }
+    // +Body and +Headings name the theme's fonts, and the text follows them.
+    let theme = name.as_deref().and_then(theme_font_named);
+    let name = match theme {
+        Some(t) => Some(t.font(&s.doc.settings.major_font, &s.doc.settings.minor_font).to_string()),
+        None => name,
+    };
     // The font applies to Persian/Arabic text in the selection too (its complex-script font). A
     // Chinese, Japanese or Korean font is the East Asian text's font as well (`w:eastAsia`), as in
     // Word; choosing a Latin font leaves that text's font as it was.
@@ -357,6 +363,7 @@ fn font(s: &mut Session, v: &Value) -> CmdResult {
         if let Some(n) = &name {
             c.font = Some(n.clone());
             c.font_cs = Some(n.clone());
+            c.font_theme = theme;
         }
         if let Some(n) = &ea {
             c.font_ea = Some(n.clone());
@@ -854,8 +861,22 @@ fn char_style(s: &mut Session, v: &Value) -> CmdResult {
     apply(s, &|c| c.style = Some(id.clone()))
 }
 
+/// The theme font Font's `+Body` or `+Headings` names (any letter case).
+fn theme_font_named(name: &str) -> Option<warkah_doc::props::ThemeFont> {
+    match name.trim().to_ascii_lowercase().as_str() {
+        "+body" => Some(warkah_doc::props::ThemeFont::Minor),
+        "+headings" => Some(warkah_doc::props::ThemeFont::Major),
+        _ => None,
+    }
+}
+
 fn set(s: &mut Session, v: &Value) -> CmdResult {
     let mut props: CharProps = serde_json::from_value(v.get("props").cloned().unwrap_or(Value::Null)).map_err(|e| CmdError::Params(e.to_string()))?;
+    // A theme font is the theme's font now: `fontTheme` alone, or `font` as +Body/+Headings.
+    if let Some(t) = props.font_theme.or_else(|| props.font.as_deref().and_then(theme_font_named)) {
+        props.font_theme = Some(t);
+        props.font = Some(t.font(&s.doc.settings.major_font, &s.doc.settings.minor_font).to_string());
+    }
     // The font dialog and callers supplying one value format both scripts. Explicit
     // complex-script values still take precedence; importing a DOCX never uses this command.
     props.size_cs = props.size_cs.or(props.size);
@@ -885,6 +906,8 @@ pub fn state(s: &Session) -> Value {
     json!({
         "font": font,
         "fontShownAs": shown_as,
+        // +Body or +Headings: the theme font the font refers to, if every character's does.
+        "fontTheme": same(&|r| json!(r.font_theme)),
         "fontEastAsia": same(&|r| json!(r.font_ea)),
         "size": same(&|r| json!(r.size)),
         "bold": all.iter().all(|r| r.bold),

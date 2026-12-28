@@ -271,6 +271,15 @@ impl PropCtx {
                     // Latin letters. A Normal style with only `w:eastAsia`/`w:cs` keeps the
                     // `docDefaults` font, and so does a hinted run, as in Word.
                     c.font = themed("w:asciiTheme").or_else(|| named("w:ascii")).or_else(|| themed("w:hAnsiTheme")).or_else(|| named("w:hAnsi"));
+                    // The theme font the Latin font came from stays a reference (+Body,
+                    // +Headings): it follows when the theme's fonts change.
+                    let theme_of = |a: &str| themed(a).and(k.attr(a)).and_then(warkah_doc::props::ThemeFont::from_ooxml);
+                    c.font_theme = match (themed("w:asciiTheme"), named("w:ascii"), themed("w:hAnsiTheme")) {
+                        (Some(_), ..) => theme_of("w:asciiTheme"),
+                        (None, Some(_), _) => None,
+                        (None, None, Some(_)) => theme_of("w:hAnsiTheme"),
+                        _ => None,
+                    };
                     // The complex-script font (Persian, Arabic, Hebrew text). A `w:cstheme` font is
                     // left to inherit: the theme's per-script fonts aren't read.
                     c.font_cs = k.attr("w:cs").filter(|f| !f.is_empty() && f.len() < 256).map(str::to_string);

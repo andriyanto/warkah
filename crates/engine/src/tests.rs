@@ -14986,3 +14986,35 @@ fn only_a_paragraph_style_updates_automatically() {
     let e = s.run("styles.modify", &json!({"style": "Strong", "autoUpdate": true})).unwrap_err().to_string();
     assert!(e.contains("paragraph style"), "{e}");
 }
+
+/// +Body and +Headings are references to the theme's fonts: text in them follows Design ›
+/// Fonts, in the body, a style and a header alike; a font named directly doesn't.
+#[test]
+fn theme_fonts_follow_design_fonts() {
+    use warkah_doc::props::ThemeFont;
+    let mut s = Session::new(warkah_doc::Document::from_text("Isi\nJudul\nGeorgia"));
+    let font_of = |s: &Session, block: usize| {
+        let p = para_at(s, block);
+        let rc = s.doc.styles.resolve_char(p.props.style.as_deref(), p.props_of_char(1));
+        (rc.font, rc.font_theme)
+    };
+    select_all_of(&mut s, 1);
+    run(&mut s, "format.font", json!({"name": "+Headings"}));
+    select_all_of(&mut s, 2);
+    run(&mut s, "format.font", json!({"name": "Georgia"}));
+    let major = s.doc.settings.major_font.clone();
+    assert_eq!(font_of(&s, 1), (major, Some(ThemeFont::Major)));
+    assert_eq!(font_of(&s, 0).1, Some(ThemeFont::Minor), "Normal text is +Body");
+    run(&mut s, "design.themeFonts", json!({"heading": "Noto Serif", "body": "Noto Sans"}));
+    assert_eq!(font_of(&s, 0), ("Noto Sans".to_string(), Some(ThemeFont::Minor)), "+Body follows");
+    assert_eq!(font_of(&s, 1), ("Noto Serif".to_string(), Some(ThemeFont::Major)), "+Headings follows");
+    assert_eq!(font_of(&s, 2), ("Georgia".to_string(), None), "a font named directly stays");
+    let h3 = s.doc.styles.resolve_char(Some("Heading3"), &warkah_doc::CharProps::default());
+    assert_eq!((h3.font.as_str(), h3.font_theme), ("Noto Sans", Some(ThemeFont::Minor)), "Heading 3 is +Body, as in Word");
+    // format.set takes a theme font too, by itself.
+    select_all_of(&mut s, 2);
+    run(&mut s, "format.set", json!({"props": {"fontTheme": "major"}}));
+    assert_eq!(font_of(&s, 2), ("Noto Serif".to_string(), Some(ThemeFont::Major)));
+    let state = run(&mut s, "format.state", json!({}));
+    assert_eq!(state["fontTheme"], json!("major"));
+}

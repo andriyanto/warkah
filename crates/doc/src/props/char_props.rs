@@ -101,6 +101,44 @@ impl Ligatures {
     }
 }
 
+/// A theme font a run's Latin font refers to (Font › +Body, +Headings; OOXML
+/// `w:rFonts/@w:asciiTheme`): the document theme's minor (body) or major (headings) font, so it
+/// follows when the theme's fonts change. [`CharProps::font`] holds the name it is now.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ThemeFont {
+    /// +Body: the theme's minor font.
+    Minor,
+    /// +Headings: the theme's major font.
+    Major,
+}
+
+impl ThemeFont {
+    /// The `w:asciiTheme`/`w:hAnsiTheme` value Word writes for it.
+    pub fn ooxml(self) -> &'static str {
+        match self {
+            ThemeFont::Minor => "minorHAnsi",
+            ThemeFont::Major => "majorHAnsi",
+        }
+    }
+    /// The theme font a `w:asciiTheme`/`w:hAnsiTheme` value names for Latin text; `None` for the
+    /// complex-script slots (`minorBidi`) and anything else.
+    pub fn from_ooxml(s: &str) -> Option<ThemeFont> {
+        match s {
+            "minorHAnsi" | "minorAscii" | "minorEastAsia" => Some(ThemeFont::Minor),
+            "majorHAnsi" | "majorAscii" | "majorEastAsia" => Some(ThemeFont::Major),
+            _ => None,
+        }
+    }
+    /// The font it is in a document whose theme fonts are `major` and `minor`.
+    pub fn font<'a>(self, major: &'a str, minor: &'a str) -> &'a str {
+        match self {
+            ThemeFont::Minor => minor,
+            ThemeFont::Major => major,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub enum VertAlign {
@@ -235,6 +273,10 @@ pub struct CharProps {
     pub style: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub font: Option<String>,
+    /// The theme font [`Self::font`] refers to (+Body, +Headings), which it follows when the
+    /// theme's fonts change. Setting a font without one drops it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub font_theme: Option<ThemeFont>,
     /// The symbol's own font (OOXML `w:sym/@w:font`, ECMA-376 §17.3.3.30), set on a symbol
     /// character from a `w:sym` or Insert › Symbol: it is shown in this font whatever `font` is,
     /// so changing the text's font keeps the symbol. `None` = the run's font.
@@ -505,7 +547,7 @@ impl CharProps {
     }
 
     fn minus_run_visibility(&mut self, base: &CharProps) {
-        drop_same_fields!(self, base; web_hidden, snap_to_grid, emphasis);
+        drop_same_fields!(self, base; web_hidden, snap_to_grid, emphasis, font_theme);
     }
 
     fn minus_script_style(&mut self, base: &CharProps) {
@@ -521,6 +563,10 @@ impl CharProps {
     /// Plain and complex-script properties inherit independently. Commands that intend to
     /// format both scripts must set both values explicitly.
     pub fn overlay(&mut self, patch: &CharProps) {
+        // A font named without a theme font replaces the theme font too (Georgia over +Body).
+        if patch.font.is_some() && patch.font_theme.is_none() {
+            self.font_theme = None;
+        }
         self.overlay_text_style(patch);
         self.overlay_run_visibility(patch);
         self.overlay_script_style(patch);
@@ -536,7 +582,7 @@ impl CharProps {
     }
 
     fn overlay_run_visibility(&mut self, patch: &CharProps) {
-        overlay_fields!(self, patch; web_hidden, snap_to_grid, emphasis);
+        overlay_fields!(self, patch; web_hidden, snap_to_grid, emphasis, font_theme);
     }
 
     fn overlay_script_style(&mut self, patch: &CharProps) {
