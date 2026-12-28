@@ -107,7 +107,7 @@ pub(super) fn styles(app: &mut WordApp, ui: &mut Ui) {
                         app.canvas.want_focus = true;
                         ui.close();
                     }
-                    if ui.add_enabled(!builtin, egui::Button::new(tl!("Delete"))).clicked() {
+                    if crate::dialogs::modify_style::style_button_if(ui, app, "styles.delete", egui::Button::new(tl!("Delete")), !builtin).clicked() {
                         let _ = app.run("styles.delete", json!({"style": id}));
                         app.canvas.want_focus = true;
                         ui.close();

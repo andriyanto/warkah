@@ -2621,3 +2621,19 @@ Modify Style stays after an update; each window has its own Modify Style. The au
 Tests: `the_format_painter_brings_styles_and_lists_into_another_document` (fails without the
 change), `protect::tests::a_style_change_is_refused_under_protection` (tracked-changes mode
 fails without it), `style_buttons_are_off_while_the_document_is_protected`.
+
+## 129. Deleting, renaming and copying in a style under protection (28 December 2026)
+
+After §128 the owner asked for the rest of the style sheet's commands to follow Modify Style.
+Delete Style, Rename Style and copying styles in through the Organizer change the style sheet,
+which isn't tracked: under Restrict Editing in tracked-changes mode they still went through and
+reformatted every paragraph in the style with no revision to show for it. They now wait for Stop
+Protection in every editing mode, as Modify Style and Update to Match Selection do. Formatting
+limited to styles alone (no editing restriction) keeps its own check, which already refuses
+copying in a locked style. The Styles pane's and Manage Styles' Delete, and the Organizer's
+Copy, Delete and Rename, are greyed out while the document is protected, with the reason on
+hover.
+
+Tests: `protect::tests::a_style_change_is_refused_under_protection` now covers the three
+commands (it fails without the change), `style_buttons_are_off_while_the_document_is_protected`
+covers their buttons.

@@ -371,14 +371,17 @@ pub(super) fn modify_style_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog
 /// A Modify… or Update to Match Selection button (command `cmd`): greyed out, the reason on
 /// hover, while the document doesn't let a style change (Restrict Editing). `true` when clicked.
 pub(crate) fn style_button(ui: &mut Ui, app: &WordApp, cmd: &str, label: &str) -> bool {
+    style_button_if(ui, app, cmd, egui::Button::new(label), true).clicked()
+}
+
+/// [`style_button`] for any style command (`styles.delete`, `styles.rename`…) and button, on
+/// when `enabled` too; the response, so a caller can add its own hover text.
+pub(crate) fn style_button_if(ui: &mut Ui, app: &WordApp, cmd: &str, button: egui::Button<'_>, enabled: bool) -> egui::Response {
     let why = app.session.why_disabled(cmd);
-    let r = ui.add_enabled(why.is_none(), egui::Button::new(label));
+    let r = ui.add_enabled(enabled && why.is_none(), button);
     match why {
-        Some(w) => {
-            r.on_disabled_hover_text(tl!(w));
-            false
-        }
-        None => r.clicked(),
+        Some(w) => r.on_disabled_hover_text(tl!(w)),
+        None => r,
     }
 }
 

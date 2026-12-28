@@ -229,9 +229,10 @@ fn every_page_draws() {
     }
 }
 
-/// While the document is protected (tracked changes only, here) Modify… and Update to Match
-/// Selection are greyed out: OK closed the dialog and lost what was set in it, the refusal only
-/// on the status line.
+/// While the document is protected (tracked changes only, here) Modify…, Update to Match
+/// Selection, and the Styles pane's, Manage Styles' and the Organizer's Delete, Rename and Copy
+/// are greyed out: OK closed the dialog and lost what was set in it, the refusal only on the
+/// status line.
 #[test]
 fn style_buttons_are_off_while_the_document_is_protected() {
     for protected in [false, true] {
@@ -243,11 +244,14 @@ fn style_buttons_are_off_while_the_document_is_protected() {
             |ui, app: &mut WordApp| {
                 super::style_button(ui, app, "styles.modify", "Modify…");
                 super::style_button(ui, app, "styles.updateToMatch", "Update to Match Selection");
+                for (cmd, label) in [("styles.delete", "Delete"), ("styles.rename", "Rename…"), ("styles.copyFrom", "Copy")] {
+                    super::style_button_if(ui, app, cmd, egui::Button::new(label), true);
+                }
             },
             app,
         );
         h.run_steps(2);
-        for label in ["Modify…", "Update to Match Selection"] {
+        for label in ["Modify…", "Update to Match Selection", "Delete", "Rename…", "Copy"] {
             assert_eq!(h.get_by_label(label).accesskit_node().is_disabled(), protected, "{label}, protected: {protected}");
         }
     }
