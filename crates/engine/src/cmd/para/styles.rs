@@ -5,6 +5,7 @@ use crate::cmd::lists::{LEVELS, level_from};
 use std::sync::Arc;
 use warkah_doc::numbering::{Level, ListKind, levels_for};
 use warkah_doc::props::NumRef;
+use warkah_doc::{Paragraph, Path, StoryRef};
 
 pub(super) fn style_id(s: &Session, name: &str) -> Result<String, CmdError> {
     s.doc.styles.find(name).map(|x| x.id.clone()).ok_or_else(|| CmdError::Params(format!("no style `{name}`")))
@@ -133,6 +134,7 @@ pub(super) fn modify_style(s: &mut Session, v: &Value) -> CmdResult {
     let next = p::str(v, "next").map(str::to_string);
     let name = p::str(v, "name").map(str::to_string);
     let quick = p::bool(v, "quick");
+    let auto_update = p::bool(v, "autoUpdate");
     let clear_chr = clear_keys(v, "chr")?;
     let clear_para = clear_keys(v, "para")?;
     let kind = s.doc.styles.get(&id).map(|x| x.kind).unwrap_or_default();
@@ -182,6 +184,9 @@ pub(super) fn modify_style(s: &mut Session, v: &Value) -> CmdResult {
             Some(Some((levels, level)))
         }
     };
+    if kind != StyleKind::Paragraph && auto_update == Some(true) {
+        return Err(CmdError::Params("only a paragraph style updates automatically".into()));
+    }
     if kind != StyleKind::Paragraph && numbering.is_some() {
         return Err(CmdError::Params("only a paragraph style can have list numbering".into()));
     }
@@ -240,6 +245,9 @@ pub(super) fn modify_style(s: &mut Session, v: &Value) -> CmdResult {
     if let Some(q) = quick {
         st.quick = q;
     }
+    if let Some(a) = auto_update {
+        st.auto_update = a;
+    }
     // Every paragraph's layout depends on styles: bump all revisions.
     touch_all(s);
     sel_result(s)
@@ -274,23 +282,50 @@ fn without_keys<T: serde::Serialize + serde::de::DeserializeOwned>(props: &T, ke
 /// a bold word say, stays). The style keeps its outline level and list numbering.
 pub(super) fn update_to_match(s: &mut Session, v: &Value) -> CmdResult {
     let (a, b) = s.sel.ordered();
-    let Some(para) = s.doc.para_at(&a).cloned() else { return sel_result(s) };
+    let Some(para) = s.doc.para_at(&a) else { return sel_result(s) };
     let id = match p::str(v, "style") {
         Some(n) => style_id(s, n)?,
         None => para.props.style.clone().unwrap_or_else(|| "Normal".into()),
     };
+    let to = if a.path == b.path && a.story == b.story { b.off } else { para.len() };
+    let paths = s.doc.paths_between(&a, &b);
+    match_paragraph(s, Matching { story: a.story, path: &a.path, from: a.off, to, style: &id, chars: true, apply: &paths })?;
+    s.pending = None;
+    touch_all(s);
+    sel_result(s)
+}
+
+/// What [`match_paragraph`] reads and changes.
+struct Matching<'a> {
+    story: StoryRef,
+    /// The paragraph the style is to look like.
+    path: &'a Path,
+    /// Its letters whose look is read (the first, past a bookmark or symbol).
+    from: usize,
+    to: usize,
+    style: &'a str,
+    /// The style takes the letters' formatting too, not the paragraph's alone.
+    chars: bool,
+    /// The paragraphs that take a paragraph style and lose what it now gives them.
+    apply: &'a [Path],
+}
+
+/// The style takes on how the paragraph looks (Update to Match Selection, and a style that
+/// updates automatically).
+fn match_paragraph(s: &mut Session, m: Matching<'_>) -> Result<(), CmdError> {
+    let Matching { story, path, from, to, style: id, chars, apply } = m;
+    let Some(para) = s.doc.para(story, path).cloned() else { return Ok(()) };
     let sheet = &s.doc.styles;
-    let Some(target) = sheet.get(&id).cloned() else { return Err(CmdError::Params(format!("no style `{id}`"))) };
+    let Some(target) = sheet.get(id).cloned() else { return Err(CmdError::Params(format!("no style `{id}`"))) };
     if !matches!(target.kind, StyleKind::Paragraph | StyleKind::Character) {
         return Err(CmdError::Failed(format!("`{}` can't be updated to match the selection", target.name)));
     }
     // The selection's look is its first letter's: a heading selected whole starts with the
     // bookmark a table of contents points at, which has no formatting (the Format Painter reads
     // it the same way). A symbol's own font is the symbol's, not the style's.
-    let to = if a.path == b.path && a.story == b.story { b.off } else { para.len() };
-    let direct = match crate::cmd::edit::painter_source(&para, a.off, to) {
+    let direct = match crate::cmd::edit::painter_source(&para, from, to) {
         Some(i) => para.props_of_char(i),
-        None => para.props_at(a.off),
+        None => para.props_at(from),
     }
     .clone()
     .without_symbol();
@@ -320,12 +355,12 @@ pub(super) fn update_to_match(s: &mut Session, v: &Value) -> CmdResult {
     let (have_p, have_c) = match target.kind {
         StyleKind::Character => {
             let (pp, mut cc) = sheet.para_style_props(&para_style);
-            char_chain(&mut cc, Some(&id));
+            char_chain(&mut cc, Some(id));
             (pp, cc)
         }
-        _ => sheet.para_style_props(&id),
+        _ => sheet.para_style_props(id),
     };
-    let chr = retarget(&target.chr, &have_c, &want_c, CHAR_KEEP)?;
+    let chr = if chars { retarget(&target.chr, &have_c, &want_c, CHAR_KEEP)? } else { target.chr.clone() };
     let mut pp = if target.kind == StyleKind::Paragraph { retarget(&target.para, &have_p, &want_p, PARA_KEEP)? } else { target.para.clone() };
     // A numbered paragraph's list goes into the style, as in Word: every paragraph in the style
     // is then numbered with it (a heading numbered I, II keeps I, II when the style is applied
@@ -334,29 +369,128 @@ pub(super) fn update_to_match(s: &mut Session, v: &Value) -> CmdResult {
     if let Some(n) = list {
         pp.numbering = Some(n);
     }
-    if let Some(st) = Arc::make_mut(&mut s.doc.styles).get_mut(&id) {
+    if let Some(st) = Arc::make_mut(&mut s.doc.styles).get_mut(id) {
         st.chr = chr;
         st.para = pp;
     }
     if target.kind == StyleKind::Paragraph {
         // The selected paragraphs take the style; what it now gives them needn't stay direct.
-        let paths = s.doc.paths_between(&a, &b);
-        for path in paths {
-            let p = s.doc.para_mut(a.story, &path)?;
-            p.props.style = Some(id.clone());
+        for path in apply {
+            let p = s.doc.para_mut(story, path)?;
+            p.props.style = Some(id.to_string());
             p.props = strip_matching(&*p.props, &want_p, PARA_KEEP).into();
             // Its list is the style's now.
             if list.is_some() && p.props.numbering == list {
                 p.props = ParaProps { numbering: None, ..(*p.props).clone() }.into();
             }
-            let len = p.len();
-            p.format(0, len, &|c| *c = strip_matching(c, &want_c, CHAR_KEEP))?;
-            p.mark = strip_matching(&*p.mark, &want_c, CHAR_KEEP).into();
+            if chars {
+                let len = p.len();
+                p.format(0, len, &|c| *c = strip_matching(c, &want_c, CHAR_KEEP))?;
+                p.mark = strip_matching(&*p.mark, &want_c, CHAR_KEEP).into();
+            }
         }
     }
-    s.pending = None;
-    touch_all(s);
-    sel_result(s)
+    Ok(())
+}
+
+/// Commands that format paragraphs directly: in a style that updates automatically
+/// (`Style::auto_update`), what they set goes into the style.
+fn formats_directly(id: &str) -> bool {
+    let chars = id.starts_with("format.")
+        && !matches!(
+            id,
+            "format.clear"
+                | "format.resetChar"
+                | "format.changeCase"
+                | "format.charStyle"
+                | "format.state"
+                | "format.fontDialog"
+                | "format.phonetic"
+                | "format.enclose"
+        );
+    let paras = matches!(
+        id,
+        "para.alignLeft"
+            | "para.alignCenter"
+            | "para.alignRight"
+            | "para.justify"
+            | "para.distribute"
+            | "para.align"
+            | "para.rtl"
+            | "para.ltr"
+            | "para.indent"
+            | "para.outdent"
+            | "para.hangingIndent"
+            | "para.removeHanging"
+            | "para.indents"
+            | "para.lineSpacing"
+            | "para.single"
+            | "para.double"
+            | "para.oneAndHalf"
+            | "para.spacing"
+            | "para.addSpaceBefore"
+            | "para.removeSpaceAfter"
+            | "para.shading"
+            | "para.borders"
+            | "para.keepNext"
+            | "para.keepLines"
+            | "para.pageBreakBefore"
+            | "para.widowControl"
+            | "para.asianTypography"
+            | "para.tabs"
+            | "para.set"
+    );
+    chars || paras
+}
+
+/// Most paragraphs one formatting command updates styles from (a whole document selected).
+const MAX_AUTO_UPDATE_PARAS: usize = 10_000;
+
+/// Automatically update (Word's `w:autoRedefine`): after a command formats paragraphs directly,
+/// a paragraph whose style updates automatically gives the formatting to its style, as Update
+/// to Match Selection would, and every paragraph in the style follows. Paragraph formatting
+/// always goes; character formatting only when it was set on the whole paragraph (a bold word
+/// stays a bold word). Not while Track Changes is on or the document is protected: a style's
+/// definition isn't tracked (§129).
+pub(crate) fn auto_update(s: &mut Session, id: &str, before: &warkah_doc::Document) {
+    if !formats_directly(id) || s.doc.settings.track_changes || crate::cmd::protect::enforced(&s.doc) {
+        return;
+    }
+    if !s.doc.styles.styles.iter().any(|st| st.auto_update) {
+        return;
+    }
+    let (a, b) = s.sel.ordered();
+    if a.story != b.story {
+        return;
+    }
+    let mut done: Vec<String> = Vec::new();
+    for path in s.doc.paths_between(&a, &b).into_iter().take(MAX_AUTO_UPDATE_PARAS) {
+        let (Some(now), Some(was)) = (s.doc.para(a.story, &path), before.para(a.story, &path)) else { continue };
+        let style = now.props.style.clone().unwrap_or_else(|| "Normal".into());
+        let updates = s.doc.styles.get(&style).is_some_and(|st| st.auto_update && st.kind == StyleKind::Paragraph);
+        if !updates || done.contains(&style) || now.plain_text() != was.plain_text() {
+            continue;
+        }
+        let own = |p: &Paragraph| ParaProps { style: None, numbering: None, ..p.props.formatting() };
+        let para_changed = own(now) != own(was);
+        let len = now.len();
+        let whole = len > 0 && (path != a.path || a.off == 0) && (path != b.path || b.off >= len);
+        let chars_changed = whole && {
+            let mut same_props = now.clone();
+            same_props.props = was.props.clone();
+            same_props != *was
+        };
+        if !(para_changed || chars_changed) {
+            continue;
+        }
+        let m = Matching { story: a.story, path: &path, from: 0, to: len, style: &style, chars: chars_changed, apply: std::slice::from_ref(&path) };
+        if match_paragraph(s, m).is_ok() {
+            done.push(style);
+        }
+    }
+    if !done.is_empty() {
+        touch_all(s);
+    }
 }
 
 /// Character properties Update to Match leaves alone: the character style, links and revisions.

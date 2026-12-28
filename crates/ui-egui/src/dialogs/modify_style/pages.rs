@@ -213,6 +213,10 @@ fn styles(app: &mut WordApp, ui: &mut Ui, form: &mut StyleForm) {
     }
     heading(ui, tl!("Options"));
     ui.checkbox(&mut form.quick, tl!("Add to the Styles gallery"));
+    // Only a paragraph style updates automatically; Normal doesn't (every style is based on it).
+    let can = form.kind == StyleKind::Paragraph && form.id != "Normal";
+    ui.add_enabled(can, egui::Checkbox::new(&mut form.auto_update, tl!("Automatically update")))
+        .on_hover_text(tl!("Formatting a paragraph in this style changes the style, and every paragraph in it"));
 }
 
 const ALIGNS: [(Align, &str, &str); 4] = [

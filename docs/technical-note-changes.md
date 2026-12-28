@@ -2638,6 +2638,32 @@ Tests: `protect::tests::a_style_change_is_refused_under_protection` now covers t
 commands (it fails without the change), `style_buttons_are_off_while_the_document_is_protected`
 covers their buttons.
 
+## 130. Automatically update (28 December 2026)
+
+Word's Modify Style has Automatically update (`w:autoRedefine`): formatting a paragraph in the
+style directly redefines the style, and every paragraph in it follows. Warkah didn't have it:
+a document using it lost the setting when opened and saved here. Now:
+
+- `Style::auto_update`, read from and written to `w:autoRedefine` (after `w:link`, as CT_Style
+  orders it; only on paragraph styles); `styles.modify` takes `autoUpdate`, and the Modify
+  Style dialog's Styles page has the check box (greyed out for Normal and character styles).
+- After a command that formats paragraphs directly (the `format.*` and `para.*` commands that
+  set formatting, not Clear Formatting, Change Case or style commands), a paragraph in such a
+  style hands the formatting to its style, as Update to Match Selection does (§126, the same
+  code): paragraph formatting always, character formatting only when the whole paragraph was
+  formatted, so a bold word stays a bold word. It is part of the command's undo step.
+- Not while changes are tracked or the document is protected, as §129: a style's definition
+  isn't tracked. The formatting then stays direct, and tracked.
+
+ODT (`style:auto-update`) and RTF (`\sautoupd`) don't read or write it yet.
+
+Tests: `a_style_that_updates_automatically_takes_paragraph_formatting` and
+`a_style_that_updates_automatically_takes_formatting_of_the_whole_paragraph_only` (both fail
+without the change), `a_style_doesnt_update_automatically_while_changes_are_tracked`,
+`only_a_paragraph_style_updates_automatically`, the docx round trip
+`a_style_that_updates_automatically_round_trips`, and the dialog's
+`automatically_update_is_sent_and_normal_cant_have_it`.
+
 ## 131. Units in Modify Style (28 December 2026)
 
 The owner asked for the Modify Style dialog's lengths, shown in inches, to be offered in
