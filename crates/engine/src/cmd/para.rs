@@ -24,6 +24,7 @@ pub use lists::{ListButtons, list_buttons, manage_list, touch_all};
 use lists::{list, restart_numbering};
 pub(crate) use outline::{ensure_heading_style, set_heading};
 use outline::{move_paras, outline_step, sort};
+pub(crate) use styles::auto_update;
 use styles::{apply_style, apply_styles, create_style, delete_style, modify_style, set_visibility, style_id, update_to_match};
 pub use tabs_borders::border_sides;
 use tabs_borders::{borders, tabs};
@@ -236,7 +237,7 @@ pub fn specs() -> Vec<CommandSpec> {
         })
         .pure(),
         CommandSpec::new("styles.create", "Create a Style", "Home › Styles", create_style).params(r#"{"name": string, "basedOn"?: string, "fromSelection"?: bool}"#),
-        CommandSpec::new("styles.modify", "Modify Style", "Home › Styles", modify_style).params(r#"{"style": string, "chr"?: CharProps, "para"?: ParaProps, "clear"?: {"chr"?: [property name], "para"?: [property name]}, "name"?: string, "next"?: string, "basedOn"?: string ("" for none), "quick"?: bool, "numbering"?: null | {"levels": [level as list.define takes it], "level"?: 0..8}}"#),
+        CommandSpec::new("styles.modify", "Modify Style", "Home › Styles", modify_style).params(r#"{"style": string, "chr"?: CharProps, "para"?: ParaProps, "clear"?: {"chr"?: [property name], "para"?: [property name]}, "name"?: string, "next"?: string, "basedOn"?: string ("" for none), "quick"?: bool, "autoUpdate"?: bool (paragraph styles), "numbering"?: null | {"levels": [level as list.define takes it], "level"?: 0..8}}"#),
         CommandSpec::new("styles.updateToMatch", "Update Style to Match Selection", "Home › Styles", update_to_match).params(r#"{"style"?: string}"#),
         CommandSpec::new("styles.delete", "Delete Style", "Home › Styles", delete_style).params(r#"{"style": string (name or id; custom styles only)}"#),
         CommandSpec::new("styles.manage", "Manage Styles", "Home › Styles", |s, v| {

@@ -270,7 +270,10 @@ those aren't given; `styles.modify` sets only what it is given. It also takes `c
 again; cleared before `chr` and `para` are applied), `basedOn` (a style of the same kind, `""`
 for none), `quick` (shown in the Styles gallery) and `numbering` (`null` for none, or
 `{"levels": [...], "level": n}` with levels as `list.define` takes them: a new list for the
-style, its level linked to it).
+style, its level linked to it). `autoUpdate` (paragraph styles only) is Word's Automatically
+update: formatting given directly to a paragraph in the style then goes into the style
+(paragraph formatting always, character formatting when the whole paragraph was formatted), not
+while changes are tracked or the document is protected.
 
 A **Border** is `{"style": …, "width": pt, "color": colour | null, "space": pt}` (`space` is
 the distance from the text). Missing fields are `none`, 0, no colour and 0, so a border needs a

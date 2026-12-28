@@ -14904,6 +14904,89 @@ fn shape_outline_sets_dash_cap_and_arrowheads() {
     assert_eq!(again.end_style.kind, ArrowKind::Stealth, "the kind is saved");
 }
 
+/// Two Heading 1 paragraphs and a Normal one; Heading 1 updates automatically when `auto`.
+fn auto_update_doc(auto: bool) -> Session {
+    let mut s = Session::new(warkah_doc::Document::from_text("Pendahuluan\nData proyek\nIsi laporan"));
+    for block in [0, 1] {
+        caret_in(&mut s, block, 0);
+        run(&mut s, "para.style", json!({"style": "Heading 1"}));
+    }
+    if auto {
+        run(&mut s, "styles.modify", json!({"style": "Heading1", "autoUpdate": true}));
+    }
+    s
+}
+
+/// Automatically update (Word's `w:autoRedefine`): formatting a paragraph in such a style
+/// changes the style, and the other paragraphs in it follow; the paragraph keeps no direct
+/// formatting. A style that doesn't update automatically is left alone.
+#[test]
+fn a_style_that_updates_automatically_takes_paragraph_formatting() {
+    use warkah_doc::props::Align;
+    for auto in [false, true] {
+        let mut s = auto_update_doc(auto);
+        caret_in(&mut s, 0, 3);
+        run(&mut s, "para.alignCenter", json!({}));
+        let style = s.doc.styles.get("Heading1").unwrap();
+        let second = s.doc.styles.resolve_para(&para_at(&s, 1).props).align;
+        if auto {
+            assert_eq!(style.para.align, Some(Align::Center), "the style is centred");
+            assert_eq!(para_at(&s, 0).props.align, None, "the paragraph keeps no direct alignment");
+            assert_eq!(second, Align::Center, "the other heading follows");
+            assert_eq!(s.doc.styles.resolve_para(&para_at(&s, 2).props).align, Align::Left, "a Normal paragraph doesn't");
+            // One undo step puts the style back.
+            run(&mut s, "edit.undo", json!({}));
+            assert_ne!(s.doc.styles.get("Heading1").unwrap().para.align, Some(Align::Center));
+        } else {
+            assert_ne!(style.para.align, Some(Align::Center), "the style is left alone");
+            assert_eq!(para_at(&s, 0).props.align, Some(Align::Center));
+            assert_ne!(second, Align::Center);
+        }
+    }
+}
+
+/// Character formatting goes into the style only when the whole paragraph was formatted: an
+/// italic word stays an italic word.
+#[test]
+fn a_style_that_updates_automatically_takes_formatting_of_the_whole_paragraph_only() {
+    let italic = |s: &Session, block: usize| {
+        let p = para_at(s, block);
+        s.doc.styles.resolve_char(p.props.style.as_deref(), p.props_of_char(1)).italic
+    };
+    let mut s = auto_update_doc(true);
+    run(&mut s, "select.range", json!({"anchor": {"block": 0, "off": 0}, "focus": {"block": 0, "off": 4}}));
+    run(&mut s, "format.italic", json!({}));
+    assert_ne!(s.doc.styles.get("Heading1").unwrap().chr.italic, Some(true), "a word's formatting stays the word's");
+    assert!(!italic(&s, 1));
+    let mut s = auto_update_doc(true);
+    select_all_of(&mut s, 0);
+    run(&mut s, "format.italic", json!({}));
+    assert_eq!(s.doc.styles.get("Heading1").unwrap().chr.italic, Some(true), "the whole paragraph's goes into the style");
+    assert!(italic(&s, 0) && italic(&s, 1), "both headings are italic");
+    assert_eq!(para_at(&s, 0).props_of_char(1).italic, None, "with no direct formatting left");
+}
+
+/// While changes are tracked, or the document is protected, a style isn't updated: its
+/// definition isn't tracked (§129). The formatting stays direct, and tracked.
+#[test]
+fn a_style_doesnt_update_automatically_while_changes_are_tracked() {
+    use warkah_doc::props::Align;
+    let mut s = auto_update_doc(true);
+    run(&mut s, "review.trackChanges", json!({"value": true}));
+    caret_in(&mut s, 0, 3);
+    run(&mut s, "para.alignCenter", json!({}));
+    assert_ne!(s.doc.styles.get("Heading1").unwrap().para.align, Some(Align::Center));
+    assert_eq!(para_at(&s, 0).props.align, Some(Align::Center));
+}
+
+/// Only a paragraph style updates automatically (as in Word).
+#[test]
+fn only_a_paragraph_style_updates_automatically() {
+    let mut s = auto_update_doc(false);
+    let e = s.run("styles.modify", &json!({"style": "Strong", "autoUpdate": true})).unwrap_err().to_string();
+    assert!(e.contains("paragraph style"), "{e}");
+}
+
 fn normal_font(s: &Session) -> (String, f32) {
     let rc = s.doc.styles.resolve_char(Some("Normal"), &warkah_doc::CharProps::default());
     (rc.font, rc.size)
