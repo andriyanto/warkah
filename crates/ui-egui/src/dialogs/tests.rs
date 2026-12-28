@@ -2416,23 +2416,26 @@ fn font_dialog_boxes_reach_the_pages_right_edge() {
     use egui::accesskit::Role;
     use egui_kittest::kittest::{By, Queryable};
     let h = font_dialog_harness(super::font_dialog::FontPage::Font);
-    let lists_right = h.get(By::new().role(Role::ListBoxOption).label("12")).rect().right();
+    // The size list's right edge, which its box above shares (its text node stops a point or two
+    // inside the frame drawn round it).
+    let lists_right = h.get(By::new().role(Role::TextInput).label("Size")).rect().right();
     let style_right = h.get(By::new().role(Role::ComboBox).label("Underline style")).rect().right();
-    assert!((style_right - lists_right).abs() < 14.0, "Underline style ends at {style_right}, the lists at {lists_right}");
-    // The complex-script font box: the widest thing on its label's row.
-    let name = h.get_by_label("Complex script font").rect();
-    let right = h
-        .get_all_by_label("Font")
-        .map(|n| n.rect())
-        .filter(|r| r.y_range().contains(name.center().y) && r.left() >= name.right())
-        .map(|r| r.right())
-        .fold(f32::MIN, f32::max);
-    // The box's text field is named, not its arrow (about 20 points at the end).
-    assert!((right - lists_right).abs() < 26.0, "Complex script font's box ends at {right}, the lists at {lists_right}");
+    assert!((style_right - lists_right).abs() < 3.0, "Underline style ends at {style_right}, the lists at {lists_right}");
+    // The script font boxes: their arrow, on each label's row, ends where the lists do.
+    for name in ["Asian text font", "Complex script font"] {
+        let row = h.get_by_label(name).rect();
+        let right = h
+            .get_all_by_label("Font options")
+            .map(|n| n.rect())
+            .filter(|r| r.y_range().contains(row.center().y))
+            .map(|r| r.right())
+            .fold(f32::MIN, f32::max);
+        assert!((right - lists_right).abs() < 3.0, "{name}'s box ends at {right}, the lists at {lists_right}");
+    }
     let h = font_dialog_harness(super::font_dialog::FontPage::Effects);
     let tiles_right = h.get(By::new().label("Emboss")).rect().right();
     for label in ["Emphasis mark", "Highlight"] {
         let right = h.get(By::new().role(Role::ComboBox).label(label)).rect().right();
-        assert!((right - tiles_right).abs() < 10.0, "{label} ends at {right}, the tiles at {tiles_right}");
+        assert!((right - tiles_right).abs() < 1.5, "{label} ends at {right}, the tiles at {tiles_right}");
     }
 }

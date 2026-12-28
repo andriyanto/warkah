@@ -20,7 +20,7 @@ use warkah_doc::resolve::ResolvedChar;
 use warkah_doc::{CharProps, Rgb};
 
 use super::font::{apply_font, font_box_sized, font_sample_props, sample_paper};
-use super::modify_style::pages::{SIZES, UNDERLINES, combo};
+use super::modify_style::pages::{SIZES, UNDERLINES};
 use super::{Dialog, Tokens, WordApp, semibold};
 
 /// The Font list's entries for the theme's fonts (Word's names): the body and the headings
@@ -382,11 +382,21 @@ fn list_box(ui: &mut Ui, id: &str, width: f32, height: f32, rows: &[(String, Str
     let mut picked = None;
     egui::Frame::new().fill(k.field).stroke(Stroke::new(1.0, k.field_border)).corner_radius(6.0).inner_margin(3.0).show(ui, |ui| {
         ui.set_width(width - 6.0);
+        // The design's thin grey scroll bar, always there: the page's white widget fill would
+        // hide the bar's handle, so it gets the menu border's grey.
+        ui.spacing_mut().scroll = egui::style::ScrollStyle { bar_width: 6.0, floating: false, ..egui::style::ScrollStyle::solid() };
+        ui.spacing_mut().scroll.bar_inner_margin = 2.0;
+        ui.spacing_mut().scroll.bar_outer_margin = 0.0;
+        let w = &mut ui.visuals_mut().widgets;
+        w.inactive.bg_fill = k.menu_border;
+        w.hovered.bg_fill = k.faint;
+        w.active.bg_fill = k.dim;
+        ui.visuals_mut().extreme_bg_color = k.field;
         egui::ScrollArea::vertical()
             .id_salt(("font_list", id))
             .max_height(height - 6.0)
             .auto_shrink([false, false])
-            .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible)
+            .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
                 for (i, (label, note, on)) in rows.iter().enumerate() {
@@ -644,6 +654,33 @@ const LABEL_W: f32 = 128.0;
 /// The width a box after [`form_grid`]'s label column has, to the page's right edge.
 const FIELD_INSET: f32 = LABEL_W + 10.0;
 
+/// The design's drop-down arrow: a "V" drawn as a line, not a filled triangle.
+fn chevron(ui: &Ui, rect: Rect, visuals: &egui::style::WidgetVisuals, _open: bool) {
+    let k = Look::of(ui);
+    let ink = if ui.is_enabled() { k.label } else { k.faint };
+    let _ = visuals;
+    let c = rect.center();
+    let pts = vec![pos2(c.x - 4.5, c.y - 2.0), pos2(c.x, c.y + 2.5), pos2(c.x + 4.5, c.y - 2.0)];
+    ui.painter().add(egui::Shape::line(pts, Stroke::new(1.6, ink)));
+}
+
+/// A drop-down of `items` (value, untranslated name) `width` wide, with the design's arrow;
+/// the value picked when it differs from `value`. `name` names it for screen readers.
+fn combo<T: PartialEq + Copy>(ui: &mut Ui, id: &str, width: f32, value: T, items: &[(T, &str)], name: &str) -> Option<T> {
+    let mut picked = None;
+    let shown = items.iter().find(|(v, _)| *v == value).map(|(_, n)| tl!(n)).unwrap_or("");
+    let r = craft_ui::ComboBox::from_id_salt(("font_dialog", id)).selected_text(shown).width(width).icon(chevron).show_ui(ui, |ui| {
+        for (v, n) in items {
+            if ui.selectable_label(*v == value, tl!(n)).clicked() {
+                picked = Some(*v);
+            }
+        }
+    });
+    let name = name.trim_end_matches(':').to_string();
+    r.response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, &name));
+    picked.filter(|p| *p != value)
+}
+
 fn font_page(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) {
     let Dialog::Font { font, font_ea, asian, size, bold, italic, underline, color, more, .. } = d else { return };
     let prev = app.previews.font_preview_fn();
@@ -655,7 +692,7 @@ fn font_page(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) {
         let _ = w;
         ui.add(egui::TextEdit::singleline(text).desired_width(f32::INFINITY).margin(vec2(8.0, 4.0))).labelled_by(l.id);
     };
-    crate::rtl::horizontal_top(ui, |ui| {
+    let lists = crate::rtl::horizontal_top(ui, |ui| {
         ui.spacing_mut().item_spacing.x = gap;
         // Font: type to find, or pick from the list (the theme's fonts first).
         crate::rtl::vertical(ui, |ui| {
@@ -721,6 +758,8 @@ fn font_page(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) {
             }
         });
     });
+    // The lists' row is the page's measure: the boxes below end where its right edge is.
+    let (left, lists_right) = (lists.response.rect.left(), lists.response.rect.right());
     // The font missing here: shown as another, saved as itself.
     if font.as_str() != BODY && font.as_str() != HEADINGS {
         let stored = app.previews.font_stored(font);
@@ -734,7 +773,7 @@ fn font_page(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) {
     }
     ui.add_space(5.0);
     // The boxes run to the lists' right edge, after the grid's label column, as designed.
-    let box_w = (width - FIELD_INSET).max(160.0);
+    let box_w = (lists_right - left - FIELD_INSET).max(160.0);
     form_grid(ui, "font_scripts", |ui| {
         label(ui, tl!("Asian text font"));
         ui.add_enabled_ui(*asian, |ui| {
@@ -783,7 +822,7 @@ fn font_page(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) {
             section(ui, tl!("Underline"));
             label(ui, tl!("Style"));
             // The underline's boxes fill their column, to the lists' right edge.
-            let under_w = (ui.available_width() - 2.0).max(160.0);
+            let under_w = (lists_right - ui.cursor().min.x).max(160.0);
             if let Some(u) = combo(ui, "font_underline", under_w, more.underline(), &UNDERLINES, tl!("Underline style:")) {
                 more.chr.underline = Some(u);
                 *underline = u != Underline::None;
@@ -794,14 +833,15 @@ fn font_page(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) {
             let current = more.chr.underline_color.or(more.rc.underline_color);
             let shown = current.map_or_else(|| tl!("Automatic").to_string(), Rgb::hex);
             ui.add_enabled_ui(more.underline() != Underline::None, |ui| {
-                let r = craft_ui::ComboBox::from_id_salt("font_underline_color").width(under_w).selected_text(shown).show_ui(ui, |ui| {
-                    if ui.selectable_label(current.is_none(), tl!("Automatic")).clicked() {
-                        more.chr.underline_color = None;
-                    }
-                    if let Some(c) = palette(ui, app, current) {
-                        more.chr.underline_color = Some(c);
-                    }
-                });
+                let r =
+                    craft_ui::ComboBox::from_id_salt("font_underline_color").width(under_w).icon(chevron).selected_text(shown).show_ui(ui, |ui| {
+                        if ui.selectable_label(current.is_none(), tl!("Automatic")).clicked() {
+                            more.chr.underline_color = None;
+                        }
+                        if let Some(c) = palette(ui, app, current) {
+                            more.chr.underline_color = Some(c);
+                        }
+                    });
                 let _ = r.response.labelled_by(l.id);
             });
         });

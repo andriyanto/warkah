@@ -106,7 +106,7 @@ pub fn combo(
     items: &[String],
     preview: Option<&dyn Fn(&mut Ui, &str) -> Response>,
 ) -> Option<String> {
-    combo_impl(ui, ComboOptions { id, width, current, items, recent: &[], preview, search: false, tip: "", shown_as: None })
+    combo_impl(ui, ComboOptions { id, width, current, items, recent: &[], preview, search: false, tip: "", shown_as: None, designed: false })
 }
 
 /// [`combo`] whose field and arrow show the hover hint `tip` (already translated).
@@ -119,7 +119,7 @@ pub fn combo_hint(
     preview: Option<&dyn Fn(&mut Ui, &str) -> Response>,
     tip: &str,
 ) -> Option<String> {
-    combo_impl(ui, ComboOptions { id, width, current, items, recent: &[], preview, search: false, tip, shown_as: None })
+    combo_impl(ui, ComboOptions { id, width, current, items, recent: &[], preview, search: false, tip, shown_as: None, designed: false })
 }
 
 /// What [`font_combo`] returns when its list's last entry, Add Font…, is chosen (#582): the
@@ -143,7 +143,7 @@ pub fn font_combo(
     items: &[String],
     preview: Option<&dyn Fn(&mut Ui, &str) -> Response>,
 ) -> Option<String> {
-    combo_impl(ui, ComboOptions { id, width, current, items, recent: &[], preview, search: true, tip: tl!("Font"), shown_as: None })
+    combo_impl(ui, ComboOptions { id, width, current, items, recent: &[], preview, search: true, tip: tl!("Font"), shown_as: None, designed: false })
 }
 
 /// [`font_combo`] with the `recent` families (most recent first) in a Recently Used Fonts
@@ -160,7 +160,7 @@ pub fn font_combo_with_recent(
     recent: &[String],
     preview: Option<&dyn Fn(&mut Ui, &str) -> Response>,
 ) -> Option<String> {
-    combo_impl(ui, ComboOptions { id, width, current, items, recent, preview, search: true, tip: tl!("Font"), shown_as: None })
+    combo_impl(ui, ComboOptions { id, width, current, items, recent, preview, search: true, tip: tl!("Font"), shown_as: None, designed: false })
 }
 
 /// [`font_combo_with_recent`] with a hover hint `tip` (already translated). With `shown_as`
@@ -178,9 +178,21 @@ pub struct FontComboOptions<'a> {
 }
 
 pub fn font_combo_with_recent_hint(ui: &mut Ui, options: FontComboOptions<'_>) -> Option<String> {
+    font_combo_drawn(ui, options, false)
+}
+
+/// [`font_combo_with_recent_hint`] drawn as the Font dialog's design draws its boxes: one
+/// outline round field and arrow, 13-point text, 26 points tall, a "V" for the arrow, and
+/// exactly `width` wide.
+pub fn font_combo_designed(ui: &mut Ui, options: FontComboOptions<'_>) -> Option<String> {
+    font_combo_drawn(ui, options, true)
+}
+
+fn font_combo_drawn(ui: &mut Ui, options: FontComboOptions<'_>, designed: bool) -> Option<String> {
     combo_impl(
         ui,
         ComboOptions {
+            designed,
             search: true,
             id: options.id,
             width: options.width,
@@ -215,6 +227,8 @@ struct ComboOptions<'a> {
     tip: &'a str,
     /// See [`FontComboOptions::shown_as`].
     shown_as: Option<&'a str>,
+    /// Drawn as the Font dialog's design ([`font_combo_designed`]).
+    designed: bool,
 }
 
 /// The arrow's box next to a combo's field: its corner radii and the rectangle it paints, reaching
@@ -225,6 +239,58 @@ fn arrow_box_shape(rtl: bool, arrow: Rect, r: CornerRadius) -> (CornerRadius, Re
         (CornerRadius { nw: r.nw, sw: r.sw, ne: 0, se: 0 }, Rect::from_min_max(arrow.min, pos2(arrow.max.x + ARROW_BORDER, arrow.max.y)))
     } else {
         (CornerRadius { nw: 0, sw: 0, ne: r.ne, se: r.se }, Rect::from_min_max(pos2(arrow.min.x - ARROW_BORDER, arrow.min.y), arrow.max))
+    }
+}
+
+/// A combo's text field: the ribbon's (12 points, its own frame) or, `designed`, the Font
+/// dialog's (13 points, no frame: [`combo_outline`] draws one round field and arrow).
+fn combo_field(text: &mut String, te_id: egui::Id, width: f32, right: i8, designed: bool) -> egui::TextEdit<'_> {
+    if designed {
+        egui::TextEdit::singleline(text)
+            .id(te_id)
+            .desired_width(width - 26.0 - 8.0 - f32::from(right))
+            .font(regular(13.0))
+            .frame(egui::Frame::NONE.inner_margin(egui::Margin { left: 8, right, top: 5, bottom: 5 }))
+    } else {
+        egui::TextEdit::singleline(text).id(te_id).desired_width(width - 16.0).font(regular(12.0)).margin(egui::Margin {
+            left: 4,
+            right,
+            top: 3,
+            bottom: 3,
+        })
+    }
+}
+
+/// What is painted under a combo's field and arrow: the arrow's box beside the field's frame,
+/// or, `designed`, one outline round both (the accent's colour while the field has focus).
+fn combo_outline(
+    ui: &Ui,
+    (field, arrow, hovered): (Rect, Rect, bool),
+    (rtl, focused, designed): (bool, bool, bool),
+    r: CornerRadius,
+    t: &Tokens,
+) -> egui::epaint::RectShape {
+    if designed {
+        let w = &ui.style().visuals.widgets;
+        let border = if focused { Stroke::new(1.0, t.accent) } else { w.inactive.bg_stroke };
+        let fill = if ui.is_enabled() { w.inactive.weak_bg_fill } else { t.panel };
+        egui::epaint::RectShape::new(field.union(arrow), r, fill, border, egui::StrokeKind::Inside)
+    } else {
+        let (ar_radius, under) = arrow_box_shape(rtl, arrow, r);
+        let fill = if hovered { t.hover } else { t.input };
+        egui::epaint::RectShape::new(under, ar_radius, fill, Stroke::new(ARROW_BORDER, t.input_border), egui::StrokeKind::Inside)
+    }
+}
+
+/// A combo's arrow: the ribbon's triangle or, `designed`, the Font dialog's "V".
+fn combo_arrow(ui: &Ui, ar: Rect, designed: bool, t: &Tokens) {
+    if designed {
+        let c = ar.center();
+        let ink = if ui.is_enabled() { t.icon } else { t.text_disabled };
+        let pts = vec![pos2(c.x - 4.5, c.y - 2.0), pos2(c.x, c.y + 2.5), pos2(c.x + 4.5, c.y - 2.0)];
+        ui.painter().add(egui::Shape::line(pts, Stroke::new(1.6, ink)));
+    } else {
+        icons::paint(ui.painter(), Rect::from_center_size(ar.center(), vec2(DROPDOWN, DROPDOWN)), "dropdown", t.icon, t.accent);
     }
 }
 
@@ -291,7 +357,7 @@ fn missing_font_mark(ui: &Ui, resp: &egui::Response, current: &str, shown_as: Op
 /// keyboard selection, popup rows with recent and preview sections, an arrow and hint, and
 /// returns the chosen or committed text.
 fn combo_impl(ui: &mut Ui, options: ComboOptions<'_>) -> Option<String> {
-    let ComboOptions { id, width, current, items, recent, preview, search, tip, shown_as } = options;
+    let ComboOptions { id, width, current, items, recent, preview, search, tip, shown_as, designed } = options;
     let mut out = None;
     let edit_id = ui.scope_id().with(("combo_text", id));
     let te_id = ui.scope_id().with(("combo_edit", id));
@@ -329,12 +395,8 @@ fn combo_impl(ui: &mut Ui, options: ComboOptions<'_>) -> Option<String> {
         // A font that isn't installed: room at the field's right end for the warning mark.
         let mark = shown_as.filter(|_| !current.is_empty());
         let right = if mark.is_some() { 18 } else { 4 };
-        let te = egui::TextEdit::singleline(&mut text).id(te_id).desired_width(width - 16.0).font(regular(12.0)).margin(egui::Margin {
-            left: 4,
-            right,
-            top: 3,
-            bottom: 3,
-        });
+        let arrow_w = if designed { 26.0 } else { 16.0 };
+        let te = combo_field(&mut text, te_id, width, right, designed);
         // The arrow's box is painted here, under the field, once its size is known.
         let arrow_bg = ui.painter().add(egui::Shape::Noop);
         let resp = ui.add(te);
@@ -395,17 +457,17 @@ fn combo_impl(ui: &mut Ui, options: ComboOptions<'_>) -> Option<String> {
         } else if enter {
             out = Some(text.clone());
         }
-        let (ar, aresp) = ui.allocate_exact_size(vec2(16.0, resp.rect.height()), Sense::click());
+        // Designed, the arrow takes what the field left of `width`, so the box is exactly as wide.
+        let arrow_w = if designed { (width - resp.rect.width()).max(arrow_w) } else { arrow_w };
+        let (ar, aresp) = ui.allocate_exact_size(vec2(arrow_w, resp.rect.height()), Sense::click());
         if !tip.is_empty() {
             let arrow_name = crate::i18n::fmt(tl!("{name} options"), &[("name", tip)]);
             aresp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), &arrow_name));
         }
         // It reaches one border width under the field, so the field's right border is the only line
         // between them: two borders side by side read as a double-width divider.
-        let (ar_radius, under) = arrow_box_shape(rtl, ar, r);
-        let fill = if aresp.hovered() { t.hover } else { t.input };
-        let arrow_box = egui::epaint::RectShape::new(under, ar_radius, fill, Stroke::new(ARROW_BORDER, t.input_border), egui::StrokeKind::Inside);
-        ui.painter().set(arrow_bg, arrow_box);
+        let under = combo_outline(ui, (resp.rect, ar, aresp.hovered()), (rtl, focused, designed), r, &t);
+        ui.painter().set(arrow_bg, under);
         // Not while typing: the family list drops from the field's bottom edge and the hint would cover it.
         // A field only focused by Tab, with nothing typed, still gets its (delayed) keyboard hint.
         let typing = focused && text != current;
@@ -413,7 +475,7 @@ fn combo_impl(ui: &mut Ui, options: ComboOptions<'_>) -> Option<String> {
             show_hint(&resp, tip, &notes);
             show_hint(&aresp, tip, &notes);
         }
-        icons::paint(ui.painter(), Rect::from_center_size(ar.center(), vec2(DROPDOWN, DROPDOWN)), "dropdown", t.icon, t.accent);
+        combo_arrow(ui, ar, designed, &t);
         // The list drops from the box's left edge, as in Word, not from the arrow (#535).
         // The font list closes on a chosen entry or a click outside it, not on its headings.
         let close = if search { egui::PopupCloseBehavior::CloseOnClickOutside } else { egui::PopupCloseBehavior::CloseOnClick };

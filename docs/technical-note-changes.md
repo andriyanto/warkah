@@ -2843,3 +2843,20 @@ Tests: `font_dialog_font_and_size_lists_scroll`, `font_dialog_boxes_reach_the_pa
 
 Still different from the design: the Asian and complex-script boxes are the font box used
 elsewhere (type to find a font), drawn as that box is.
+
+## 139. The Font dialog's drop-downs and lists finished as designed (29 December 2026)
+
+The owner's review of §138:
+
+- Every drop-down in the dialog has the design's arrow, a "V" drawn as a line
+  (`font_dialog::chevron`), in place of the filled triangle.
+- The Asian and complex-script font boxes are drawn as the design's boxes
+  (`widgets::font_combo_designed`): one outline round field and arrow, 13-point text, and
+  exactly the width asked for. Elsewhere the font box is as before.
+- The boxes under the font lists end where the size list ends: their width is measured from
+  the lists' row as drawn, not from the width offered before it.
+- The font and size lists show their scroll bar, thin and grey as designed; the page's white
+  widget fill had hidden the bar's handle. A list that fits (font style) shows none.
+
+Test: `font_dialog_boxes_reach_the_pages_right_edge` now compares the right edges to within
+three points, the script font boxes included.
