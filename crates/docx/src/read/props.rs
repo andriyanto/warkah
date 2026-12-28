@@ -346,6 +346,25 @@ impl PropCtx {
                     c.lang_ea = k.attr("w:eastAsia").map(str::trim).filter(|v| !v.is_empty() && v.len() < 64).map(str::to_string);
                 }
                 "w14:ligatures" => c.ligatures = k.attr("w14:val").and_then(warkah_doc::props::Ligatures::from_ooxml),
+                "w14:numForm" => c.num_form = k.attr("w14:val").and_then(warkah_doc::props::NumForm::from_ooxml),
+                "w14:numSpacing" => c.num_spacing = k.attr("w14:val").and_then(warkah_doc::props::NumSpacing::from_ooxml),
+                "w14:stylisticSets" => {
+                    // Sets 1 to 20, each once; one with `w14:val` off is ignored ([MS-DOCX]).
+                    let mut mask = 0u32;
+                    for set in k.children("w14:styleSet").take(64) {
+                        let on = set.attr("w14:val").is_none_or(|v| !matches!(v.trim(), "0" | "false" | "off"));
+                        if let Some(n) = set
+                            .attr("w14:id")
+                            .and_then(|v| v.trim().parse::<u8>().ok())
+                            .filter(|n| (1..=warkah_doc::props::MAX_STYLISTIC_SET).contains(n))
+                            && on
+                        {
+                            mask |= 1 << (n - 1);
+                        }
+                    }
+                    c.stylistic_sets = Some(mask);
+                }
+                "w14:cntxtAlts" => c.contextual_alternates = Some(k.attr("w14:val").is_none_or(|v| !matches!(v.trim(), "0" | "false" | "off"))),
                 n if n.starts_with("w14:") => {
                     let fx = c.text_effects.get_or_insert_with(Default::default);
                     super::wordart::read(k, &self.theme, fx);

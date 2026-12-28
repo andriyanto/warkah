@@ -18,7 +18,7 @@ use crate::fields::{FIELD_SHADING, FieldCtx, field_code_text, field_text_on, ref
 
 mod bidi;
 mod builder;
-mod chars;
+pub(crate) mod chars;
 mod grid;
 mod justify;
 mod lines;

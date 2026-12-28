@@ -101,6 +101,66 @@ impl Ligatures {
     }
 }
 
+/// The OpenType number forms a run asks for ([MS-DOCX] `w14:numForm`): lining (`lnum`) or
+/// old-style (`onum`) figures; `Default` leaves the font's own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum NumForm {
+    #[default]
+    Default,
+    Lining,
+    OldStyle,
+}
+
+impl NumForm {
+    pub const ALL: [NumForm; 3] = [NumForm::Default, NumForm::Lining, NumForm::OldStyle];
+    /// The `w14:numForm/@w14:val` name.
+    pub fn ooxml(self) -> &'static str {
+        match self {
+            NumForm::Default => "default",
+            NumForm::Lining => "lining",
+            NumForm::OldStyle => "oldStyle",
+        }
+    }
+    pub fn from_ooxml(s: &str) -> Option<NumForm> {
+        NumForm::ALL.into_iter().find(|f| f.ooxml() == s)
+    }
+}
+
+/// The OpenType number spacing a run asks for ([MS-DOCX] `w14:numSpacing`): proportional
+/// (`pnum`) or tabular (`tnum`) figures; `Default` leaves the font's own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum NumSpacing {
+    #[default]
+    Default,
+    Proportional,
+    Tabular,
+}
+
+impl NumSpacing {
+    pub const ALL: [NumSpacing; 3] = [NumSpacing::Default, NumSpacing::Proportional, NumSpacing::Tabular];
+    /// The `w14:numSpacing/@w14:val` name.
+    pub fn ooxml(self) -> &'static str {
+        match self {
+            NumSpacing::Default => "default",
+            NumSpacing::Proportional => "proportional",
+            NumSpacing::Tabular => "tabular",
+        }
+    }
+    pub fn from_ooxml(s: &str) -> Option<NumSpacing> {
+        NumSpacing::ALL.into_iter().find(|f| f.ooxml() == s)
+    }
+}
+
+/// The highest OpenType stylistic set ([MS-DOCX] `w14:styleSet/@w14:id` is 1 to 20).
+pub const MAX_STYLISTIC_SET: u8 = 20;
+
+/// The stylistic sets in a `stylistic_sets` mask (bit 0 is set 1), each 1 to 20.
+pub fn stylistic_sets(mask: u32) -> impl Iterator<Item = u8> {
+    (1..=MAX_STYLISTIC_SET).filter(move |n| mask & (1 << (n - 1)) != 0)
+}
+
 /// A theme font a run's Latin font refers to (Font › +Body, +Headings; OOXML
 /// `w:rFonts/@w:asciiTheme`): the document theme's minor (body) or major (headings) font, so it
 /// follows when the theme's fonts change. [`CharProps::font`] holds the name it is now.
@@ -341,6 +401,20 @@ pub struct CharProps {
     /// contextual ligatures.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ligatures: Option<Ligatures>,
+    /// OpenType number forms (`w14:numForm`). `None`: the font's own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub num_form: Option<NumForm>,
+    /// OpenType number spacing (`w14:numSpacing`). `None`: the font's own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub num_spacing: Option<NumSpacing>,
+    /// OpenType stylistic sets on (`w14:stylisticSets`), a mask: bit 0 is set 1, up to set 20
+    /// ([`stylistic_sets`]). `Some(0)`: none, over a style that sets some.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stylistic_sets: Option<u32>,
+    /// OpenType contextual alternates (`calt`, `w14:cntxtAlts`). `None`: the shaper's default
+    /// (on).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub contextual_alternates: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub outline: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -555,7 +629,7 @@ impl CharProps {
     }
 
     fn minus_document_marks(&mut self, base: &CharProps) {
-        drop_same_fields!(self, base; link, ins, del, ligatures);
+        drop_same_fields!(self, base; link, ins, del, ligatures, num_form, num_spacing, stylistic_sets, contextual_alternates);
     }
 
     /// Apply every `Some` field of `patch` on top of `self`.
@@ -590,7 +664,7 @@ impl CharProps {
     }
 
     fn overlay_document_marks(&mut self, patch: &CharProps) {
-        overlay_fields!(self, patch; link, ins, del, fmt_change, ligatures);
+        overlay_fields!(self, patch; link, ins, del, fmt_change, ligatures, num_form, num_spacing, stylistic_sets, contextual_alternates);
     }
     pub fn overlaid(mut self, patch: &CharProps) -> CharProps {
         self.overlay(patch);

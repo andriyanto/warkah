@@ -139,6 +139,7 @@ pub fn rpr_inner(w: &mut W, c: &CharProps) {
     if let Some(l) = c.ligatures {
         w.empty("w14:ligatures", &[("w14:val", &l.ooxml())]);
     }
+    opentype(w, c);
 }
 
 /// `w:eastAsianLayout` with the attributes that are set (ISO/IEC 29500-1 §17.3.2.10).
@@ -162,6 +163,32 @@ fn east_asian_layout(w: &mut W, l: &EastAsianLayout) {
         a.push(("w:vertCompress", on(v)));
     }
     w.empty("w:eastAsianLayout", &a);
+}
+
+/// A run's OpenType settings after `w14:ligatures`, in [MS-DOCX]'s order: numForm,
+/// numSpacing, stylisticSets, cntxtAlts.
+fn opentype(w: &mut W, c: &CharProps) {
+    if let Some(f) = c.num_form {
+        w.empty("w14:numForm", &[("w14:val", f.ooxml())]);
+    }
+    if let Some(f) = c.num_spacing {
+        w.empty("w14:numSpacing", &[("w14:val", f.ooxml())]);
+    }
+    if let Some(mask) = c.stylistic_sets {
+        let sets: Vec<String> = warkah_doc::props::stylistic_sets(mask).map(|n| n.to_string()).collect();
+        if sets.is_empty() {
+            w.empty("w14:stylisticSets", &[]);
+        } else {
+            w.open("w14:stylisticSets", &[]);
+            for id in &sets {
+                w.empty("w14:styleSet", &[("w14:id", id)]);
+            }
+            w.close("w14:stylisticSets");
+        }
+    }
+    if let Some(on) = c.contextual_alternates {
+        w.empty("w14:cntxtAlts", &[("w14:val", if on { "1" } else { "0" })]);
+    }
 }
 
 /// Does `c` produce any `w:rPr` content (besides a tracked change)?
