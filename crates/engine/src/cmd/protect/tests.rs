@@ -1092,6 +1092,7 @@ fn a_style_change_is_refused_under_protection() {
             ("styles.delete", json!({"style": "Mine"})),
             ("styles.rename", json!({"style": "Mine", "name": "Yours"})),
             ("styles.copyFrom", json!({"path": "/nonexistent/template.dotx", "styles": ["Memo"]})),
+            ("format.setDefault", json!({"font": "Georgia", "size": 11})),
         ] {
             let mut s = Session::new(Document::from_text("Some text."));
             s.run("styles.create", &json!({"name": "Mine", "fromSelection": false})).unwrap();
