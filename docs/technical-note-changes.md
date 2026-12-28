@@ -2663,3 +2663,19 @@ without the change), `a_style_doesnt_update_automatically_while_changes_are_trac
 `only_a_paragraph_style_updates_automatically`, the docx round trip
 `a_style_that_updates_automatically_round_trips`, and the dialog's
 `automatically_update_is_sent_and_normal_cant_have_it`.
+
+## 134. OpenType number forms, spacing, stylistic sets and contextual alternates (28 December 2026)
+
+For the redesigned Font dialog's OpenType page the owner asked for every setting Word's Font ›
+Advanced has, not only Ligatures. The model gains `CharProps::num_form` (`w14:numForm`:
+default, lining, old-style), `num_spacing` (`w14:numSpacing`: default, proportional, tabular),
+`stylistic_sets` (`w14:stylisticSets`, a mask of sets 1 to 20) and `contextual_alternates`
+(`w14:cntxtAlts`). They are read and written in .docx after `w14:ligatures`, in [MS-DOCX]'s
+order, inherit through styles like any run property, and reach the shaper as `lnum`/`onum`,
+`pnum`/`tnum`, `ss01`–`ss20` and `calt` (`layout::para::chars::opentype_features`). Left unset,
+or Default, they leave the font's own, so documents that don't use them lay out as before.
+ODT, RTF and HTML don't carry them yet.
+
+Tests: `layout::tests::opentype::*` (the figures and Cyrillic alternates of the bundled Source
+Serif 4 change; they fail without passing the features), the docx
+`opentype_features_are_read_and_written_in_order` and `every_char_prop_round_trips`.

@@ -1,7 +1,7 @@
 use super::bidi::{Dir, bidi_levels, strong_rtl, visual_order};
 use super::chars::{
-    SegKey, caps_expands, context_digit_dirs, draws_something, is_khmer, is_mark, is_numeral_digit, ligature_features, lookup_family, remap_range,
-    reported_font_name, thai_run_face, upper_char,
+    SegKey, caps_expands, context_digit_dirs, draws_something, is_khmer, is_mark, is_numeral_digit, ligature_features, lookup_family,
+    opentype_features, remap_range, reported_font_name, thai_run_face, upper_char,
 };
 use super::grid::east_asian;
 use super::model::{ClKind, Cluster, ClusterParts, Enclosed, Glyph, ParaEnv, RubyLayout, StyleRun, SymbolRun};
@@ -377,17 +377,19 @@ impl<'a> Builder<'a> {
             let [kern_off] = no_kern;
             // Khmer shaping builds its syllables (pre-base vowels, stacked signs) in `liga` and
             // `clig`, so a run's ligature setting never reaches Khmer text: Word ignores it there.
-            let ligatures = rc.ligatures.filter(|_| !shape_text.chars().any(is_khmer));
-            let all = match ligatures {
-                Some(l) => {
-                    let [a, b, c, d] = ligature_features(l);
-                    [kern_off, a, b, c, d]
-                }
-                None => [kern_off; 5],
-            };
-            let from = usize::from(rc.kerned());
-            let to = if ligatures.is_some() { all.len() } else { 1 };
-            let features: &[warkah_fonts::Feature] = all.get(from..to).unwrap_or_default();
+            let khmer = shape_text.chars().any(is_khmer);
+            let ligatures = rc.ligatures.filter(|_| !khmer);
+            let mut features: Vec<warkah_fonts::Feature> = Vec::new();
+            if !rc.kerned() {
+                features.push(kern_off);
+            }
+            if let Some(l) = ligatures {
+                features.extend(ligature_features(l));
+            }
+            // Number forms and spacing, stylistic sets and contextual alternates (Font ›
+            // OpenType). Contextual alternates are left to the shaper in Khmer, as ligatures.
+            opentype_features(rc, !khmer, &mut features);
+            let features: &[warkah_fonts::Feature] = &features;
             // Letters join across a change of font or direction inside the run too.
             let around = ShapeContext {
                 before: if a == 0 { around.before } else { text.get(..a).unwrap_or("") },

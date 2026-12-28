@@ -23,7 +23,8 @@ mod para_props;
 mod table_props;
 
 pub use char_props::{
-    CharProps, CombineBrackets, DEFAULT_FONT_SIZE, EastAsianLayout, EmphasisMark, Highlight, Ligatures, NumChange, PropChange, Underline, VertAlign,
+    CharProps, CombineBrackets, DEFAULT_FONT_SIZE, EastAsianLayout, EmphasisMark, Highlight, Ligatures, MAX_STYLISTIC_SET, NumChange, NumForm,
+    NumSpacing, PropChange, Underline, VertAlign, stylistic_sets,
 };
 pub use color::{Rgb, TextColor};
 pub use para_props::{
