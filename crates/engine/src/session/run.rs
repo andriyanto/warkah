@@ -365,6 +365,10 @@ impl Session {
         } = context;
         let mut no_op = false;
         if spec.mutates {
+            // A style that updates automatically takes the formatting given to its paragraphs.
+            if let Some((before, ..)) = before_doc {
+                crate::cmd::para::auto_update(self, id, before);
+            }
             // Formatting changed while tracking becomes a formatting revision.
             if let Some((before, ..)) = before_doc {
                 crate::cmd::fmt_revisions::record(self, id, before);

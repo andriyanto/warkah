@@ -268,6 +268,7 @@ fn styles_and_lists_round_trip() {
         builtin: false,
         locked: true,
         default: false,
+        auto_update: false,
         table: None,
     });
     Arc::make_mut(&mut d.styles).upsert(Style {
@@ -2977,4 +2978,29 @@ fn drop_cap_options_round_trip() {
         (b.props.drop_cap, b.props.drop_cap_margin, b.props.drop_cap_distance, b.props.drop_cap_font.as_deref()),
         (Some(4), Some(true), None, None)
     );
+}
+
+/// Automatically update (`w:autoRedefine`) is read and written back, in CT_Style's order (after
+/// `w:link`, before `w:uiPriority`); only on a paragraph style.
+#[test]
+fn a_style_that_updates_automatically_round_trips() {
+    let mut doc = Document::new();
+    let styles = Arc::make_mut(&mut doc.styles);
+    styles.upsert(Style { id: "Catatan".into(), name: "Catatan".into(), auto_update: true, priority: Some(5), ..Default::default() });
+    styles.upsert(Style { id: "Tanda".into(), name: "Tanda".into(), kind: StyleKind::Character, auto_update: true, ..Default::default() });
+    let bytes = warkah_docx::write(&doc).expect("write");
+    let xml = {
+        use std::io::Read;
+        let mut z = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).expect("zip");
+        let mut s = String::new();
+        z.by_name("word/styles.xml").expect("styles").read_to_string(&mut s).expect("read");
+        s
+    };
+    let catatan = xml.split(r#"w:styleId="Catatan""#).nth(1).and_then(|x| x.split("</w:style>").next()).expect("written");
+    assert!(catatan.contains("<w:autoRedefine/><w:uiPriority"), "{catatan}");
+    let tanda = xml.split(r#"w:styleId="Tanda""#).nth(1).and_then(|x| x.split("</w:style>").next()).expect("written");
+    assert!(!tanda.contains("autoRedefine"), "{tanda}");
+    let back = warkah_docx::read(&bytes).expect("read");
+    assert!(back.styles.get("Catatan").is_some_and(|st| st.auto_update));
+    assert!(back.styles.get("Normal").is_some_and(|st| !st.auto_update));
 }

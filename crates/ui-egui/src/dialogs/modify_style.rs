@@ -91,6 +91,8 @@ pub struct StyleForm {
     pub next: Option<String>,
     /// Shown in the Styles gallery.
     pub quick: bool,
+    /// Formatting a paragraph in the style updates the style (`Style::auto_update`).
+    pub auto_update: bool,
     /// The style's own formatting (what it sets over its base style).
     pub chr: CharProps,
     pub para: ParaProps,
@@ -132,6 +134,7 @@ impl StyleForm {
             based_on: st.based_on.clone(),
             next: st.next.clone(),
             quick: st.quick,
+            auto_update: st.auto_update,
             chr: st.chr.clone(),
             para: st.para.clone(),
             num_level: list.map(|n| n.level.min(8)).unwrap_or(0),
@@ -201,6 +204,9 @@ impl StyleForm {
         }
         if self.quick != st.quick {
             v.insert("quick".into(), json!(self.quick));
+        }
+        if self.auto_update != st.auto_update {
+            v.insert("autoUpdate".into(), json!(self.auto_update));
         }
         let mut clear = Map::new();
         for (part, before, after) in [("chr", to_map(&st.chr), to_map(&self.chr)), ("para", to_map(&st.para), to_map(&self.para))] {
