@@ -2265,3 +2265,94 @@ fn font_dialog_set_as_default_changes_normal_text() {
         assert_eq!(h.state().session.prefs.default_font.is_some(), all, "{choice}");
     }
 }
+
+/// Every page of the Font dialog draws, in a large window and in one as small as it allows,
+/// and stays open; set `WARKAH_FONT_DIALOG_SHOTS` to a folder to save a picture of each.
+#[test]
+fn every_font_dialog_page_draws() {
+    use super::font_dialog::{FontPage, PAGES};
+    for size in [vec2(1440.0, 900.0), vec2(800.0, 560.0)] {
+        for (page, label, _) in PAGES {
+            let mut app = app_with("Laporan pengawasan berkala 2026");
+            let _ = app.run("select.text", json!({"text": "pengawasan"}));
+            app.dialog = Dialog::open("font", &mut app);
+            if let Some(Dialog::Font { page: p, .. }) = &mut app.dialog {
+                *p = page;
+            }
+            let mut fonts = false;
+            let mut h = egui_kittest::Harness::builder().with_size(size).build_ui_state(
+                move |ui, app: &mut WordApp| {
+                    let ctx = ui.ctx().clone();
+                    if fonts {
+                        show(app, &ctx);
+                    } else {
+                        crate::theme::install_fonts_for(&ctx, false);
+                        crate::theme::apply(&ctx, crate::theme::Appearance::Light);
+                        fonts = true;
+                    }
+                },
+                app,
+            );
+            h.run_steps(6);
+            assert!(matches!(h.state().dialog, Some(Dialog::Font { page: p, .. }) if p == page), "{label} stays open");
+            if let Some(dir) = std::env::var_os("WARKAH_FONT_DIALOG_SHOTS") {
+                let name = format!("{}-{}x{}.png", label.replace(' ', "-"), size.x, size.y);
+                h.render().unwrap().save(std::path::Path::new(&dir).join(name)).unwrap();
+            }
+            let _ = FontPage::Font;
+        }
+    }
+}
+
+/// The Font dialog's new fields: OK sends what the pages changed (underline style, double
+/// strikethrough, position, OpenType, the complex-script font) with the dialog's own fields, in
+/// one step, and leaves the rest as it was.
+#[test]
+fn font_dialog_pages_send_what_they_change() {
+    use warkah_doc::props::{NumForm, NumSpacing, Underline};
+    let mut app = app_with("Example 2026");
+    let _ = app.run("select.all", json!({}));
+    let _ = app.run("format.set", json!({"props": {"smallCaps": true}}));
+    let Some(mut d) = Dialog::open("font", &mut app) else { panic!("no font dialog") };
+    let Dialog::Font { more, size, .. } = &mut d else { panic!() };
+    more.chr.underline = Some(Underline::Double);
+    more.chr.double_strike = Some(true);
+    more.chr.position = Some(3.0);
+    more.chr.num_form = Some(NumForm::OldStyle);
+    more.chr.num_spacing = Some(NumSpacing::Tabular);
+    more.chr.stylistic_sets = Some(1 << 1);
+    more.chr.contextual_alternates = Some(false);
+    more.font_cs = "Noto Sans Arabic".into();
+    *size = "14".into();
+    apply_font(&mut app, &d);
+    let c = app.session.doc.para_at(&Pos::body(0, 0)).map(|p| p.props_of_char(9).clone()).unwrap_or_default();
+    assert_eq!((c.underline, c.double_strike, c.position, c.size), (Some(Underline::Double), Some(true), Some(3.0), Some(14.0)));
+    assert_eq!(
+        (c.num_form, c.num_spacing, c.stylistic_sets, c.contextual_alternates),
+        (Some(NumForm::OldStyle), Some(NumSpacing::Tabular), Some(2), Some(false))
+    );
+    assert_eq!(c.font_cs.as_deref(), Some("Noto Sans Arabic"));
+    assert_eq!(c.small_caps, Some(true), "what the dialog left alone stays");
+    let _ = app.run("edit.undo", json!({}));
+    let c = app.session.doc.para_at(&Pos::body(0, 0)).map(|p| p.props_of_char(9).clone()).unwrap_or_default();
+    assert_eq!((c.underline, c.num_form), (None, None), "one undo step");
+}
+
+/// +Body and +Headings: text in the theme's body font opens as +Body, and choosing +Headings
+/// makes it follow the theme's headings font.
+#[test]
+fn font_dialog_shows_and_sets_the_theme_fonts() {
+    use warkah_doc::props::ThemeFont;
+    let mut app = app_with("Judul laporan");
+    let _ = app.run("select.all", json!({}));
+    let Some(mut d) = Dialog::open("font", &mut app) else { panic!("no font dialog") };
+    let Dialog::Font { font, .. } = &mut d else { panic!() };
+    assert_eq!(font, super::font_dialog::BODY, "Normal text is +Body");
+    *font = super::font_dialog::HEADINGS.into();
+    apply_font(&mut app, &d);
+    let p = app.session.doc.para_at(&Pos::body(0, 0)).unwrap();
+    let rc = app.session.doc.styles.resolve_char(p.props.style.as_deref(), p.props_of_char(0));
+    assert_eq!((rc.font.as_str(), rc.font_theme), (app.session.doc.settings.major_font.as_str(), Some(ThemeFont::Major)));
+    let Some(d) = Dialog::open("font", &mut app) else { panic!() };
+    assert!(matches!(&d, Dialog::Font { font, .. } if font == super::font_dialog::HEADINGS));
+}

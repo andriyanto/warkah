@@ -25,6 +25,7 @@ mod cover_page;
 mod dispatch;
 mod find;
 mod font;
+pub(crate) mod font_dialog;
 mod forms;
 mod mailings;
 pub(crate) mod modify_style;
@@ -112,6 +113,10 @@ pub enum Dialog {
         /// alone stays as it is.
         #[serde(skip)]
         start: serde_json::Map<String, Value>,
+        /// The page the side menu shows, and the fields the pages add (underline style,
+        /// effects, scale and position, OpenType, text effects): see [`font_dialog::FontMore`].
+        page: font_dialog::FontPage,
+        more: Box<font_dialog::FontMore>,
     },
     Paragraph {
         /// Right-to-left reading order (Direction in Word's Paragraph dialog).
@@ -616,7 +621,12 @@ impl Dialog {
         let b = |k: &str| st.get(k).and_then(Value::as_bool).unwrap_or(false);
         Some(match name {
             "font" => {
-                let font = app.previews.font_shown(&s("font"));
+                // +Body and +Headings show as such: OK keeps the text in the theme's font.
+                let font = match st.get("fontTheme").and_then(Value::as_str) {
+                    Some("minor") => font_dialog::BODY.to_string(),
+                    Some("major") => font_dialog::HEADINGS.to_string(),
+                    _ => app.previews.font_shown(&s("font")),
+                };
                 let font_ea = app.previews.font_shown(&s("fontEastAsia"));
                 let lang = crate::i18n::current().code();
                 let text = app.session.selected_text();
@@ -648,6 +658,8 @@ impl Dialog {
                     kern: kern.map(|k| k > 0.0),
                     kern_at: kern.filter(|k| *k > 0.0).unwrap_or(12.0) as f32,
                     start: serde_json::Map::new(),
+                    page: font_dialog::FontPage::Font,
+                    more: Box::new(font_dialog::FontMore::read(app, &text)),
                 };
                 let props = font_props(&d);
                 if let Dialog::Font { start, .. } = &mut d {

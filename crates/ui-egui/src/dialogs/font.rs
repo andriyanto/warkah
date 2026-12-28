@@ -1,4 +1,4 @@
-use super::{Dialog, Ui, Value, WordApp, json, vec2};
+use super::{Dialog, Value, WordApp, json};
 
 /// The Font dialog preview's size: the Size box's points between 6 and 72, else 12. `"NaN"` and
 /// `"inf"` parse as floats too, and a NaN font size trips epaint's glyph assertion (#3663).
@@ -10,8 +10,6 @@ pub(super) fn preview_size(size: &str) -> f32 {
 pub(super) fn sample_paper(app: &WordApp) -> warkah_doc::Rgb {
     app.session.doc.settings.page_color.unwrap_or(warkah_doc::Rgb(255, 255, 255))
 }
-
-const SAMPLE_WIDTH: f32 = 300.0;
 
 /// The sample's character properties: the dialog's fields as the document reads them.
 #[allow(clippy::too_many_arguments)]
@@ -53,48 +51,6 @@ pub(super) fn font_sample_props(
     }
 }
 
-/// Draws the Font dialog's sample. A raised or lowered "2" follows the text
-/// when Superscript or Subscript is on.
-pub(super) fn font_sample_box(
-    app: &mut WordApp,
-    ui: &mut Ui,
-    paper: warkah_doc::Rgb,
-    props: &warkah_doc::props::CharProps,
-    (sup, sub): (bool, bool),
-    hidden: bool,
-) {
-    use warkah_doc::props::VertAlign;
-    let dark = app.session.view.dark_mode;
-    let mut render_options = crate::canvas::screen_render_options();
-    render_options.dark = dark;
-    render_options.dark_paper = warkah_render::DARK_PAPER;
-    let display_paper = render_options.paper_of(&app.session.doc);
-    let mark = if sup {
-        Some(VertAlign::Superscript)
-    } else if sub {
-        Some(VertAlign::Subscript)
-    } else {
-        None
-    };
-    // A fixed width: sizing it from the dialog's width would grow the dialog frame by frame.
-    let (w, h) = (SAMPLE_WIDTH, 56.0);
-    let ppp = ui.ctx().pixels_per_point();
-    let text = tl!("AaBbYyZz");
-    let key = format!("fontsample:{text}:{props:?}:{mark:?}:{paper:?}:{display_paper:?}:{dark}:{w}:{ppp}");
-    let tex = app.previews.get_or(ui.ctx(), &key, || crate::previews::font_sample(text, props, mark, (w, h, ppp), paper, dark));
-    let (r, _) = ui.allocate_exact_size(vec2(w + 4.0, h + 2.0), egui::Sense::hover());
-    let t = crate::theme::Tokens::get(ui.ctx());
-    let page = crate::theme::c32(display_paper);
-    ui.painter().rect(r, 6.0, page, egui::Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
-    if let Some(tex) = tex {
-        let full = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
-        ui.painter().image(tex.id(), egui::Rect::from_min_size(r.min, tex.size_vec2() / ppp), full, egui::Color32::WHITE);
-    }
-    if hidden {
-        ui.label(egui::RichText::new(tl!("Hidden text is not shown unless you display it.")).small().weak());
-    }
-}
-
 /// One of the Font dialog's font boxes: type to find a font, with the missing-font warning
 /// `shown_as` (the families drawn instead of `current`, see [`WordApp::font_dialog_warning`]).
 pub(super) fn font_box(
@@ -121,7 +77,11 @@ pub(super) fn font_props(d: &Dialog) -> serde_json::Map<String, Value> {
     props.insert("bold".into(), json!(*bold));
     props.insert("italic".into(), json!(*italic));
     props.insert("strike".into(), json!(*strike));
-    props.insert("underline".into(), json!(if *underline { "single" } else { "none" }));
+    // An underline style chosen on the Font page is sent as it is (`FontMore::chr`).
+    let styled = matches!(d, Dialog::Font { more, .. } if more.chr.underline.is_some());
+    if !styled {
+        props.insert("underline".into(), json!(if *underline { "single" } else { "none" }));
+    }
     let vert = if *sup {
         "superscript"
     } else if *sub {
@@ -171,12 +131,24 @@ pub(super) fn east_asian_char(c: char) -> bool {
 /// formatting the dialog can't show or left alone stays as it is. Fonts are set by their stored
 /// (English) names, the Latin font for Persian/Arabic text too (as `format.font`).
 pub(super) fn apply_font(app: &mut WordApp, d: &Dialog) {
-    let Dialog::Font { start, .. } = d else { return };
+    let Dialog::Font { start, more, .. } = d else { return };
     let mut changed: serde_json::Map<String, Value> = font_props(d).into_iter().filter(|(k, v)| start.get(k) != Some(v)).collect();
     if let Some(f) = changed.get("font").and_then(Value::as_str).map(str::to_string) {
-        let f = app.previews.font_stored(&f);
+        // +Body and +Headings go as such: the engine makes the text follow the theme's font.
+        let theme = f == super::font_dialog::BODY || f == super::font_dialog::HEADINGS;
+        let f = if theme { f } else { app.previews.font_stored(&f) };
         changed.insert("font".into(), json!(f));
-        changed.insert("fontCs".into(), json!(f));
+        if !theme {
+            changed.insert("fontCs".into(), json!(f));
+        }
+    }
+    // The complex-script font chosen on its own box.
+    if more.font_cs != more.font_cs_was && !more.font_cs.is_empty() {
+        changed.insert("fontCs".into(), json!(app.previews.font_stored(&more.font_cs)));
+    }
+    // The pages' other fields: what the user changed, as it is.
+    if let Value::Object(extra) = serde_json::to_value(&more.chr).unwrap_or_default() {
+        changed.extend(extra);
     }
     if let Some(f) = changed.get("fontEa").and_then(Value::as_str).map(str::to_string) {
         changed.insert("fontEa".into(), json!(app.previews.font_stored(&f)));

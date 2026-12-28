@@ -259,6 +259,12 @@ fn apply_to(s: &mut Session, target: fn(&Session) -> Option<(Pos, Pos)>, f: &dyn
     sel_result(s)
 }
 
+/// The formatting of the selection's first character as it resolves (the caret's, with nothing
+/// selected): what the Font dialog's fields show.
+pub fn resolved_first(s: &Session) -> Option<ResolvedChar> {
+    resolved(s).into_iter().next()
+}
+
 /// Resolved target formatting, sampled up to a paragraph/column-row boundary after 10,000 runs.
 /// Empty targets use pending caret formatting or the selected text box paragraph mark.
 fn resolved(s: &Session) -> Vec<ResolvedChar> {
