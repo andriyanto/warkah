@@ -96,3 +96,31 @@ fn run_and_style_snap_to_grid_and_web_hidden_survive_two_saves() {
         doc = warkah_docx::read(&out).unwrap();
     }
 }
+
+/// Font › OpenType as Word writes it ([MS-DOCX] `w14:numForm`, `w14:numSpacing`,
+/// `w14:stylisticSets`, `w14:cntxtAlts`): read, written back in that order after
+/// `w14:ligatures`; a set outside 1 to 20, or one switched off, isn't a set.
+#[test]
+fn opentype_features_are_read_and_written_in_order() {
+    let body = r#"
+        <w:p xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml">
+          <w:r><w:rPr><w14:ligatures w14:val="standard"/><w14:numForm w14:val="oldStyle"/><w14:numSpacing w14:val="tabular"/><w14:stylisticSets><w14:styleSet w14:id="2"/><w14:styleSet w14:id="0"/><w14:styleSet w14:id="21"/><w14:styleSet w14:id="5" w14:val="0"/><w14:styleSet w14:id="20" w14:val="1"/></w14:stylisticSets><w14:cntxtAlts/></w:rPr><w:t>2026</w:t></w:r>
+          <w:r><w:rPr><w14:numForm w14:val="sideways"/><w14:cntxtAlts w14:val="0"/></w:rPr><w:t>x</w:t></w:r>
+        </w:p>
+    "#;
+    let doc = warkah_docx::read(&docx(body, "")).unwrap();
+    let p = doc.body.iter().find_map(|b| b.as_para()).unwrap();
+    let r = &p.runs[0].props;
+    assert_eq!(r.num_form, Some(warkah_doc::props::NumForm::OldStyle));
+    assert_eq!(r.num_spacing, Some(warkah_doc::props::NumSpacing::Tabular));
+    assert_eq!(r.stylistic_sets, Some((1 << 1) | (1 << 19)), "sets 2 and 20 only");
+    assert_eq!(r.contextual_alternates, Some(true));
+    let r = &p.runs[1].props;
+    assert_eq!(r.num_form, None, "a value [MS-DOCX] doesn't define is ignored");
+    assert_eq!(r.contextual_alternates, Some(false));
+    let xml = part(&warkah_docx::write(&doc).unwrap(), "word/document.xml");
+    assert!(
+        xml.contains(r#"<w14:ligatures w14:val="standard"/><w14:numForm w14:val="oldStyle"/><w14:numSpacing w14:val="tabular"/><w14:stylisticSets><w14:styleSet w14:id="2"/><w14:styleSet w14:id="20"/></w14:stylisticSets><w14:cntxtAlts w14:val="1"/>"#),
+        "{xml}"
+    );
+}

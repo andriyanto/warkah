@@ -43,6 +43,31 @@ pub(crate) fn ligature_features(l: warkah_doc::props::Ligatures) -> [warkah_font
     [f(b"liga", l.standard), f(b"clig", l.contextual), f(b"hlig", l.historical), f(b"dlig", l.discretional)]
 }
 
+/// The OpenType features a run's number forms, number spacing, stylistic sets and contextual
+/// alternates turn on or off, after its kerning and ligatures. Nothing for what it leaves to
+/// the font. `calt`: whether its contextual alternates setting applies to this text.
+pub(crate) fn opentype_features(rc: &warkah_doc::resolve::ResolvedChar, calt: bool, out: &mut Vec<warkah_fonts::Feature>) {
+    use warkah_doc::props::{NumForm, NumSpacing};
+    let on = |tag: &[u8; 4]| warkah_fonts::feature_value(tag, 1);
+    match rc.num_form {
+        Some(NumForm::Lining) => out.push(on(b"lnum")),
+        Some(NumForm::OldStyle) => out.push(on(b"onum")),
+        _ => {}
+    }
+    match rc.num_spacing {
+        Some(NumSpacing::Proportional) => out.push(on(b"pnum")),
+        Some(NumSpacing::Tabular) => out.push(on(b"tnum")),
+        _ => {}
+    }
+    for n in warkah_doc::props::stylistic_sets(rc.stylistic_sets) {
+        let tag = [b's', b's', b'0' + n / 10, b'0' + n % 10];
+        out.push(on(&tag));
+    }
+    if let Some(c) = rc.contextual_alternates.filter(|_| calt) {
+        out.push(warkah_fonts::feature_value(b"calt", u32::from(c)));
+    }
+}
+
 /// A Khmer letter, sign or digit (U+1780–U+17FF, Khmer Symbols U+19E0–U+19FF).
 pub(super) fn is_khmer(c: char) -> bool {
     matches!(u32::from(c), 0x1780..=0x17FF | 0x19E0..=0x19FF)

@@ -17,6 +17,7 @@ mod missing_glyphs;
 mod nbsp;
 mod nested_cant_split;
 mod numeral;
+mod opentype;
 mod pages;
 mod resume;
 mod styleref;
