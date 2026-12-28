@@ -843,7 +843,7 @@ fn goto(s: &mut Session, v: &Value) -> CmdResult {
 /// text but show nothing (a bookmark's ends, a comment's anchor) and objects are passed over: a
 /// heading the table of contents points at starts with a bookmark, whose place has no
 /// formatting, and read there the painter picked up nothing. `None` when there is no text.
-fn painter_source(para: &warkah_doc::para::Paragraph, from: usize, to: usize) -> Option<usize> {
+pub(crate) fn painter_source(para: &warkah_doc::para::Paragraph, from: usize, to: usize) -> Option<usize> {
     let obj = warkah_doc::para::OBJ;
     let text = |range: std::ops::Range<usize>| para.text.get(range.clone()).map(|t| (range.start, t));
     if from < to {
