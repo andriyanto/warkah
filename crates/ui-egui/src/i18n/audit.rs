@@ -150,6 +150,8 @@ impl<'a> Exempt<'a> {
         names.extend(app.session.doc.styles.styles.iter().map(|s| s.name.clone()));
         // Fonts a document asks for, installed or not (Aptos is drawn with a substitute).
         names.extend([warkah_doc::styles::BODY_FONT, warkah_doc::styles::HEADING_FONT].map(str::to_string));
+        // The Font list's theme fonts, by Word's names (font names, like the families).
+        names.extend([crate::dialogs::font_dialog::BODY, crate::dialogs::font_dialog::HEADINGS].map(str::to_string));
         // File › New › Problem sheets: each sheet is named by its file, as its author named it.
         names.extend(warkah_engine::cmd::sheet_templates::names().into_iter().map(str::to_string));
         // The selected SmartArt graphic's items (the Text Pane): document content.

@@ -3011,36 +3011,6 @@ fn a_style_that_updates_automatically_round_trips() {
     assert!(back.styles.get("Normal").is_some_and(|st| !st.auto_update));
 }
 
-/// New documents are in Arial (body and headings), saved as the theme's fonts; a file with no
-/// theme of its own keeps Word's (Aptos), as before new documents moved to Arial.
-#[test]
-fn new_documents_are_in_arial_and_files_without_a_theme_keep_aptos() {
-    let doc = Document::new();
-    let normal = doc.styles.resolve_char(Some("Normal"), &CharProps::default());
-    let heading = doc.styles.resolve_char(Some("Heading1"), &CharProps::default());
-    assert_eq!((normal.font.as_str(), heading.font.as_str()), ("Arial", "Arial"));
-    let back = rt(&doc);
-    assert_eq!((back.settings.minor_font.as_str(), back.settings.major_font.as_str()), ("Arial", "Arial"));
-    // The same document's parts with its theme taken out.
-    let bytes = warkah_docx::write(&doc).expect("write");
-    let mut z = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).expect("zip");
-    let mut out = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
-    for i in 0..z.len() {
-        let mut f = z.by_index(i).expect("entry");
-        let name = f.name().expect("name").to_string();
-        if name.contains("theme") {
-            continue;
-        }
-        let mut data = Vec::new();
-        std::io::Read::read_to_end(&mut f, &mut data).expect("read");
-        out.start_file(name, zip::write::SimpleFileOptions::default()).expect("start");
-        std::io::Write::write_all(&mut out, &data).expect("write");
-    }
-    let themeless = out.finish().expect("finish").into_inner();
-    let read = warkah_docx::read(&themeless).expect("read");
-    assert_eq!((read.settings.minor_font.as_str(), read.settings.major_font.as_str()), ("Aptos", "Aptos Display"));
-}
-
 /// Theme fonts (+Body, +Headings) stay references: written as `w:asciiTheme`/`w:hAnsiTheme`
 /// beside the font they are now, read back as references, and a font named without a theme
 /// isn't one. A new document's Normal is +Body and its Heading 1 +Headings, as in Word.
@@ -3075,4 +3045,34 @@ fn theme_fonts_round_trip() {
     assert_eq!(rc(0).and_then(|r| r.font_theme), Some(ThemeFont::Minor), "Normal text is +Body");
     assert_eq!(rc(1).and_then(|r| r.font_theme), Some(ThemeFont::Major), "Heading 1 is +Headings");
     assert_eq!(rc(2).map(|r| (r.font, r.font_theme)), Some(("Georgia".to_string(), None)), "Georgia isn't a theme font");
+}
+
+/// New documents are in Arial (body and headings), saved as the theme's fonts; a file with no
+/// theme of its own keeps Word's (Aptos), as before new documents moved to Arial.
+#[test]
+fn new_documents_are_in_arial_and_files_without_a_theme_keep_aptos() {
+    let doc = Document::new();
+    let normal = doc.styles.resolve_char(Some("Normal"), &CharProps::default());
+    let heading = doc.styles.resolve_char(Some("Heading1"), &CharProps::default());
+    assert_eq!((normal.font.as_str(), heading.font.as_str()), ("Arial", "Arial"));
+    let back = rt(&doc);
+    assert_eq!((back.settings.minor_font.as_str(), back.settings.major_font.as_str()), ("Arial", "Arial"));
+    // The same document's parts with its theme taken out.
+    let bytes = warkah_docx::write(&doc).expect("write");
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).expect("zip");
+    let mut out = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    for i in 0..z.len() {
+        let mut f = z.by_index(i).expect("entry");
+        let name = f.name().expect("name").to_string();
+        if name.contains("theme") {
+            continue;
+        }
+        let mut data = Vec::new();
+        std::io::Read::read_to_end(&mut f, &mut data).expect("read");
+        out.start_file(name, zip::write::SimpleFileOptions::default()).expect("start");
+        std::io::Write::write_all(&mut out, &data).expect("write");
+    }
+    let themeless = out.finish().expect("finish").into_inner();
+    let read = warkah_docx::read(&themeless).expect("read");
+    assert_eq!((read.settings.minor_font.as_str(), read.settings.major_font.as_str()), ("Aptos", "Aptos Display"));
 }

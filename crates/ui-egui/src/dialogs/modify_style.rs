@@ -23,7 +23,7 @@ use super::chrome::buttons;
 use super::{Dialog, Tokens, WordApp, semibold};
 use crate::dialogs_para::LineForm;
 
-mod pages;
+pub(crate) mod pages;
 mod preview;
 #[cfg(test)]
 mod tests;
@@ -273,6 +273,11 @@ impl StyleForm {
         }
         parts.join(" · ")
     }
+}
+
+/// Points without a needless `.0` (the Font dialog's sizes too).
+pub(crate) fn trim_points(v: f32) -> String {
+    trim(v)
 }
 
 /// Points without a needless `.0`.

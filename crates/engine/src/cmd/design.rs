@@ -94,13 +94,16 @@ pub fn specs() -> Vec<CommandSpec> {
 }
 
 fn set_fonts(s: &mut Session, heading: &str, body: &str) {
+    let old_body = std::mem::take(&mut s.doc.settings.minor_font);
     s.doc.settings.major_font = heading.into();
     s.doc.settings.minor_font = body.into();
     // Text in +Body or +Headings follows the new fonts, wherever it is. Styles that name a
     // font of their own (from a file that doesn't use the theme's) are guessed at, as before.
     s.doc.refresh_theme_fonts();
     let sheet = Arc::make_mut(&mut s.doc.styles);
-    if sheet.default_chr.font_theme.is_none() {
+    // Default text named by the theme's old body font (a file that doesn't refer to the theme)
+    // takes the new one; a font named of its own (Font › Set As Default) stays.
+    if sheet.default_chr.font_theme.is_none() && sheet.default_chr.font.as_deref().is_none_or(|f| f == old_body) {
         sheet.default_chr.font = Some(body.into());
     }
     for st in sheet.styles.iter_mut().filter(|st| st.chr.font_theme.is_none()) {

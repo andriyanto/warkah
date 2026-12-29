@@ -259,6 +259,12 @@ fn apply_to(s: &mut Session, target: fn(&Session) -> Option<(Pos, Pos)>, f: &dyn
     sel_result(s)
 }
 
+/// The formatting of the selection's first character as it resolves (the caret's, with nothing
+/// selected): what the Font dialog's fields show.
+pub fn resolved_first(s: &Session) -> Option<ResolvedChar> {
+    resolved(s).into_iter().next()
+}
+
 /// Resolved target formatting, sampled up to a paragraph/column-row boundary after 10,000 runs.
 /// Empty targets use pending caret formatting or the selected text box paragraph mark.
 fn resolved(s: &Session) -> Vec<ResolvedChar> {
@@ -864,7 +870,7 @@ fn char_style(s: &mut Session, v: &Value) -> CmdResult {
 }
 
 /// The theme font Font's `+Body` or `+Headings` names (any letter case).
-fn theme_font_named(name: &str) -> Option<warkah_doc::props::ThemeFont> {
+pub(crate) fn theme_font_named(name: &str) -> Option<warkah_doc::props::ThemeFont> {
     match name.trim().to_ascii_lowercase().as_str() {
         "+body" => Some(warkah_doc::props::ThemeFont::Minor),
         "+headings" => Some(warkah_doc::props::ThemeFont::Major),

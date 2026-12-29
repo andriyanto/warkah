@@ -29,14 +29,14 @@ pub(super) fn page(app: &mut WordApp, ui: &mut Ui, form: &mut StyleForm) {
 }
 
 /// A group's heading.
-fn heading(ui: &mut Ui, text: &str) {
+pub(crate) fn heading(ui: &mut Ui, text: &str) {
     ui.add_space(6.0);
     let t = Tokens::get(ui.ctx());
     ui.label(egui::RichText::new(text.to_uppercase()).font(semibold(11.0)).color(t.accent_text));
 }
 
 /// A two-column grid of label and field.
-fn grid(ui: &mut Ui, id: &str, add: impl FnOnce(&mut Ui)) {
+pub(crate) fn grid(ui: &mut Ui, id: &str, add: impl FnOnce(&mut Ui)) {
     egui::Grid::new(("modify_style_grid", id)).num_columns(2).spacing([12.0, 5.0]).min_col_width(120.0).show(ui, add);
 }
 
@@ -58,7 +58,7 @@ fn icon_toggle(ui: &mut Ui, icon: &str, on: bool, tip: &str) -> bool {
 }
 
 /// A points box (`pt`).
-fn points(ui: &mut Ui, value: f32, range: std::ops::RangeInclusive<f32>, label: &egui::Response) -> Option<f32> {
+pub(crate) fn points(ui: &mut Ui, value: f32, range: std::ops::RangeInclusive<f32>, label: &egui::Response) -> Option<f32> {
     let mut v = value;
     let r = ui.add(egui::DragValue::new(&mut v).speed(0.5).range(range).max_decimals(2).suffix(format!(" {}", tl!("pt")))).labelled_by(label.id);
     (r.changed() && v.is_finite()).then_some(v)
@@ -74,7 +74,7 @@ fn length(ui: &mut Ui, value: f32, label: &egui::Response) -> Option<f32> {
 }
 
 /// A drop-down over `items`, named `name` for screen readers; the item picked, if another.
-fn combo<T: PartialEq + Copy>(ui: &mut Ui, id: &str, width: f32, value: T, items: &[(T, &str)], name: &str) -> Option<T> {
+pub(crate) fn combo<T: PartialEq + Copy>(ui: &mut Ui, id: &str, width: f32, value: T, items: &[(T, &str)], name: &str) -> Option<T> {
     let mut picked = None;
     let shown = items.iter().find(|(v, _)| *v == value).map(|(_, n)| tl!(n)).unwrap_or("");
     let r = craft_ui::ComboBox::from_id_salt(("modify_style", id)).selected_text(shown).width(width).show_ui(ui, |ui| {
@@ -246,9 +246,9 @@ fn color_button(ui: &mut Ui, color: TextColor, tip: &str) -> bool {
 // ---------------------------------------------------------------------------------------------
 // Fonts
 
-const SIZES: [f32; 14] = [8.0, 9.0, 10.0, 11.0, 12.0, 14.0, 16.0, 18.0, 20.0, 24.0, 28.0, 36.0, 48.0, 72.0];
+pub(crate) const SIZES: [f32; 14] = [8.0, 9.0, 10.0, 11.0, 12.0, 14.0, 16.0, 18.0, 20.0, 24.0, 28.0, 36.0, 48.0, 72.0];
 
-const UNDERLINES: [(Underline, &str); 11] = [
+pub(crate) const UNDERLINES: [(Underline, &str); 11] = [
     (Underline::None, "(none)"),
     (Underline::Single, "Single"),
     (Underline::Words, "Words only"),
@@ -732,7 +732,7 @@ const H_ANCHORS: [(&str, &str); 3] = [("text", "Column"), ("margin", "Margin"), 
 const V_ANCHORS: [(&str, &str); 3] = [("text", "Paragraph"), ("margin", "Margin"), ("page", "Page")];
 
 /// A combo over string values.
-fn str_combo(ui: &mut Ui, id: &str, value: &str, items: &[(&str, &str)], name: &str) -> Option<String> {
+pub(crate) fn str_combo(ui: &mut Ui, id: &str, value: &str, items: &[(&str, &str)], name: &str) -> Option<String> {
     let mut picked = None;
     let shown = items.iter().find(|(v, _)| *v == value).map(|(_, n)| tl!(n)).unwrap_or(value);
     let r = craft_ui::ComboBox::from_id_salt(("modify_style", id)).selected_text(shown).width(100.0).show_ui(ui, |ui| {
@@ -1093,6 +1093,12 @@ const REFLECTIONS: [(u8, &str); 4] = [(0, "No reflection"), (1, "Tight"), (2, "H
 
 fn effects(app: &mut WordApp, ui: &mut Ui, form: &mut StyleForm) {
     let (_, rc) = form.resolve(&app.session.doc);
+    text_effects(app, ui, &rc, &mut form.chr);
+}
+
+/// The Text Effect page's fields for text resolving to `rc`, writing what is changed into
+/// `chr` (the Font dialog's Text Effects page too).
+pub(crate) fn text_effects(app: &mut WordApp, ui: &mut Ui, rc: &warkah_doc::resolve::ResolvedChar, chr: &mut warkah_doc::CharProps) {
     let theme = app.session.doc.settings.theme_colors.clone();
     let before: TextEffects = rc.text_effects.as_deref().cloned().unwrap_or_default();
     let mut te = before.clone();
@@ -1203,7 +1209,7 @@ fn effects(app: &mut WordApp, ui: &mut Ui, form: &mut StyleForm) {
     }
     if te != before {
         let empty = te.fill.is_none() && te.outline.is_none() && te.shadow.is_none() && te.glow.is_none() && te.reflection.is_none();
-        form.chr.text_effects = (!empty).then(|| Box::new(te));
+        chr.text_effects = (!empty).then(|| Box::new(te));
     }
 }
 
