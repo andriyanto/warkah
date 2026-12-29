@@ -34,6 +34,11 @@
   dan lebih dari 80 bentuk dengan gagang untuk mengubah proporsinya; konektor yang menempel ke
   bentuk, berbelok menghindari bentuk lain, dan bisa diberi label; banyak gambar bisa dipilih,
   digeser, diratakan, diubah ukurannya, dan diputar bersama.
+- **Canvas.** Kertas milimeter di dalam dokumen untuk sketsa teknik: simbol teknik sipil (tumpuan,
+  balok, beban, penampang, saluran) dan kelistrikan, garis dimensi, label, dan keterangan gambar
+  bernomor. Lihat [Canvas dan Formula](#canvas-dan-formula).
+- **Formula.** Rumus yang dihitung di dalam dokumen, seperti lembar kerja hitung: definisikan
+  variabel, tulis rumusnya, dan hasilnya ikut berubah saat angkanya diganti.
 - **Referensi.** Daftar isi, catatan kaki dan akhir, sitasi dan daftar pustaka (APA, MLA,
   Chicago, IEEE), keterangan gambar, rujukan silang, indeks.
 - **Tinjauan.** Ejaan dan tata bahasa, tesaurus, jumlah kata, komentar, lacak perubahan,
@@ -52,6 +57,25 @@
 
 Gambaran jujur per bidang, termasuk yang belum ada, ada di [ROADMAP.md](ROADMAP.md) dan
 [daftar fitur](docs/parity-checklist.md).
+
+## Canvas dan Formula
+
+**Insert › Canvas** menaruh kertas milimeter selebar teks, dengan keterangan gambar bernomor di
+bawahnya. Simbol dipasang dari tab **Canvas** dan menempel ke titik-titik kisi; kertasnya hanya
+tampak di layar, tidak ikut tercetak.
+
+<p align="center">
+  <img src="docs/images/canvas.png" alt="Warkah dengan tab Canvas terbuka: di halaman ada kertas milimeter berisi sketsa balok di atas tumpuan sendi A dan rol B, beban merata q = 12 kN/m, dan garis dimensi L = 6 m, dengan keterangan Gambar 1." width="100%">
+</p>
+
+**Insert › Formula** membuat blok rumus yang dihitung: `L := 6` mendefinisikan, `M := q·L²/8 =`
+menghitung dan menampilkan hasilnya. Semua blok dalam satu dokumen saling terhubung dari atas ke
+bawah, dan panel **Formula** menampilkan daftar blok serta variabelnya. Di Microsoft Word blok itu
+tampil sebagai persamaan biasa dengan hasil terakhirnya.
+
+<p align="center">
+  <img src="docs/images/formula.png" alt="Warkah dengan dua blok Formula di halaman: bentang, beban, dan ukuran penampang balok didefinisikan, lalu momen 54, gaya geser 36, modulus penampang, dan tegangan lentur dihitung. Panel Formula di kanan mendaftar kedua blok." width="100%">
+</p>
 
 ## Notulen dari rekaman
 
@@ -240,6 +264,8 @@ Kode Warkah terbuka, jadi siapa pun bisa membuat salinan yang diubah. Yang resmi
 - **Dukungan sukarela:** hanya lewat kode QRIS a.n. **DeveloperWarkah** yang tampil di
   **Help ▸ Dukungan**. Aplikasi pembayaran menampilkan nama penerima sebelum Anda membayar: bila
   namanya lain, batalkan.
+
+  <img src="docs/images/dukungan.png" alt="Jendela About Warkah pada tab Dukungan: kode QRIS a.n. DeveloperWarkah, keterangan bahwa 40% dukungan disisihkan untuk pendidikan, tautan Laporan dukungan, dan nomor WhatsApp untuk saran." width="100%">
 - **Saran dan masukan:** WhatsApp `085110534589`.
 - **Laporan dukungan:** [docs/laporan-dukungan.md](docs/laporan-dukungan.md).
 
