@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/warkah.png" alt="Warkah di Windows dengan tab Home terbuka di atas laporan berbahasa Indonesia yang memuat daftar isi. Panel AI Agent di kanan menampilkan perintah yang diizinkan dan jawaban agen." width="100%">
+  <img src="docs/images/warkah.png" alt="Jendela Warkah berwarna hijau sage dengan tab Home terbuka di atas laporan kegiatan berbahasa Indonesia: judul, ringkasan, tabel capaian, dan daftar tindak lanjut." width="100%">
 </p>
 
 > **Rilis Warkah ada di [andriyanto/warkah-release](https://github.com/andriyanto/warkah-release/releases).**
@@ -34,11 +34,21 @@
   dan lebih dari 80 bentuk dengan gagang untuk mengubah proporsinya; konektor yang menempel ke
   bentuk, berbelok menghindari bentuk lain, dan bisa diberi label; banyak gambar bisa dipilih,
   digeser, diratakan, diubah ukurannya, dan diputar bersama.
+- **Canvas.** Kertas milimeter di dalam dokumen untuk sketsa teknik: simbol teknik sipil (tumpuan,
+  balok, beban, penampang, saluran) dan kelistrikan, garis dimensi, label, dan keterangan gambar
+  bernomor. Lihat [Canvas dan Formula](#canvas-dan-formula).
+- **Formula.** Rumus yang dihitung di dalam dokumen, seperti lembar kerja hitung: definisikan
+  variabel, tulis rumusnya, dan hasilnya ikut berubah saat angkanya diganti.
 - **Referensi.** Daftar isi, catatan kaki dan akhir, sitasi dan daftar pustaka (APA, MLA,
   Chicago, IEEE), keterangan gambar, rujukan silang, indeks.
 - **Tinjauan.** Ejaan dan tata bahasa, tesaurus, jumlah kata, komentar, lacak perubahan,
   bandingkan dokumen, batasi penyuntingan, pemeriksa aksesibilitas.
 - **Surat massal.** Mail merge dari CSV, amplop, dan label.
+- **Notulen dari rekaman.** Rekaman rapat (WAV, MP3, M4A, FLAC, OGG, atau direkam langsung dari
+  mikrofon) ditranskripsikan di komputer Anda, lalu disusun menjadi rangkuman atau draf notulen
+  di halaman dokumen. Bisa sepenuhnya luring. Lihat [Notulen dari rekaman](#notulen-dari-rekaman).
+- **Sampul.** Halaman sampul dari templat (**Insert › Cover Page**), bisa diganti dan diekspor
+  sebagai templat sendiri; klik ganda di bagian kosong sampul untuk mengetik di titik itu.
 - **Tampilan.** Print layout, web layout, draft, mode baca, zoom, panel Navigation, mode gelap.
   Antarmuka tersedia dalam bahasa Inggris dan puluhan bahasa lain; secara bawaan mengikuti bahasa
   sistem.
@@ -47,6 +57,69 @@
 
 Gambaran jujur per bidang, termasuk yang belum ada, ada di [ROADMAP.md](ROADMAP.md) dan
 [daftar fitur](docs/parity-checklist.md).
+
+## Canvas dan Formula
+
+**Insert › Canvas** menaruh kertas milimeter selebar teks, dengan keterangan gambar bernomor di
+bawahnya. Simbol dipasang dari tab **Canvas** dan menempel ke titik-titik kisi; kertasnya hanya
+tampak di layar, tidak ikut tercetak.
+
+<p align="center">
+  <img src="docs/images/canvas.png" alt="Warkah dengan tab Canvas terbuka: di halaman ada kertas milimeter berisi sketsa balok di atas tumpuan sendi A dan rol B, beban merata q = 12 kN/m, dan garis dimensi L = 6 m, dengan keterangan Gambar 1." width="100%">
+</p>
+
+**Insert › Formula** membuat blok rumus yang dihitung: `L := 6` mendefinisikan, `M := q·L²/8 =`
+menghitung dan menampilkan hasilnya. Semua blok dalam satu dokumen saling terhubung dari atas ke
+bawah, dan panel **Formula** menampilkan daftar blok serta variabelnya. Di Microsoft Word blok itu
+tampil sebagai persamaan biasa dengan hasil terakhirnya.
+
+<p align="center">
+  <img src="docs/images/formula.png" alt="Warkah dengan dua blok Formula di halaman: bentang, beban, dan ukuran penampang balok didefinisikan, lalu momen 54, gaya geser 36, modulus penampang, dan tegangan lentur dihitung. Panel Formula di kanan mendaftar kedua blok." width="100%">
+</p>
+
+## Notulen dari rekaman
+
+Ada dua jalan, keduanya di tab **AI Agent**. Hasilnya selalu berupa **draf**: periksa nama, angka,
+dan tugas dengan rekamannya sebelum dipakai.
+
+| | **Notulen Offline** (tombol di ribbon) | **Transcribe Audio** (di panel AI Agent) |
+|---|---|---|
+| Transkripsi | Model SEA-LION v4.5 di komputer Anda | Model Whisper di komputer Anda |
+| Rangkuman dan notulen | Model yang sama, di komputer Anda | Claude, lewat akun Anda (**Summary with Claude**, **Minutes with Claude**) |
+| Yang dikirim ke internet | Tidak ada | Transkripnya, saat Anda menekan tombol Claude. Rekamannya tidak |
+| Yang diunduh sekali | Mesin Ollama (sekitar 1,8 GB di Windows x64, 0,5 GB di ARM64) dan model 4,8 GB | Model Whisper yang dipilih |
+| Perlu akun | Tidak | Hanya untuk tombol Claude |
+
+<p align="center">
+  <img src="docs/images/notulen-offline.png" alt="Dialog Notulen Offline di Warkah: menu samping Upload Audio, Recording, Glossary, dan Engine and Model; di halaman Upload Audio tampak rekaman yang dipilih, pemimpin rapat, transkrip dengan penanda waktu dan angka yang ditandai, serta tombol Create Summary dan Create Minutes." width="100%">
+</p>
+
+**Notulen Offline** memeriksa dulu apakah mesinnya sudah terpasang. Bila belum, ia menampilkan
+ukuran unduhan, ruang kosong, dan memori, dan baru mengunduh setelah Anda menekan **Install**;
+unduhan yang terputus dilanjutkan dari titik terakhir. Setelah itu:
+
+- **Upload Audio:** pilih rekaman, isi pemimpin rapat dan jenis acara, lalu **Transcribe**.
+  Transkrip terisi bertahap, bisa dikoreksi, dan angka di dalamnya ditandai untuk diperiksa.
+  **Create Summary** dan **Create Minutes** menulis drafnya ke dokumen; transkripnya sendiri bisa
+  disisipkan atau diekspor ke .docx dan PDF.
+- **Recording:** merekam dari mikrofon (saat ini di Windows). Rekaman disimpan sebagai WAV di
+  `Warkah\Rekaman` di folder pengguna Anda (di luar Documents, supaya tidak ikut tersinkron ke
+  awan tanpa diminta); foldernya bisa diganti dan dibuka dari halaman itu, dan rekaman yang ada
+  tampil dalam daftar. Pastikan peserta rapat tahu bahwa rapat direkam.
+- **Glossary:** daftar ejaan salah dengar dan penggantinya (nama orang, nama aplikasi, istilah
+  kantor), dipakai sebelum transkrip ditampilkan dan dirangkum.
+- **Engine and Model:** keadaan mesin dan model, **Update**, dan **Remove from This Computer**.
+
+Mesin dan modelnya adalah versi yang diuji bersama rilis Warkah itu dan diperiksa sidik jarinya
+saat dipasang. Keduanya tidak pernah diperbarui sendiri: rilis Warkah berikutnya bisa membawa versi
+baru, dan Anda yang menekan **Update**. Mesin hanya berjalan selama ada pekerjaan, dan hanya
+menjawab di komputer yang sama. Notulen Offline dipasang oleh Warkah di Windows; di macOS dan Linux
+pemasangan otomatisnya belum ada.
+
+Mesinnya adalah [Ollama](https://github.com/ollama/ollama) (MIT), diunduh dari halaman rilisnya
+apa adanya; modelnya [SEA-LION v4.5](https://huggingface.co/aisingapore) dari AI Singapore (MIT),
+dibangun di atas Gemma 4 dari Google (Apache 2.0). Keduanya tidak disertakan di pemasang Warkah.
+Komputer tanpa kartu grafis NVIDIA tetap bisa memakainya; prosesnya berjalan di prosesor.
 
 ## Cara Warkah memperlakukan berkas Anda
 
@@ -60,7 +133,10 @@ Gambaran jujur per bidang, termasuk yang belum ada, ada di [ROADMAP.md](ROADMAP.
 ## Privasi
 
 Warkah tidak punya akun, telemetri, analitik, atau laporan crash. Dokumen dan berkas log tetap di
-komputer Anda, kecuali yang Anda minta dikerjakan oleh **AI Agent** (lihat di bawah).
+komputer Anda, kecuali yang Anda minta dikerjakan oleh **AI Agent** (lihat di bawah). Rekaman
+rapat, transkrip, dan notulen dari **Notulen Offline** diproses di komputer Anda dan tidak dikirim
+ke mana pun; transkrip hanya dikirim bila Anda sendiri menekan **Summary with Claude** atau
+**Minutes with Claude** di panel AI Agent.
 
 Aplikasi hanya terhubung ke jaringan dalam keadaan berikut:
 
@@ -75,7 +151,8 @@ Aplikasi hanya terhubung ke jaringan dalam keadaan berikut:
 | Saat menekan **Install** atau **Update** di **AI Agent ▸ Notulen Offline** | GitHub (`github.com`, berkas rilis Ollama) dan pustaka model Ollama (`registry.ollama.ai`) | Permintaan unduhan mesin dan modelnya. Setelah terpasang, mesin hanya menjawab di komputer ini (`127.0.0.1`): rekaman, transkrip dan notulen tidak dikirim ke mana pun. |
 | Saat mengeklik tautan di dokumen atau di Help | Peramban membuka alamatnya | Yang dikirim peramban Anda. |
 
-Integrasi Zotero hanya berbicara dengan aplikasi Zotero di komputer yang sama (`127.0.0.1`), Read
+Integrasi Zotero hanya berbicara dengan aplikasi Zotero di komputer yang sama (`127.0.0.1`), mesin
+Notulen Offline hanya menjawab di komputer yang sama dan berhenti saat pekerjaannya selesai, Read
 Aloud memakai program suara di komputer yang sama, dan kanal kontrol serta server MCP hanya
 berjalan bila Anda menjalankannya sendiri atau memakai AI Agent, dan hanya di komputer yang sama.
 Pengelola repo ini tidak menerima data apa pun dari aplikasi.
@@ -109,7 +186,10 @@ Installer Windows memasang Warkah ke folder `Produktivitas\Warkah`:
 
 Pemasang Warkah menggantikan WordKu yang terpasang, dan pengaturan WordKu ikut dibawa saat Warkah
 pertama kali dijalankan. Pengaturan dan log Warkah ada di `%APPDATA%\Warkah` (Windows),
-`~/Library/Application Support/Warkah` (macOS), atau `~/.config/warkah` (Linux).
+`~/Library/Application Support/Warkah` (macOS), atau `~/.config/warkah` (Linux). Model suara dan
+mesin Notulen Offline, yang diunduh hanya bila Anda memintanya, ada di `%LOCALAPPDATA%\Warkah`
+(folder `models` dan `offline`) dan tidak ikut terhapus saat Warkah dilepas: hapus lewat
+**Notulen Offline › Engine and Model › Remove from This Computer**, atau hapus foldernya.
 
 Berkas rilis repo ini **belum ditandatangani (code signing)**, jadi Windows SmartScreen dan macOS
 Gatekeeper akan memberi peringatan saat pertama dibuka. Periksa unduhan dengan `SHA256SUMS.txt`.
@@ -184,6 +264,8 @@ Kode Warkah terbuka, jadi siapa pun bisa membuat salinan yang diubah. Yang resmi
 - **Dukungan sukarela:** hanya lewat kode QRIS a.n. **DeveloperWarkah** yang tampil di
   **Help ▸ Dukungan**. Aplikasi pembayaran menampilkan nama penerima sebelum Anda membayar: bila
   namanya lain, batalkan.
+
+  <img src="docs/images/dukungan.png" alt="Jendela About Warkah pada tab Dukungan: kode QRIS a.n. DeveloperWarkah, keterangan bahwa 40% dukungan disisihkan untuk pendidikan, tautan Laporan dukungan, dan nomor WhatsApp untuk saran." width="100%">
 - **Saran dan masukan:** WhatsApp `085110534589`.
 - **Laporan dukungan:** [docs/laporan-dukungan.md](docs/laporan-dukungan.md).
 
