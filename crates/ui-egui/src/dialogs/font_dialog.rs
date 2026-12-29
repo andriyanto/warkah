@@ -592,56 +592,32 @@ pub(super) struct Look {
 }
 
 impl Look {
+    /// From the theme's tokens alone (§151): a theme changes these dialogs with the rest.
     pub(super) fn of(ui: &Ui) -> Look {
         let t = Tokens::get(ui.ctx());
-        let rgb = egui::Color32::from_rgb;
-        if t.dark {
-            return Look {
-                nav: t.nav,
-                nav_on: egui::Color32::from_black_alpha(90),
-                nav_sub: egui::Color32::from_white_alpha(200),
-                text: t.text,
-                label: t.text,
-                dim: t.text_dim,
-                faint: t.text_disabled,
-                head: t.accent_text,
-                field: t.input,
-                field_border: t.input_border,
-                tile_border: t.border_strong,
-                tile_on: t.checked,
-                accent: t.accent,
-                preview_bg: t.panel,
-                card: crate::previews::preview_tint(&t, false),
-                rule: t.border,
-                light_rule: t.border,
-                bar: t.border_strong,
-                bottom: t.panel,
-                menu_border: t.border_strong,
-                menu_on: t.hover,
-            };
-        }
         Look {
-            nav: crate::theme::APP_COLOR,
-            nav_on: crate::theme::APP_INK,
-            nav_sub: rgb(0xE3, 0xEB, 0xDF),
-            text: rgb(0x24, 0x24, 0x24),
-            label: rgb(0x42, 0x42, 0x42),
-            dim: rgb(0x61, 0x61, 0x61),
-            faint: rgb(0x75, 0x75, 0x75),
-            head: rgb(0x4A, 0x62, 0x48),
-            field: egui::Color32::WHITE,
-            field_border: rgb(0xB5, 0xB5, 0xB5),
-            tile_border: rgb(0xD0, 0xD0, 0xD0),
-            tile_on: rgb(0xE0, 0xE8, 0xDB),
-            accent: crate::theme::APP_COLOR,
-            preview_bg: rgb(0xEE, 0xF1, 0xEC),
-            card: egui::Color32::WHITE,
-            rule: rgb(0xE1, 0xE1, 0xE1),
-            light_rule: rgb(0xEE, 0xEE, 0xEE),
-            bar: rgb(0xDA, 0xDA, 0xDA),
-            bottom: rgb(0xFA, 0xFA, 0xFA),
-            menu_border: rgb(0xC8, 0xC8, 0xC8),
-            menu_on: rgb(0xF2, 0xF5, 0xEF),
+            nav: t.nav,
+            nav_on: t.nav_selected,
+            nav_sub: t.nav_dim,
+            text: t.text,
+            label: t.label,
+            dim: t.text_dim,
+            faint: t.text_faint,
+            head: t.heading,
+            field: t.input,
+            field_border: t.field_border,
+            tile_border: t.tile_border,
+            tile_on: t.checked,
+            accent: t.accent,
+            preview_bg: t.preview_bg,
+            // The page a preview is drawn on: white, dimmed with the dark theme.
+            card: if t.dark { crate::previews::preview_tint(&t, false) } else { t.input },
+            rule: t.border,
+            light_rule: t.rule_light,
+            bar: t.placeholder,
+            bottom: t.panel,
+            menu_border: t.border_strong,
+            menu_on: t.menu_hover,
         }
     }
 }
