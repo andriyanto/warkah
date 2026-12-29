@@ -2940,6 +2940,20 @@ a frame that is drawn, not the window's first, unseen one.
 
 Test: `modify_style::tests::the_fonts_page_is_the_font_dialogs`.
 
+## 144. Support by QRIS alone; suggestions by WhatsApp (29 December 2026)
+
+At the owner's request Warkah no longer asks for support by GoPay or DANA. About › Dukungan
+(`crates/ui-egui/src/support.rs`), the Windows installer's last page
+(`packaging/windows/warkah.wxs`), the README and `docs/laporan-dukungan.md` keep the QRIS code
+a.n. DeveloperWarkah only, and say instead that suggestions and feedback go to WhatsApp
+`085110534589` (`support::FEEDBACK_WHATSAPP`, with a button that copies it in the app). The
+wallets and the name they were in (`WALLETS`, `ACCOUNT_NAME`) are gone; the pinned values in
+`where_a_contribution_goes_is_pinned` are the WhatsApp number and the QRIS code. The Microsoft
+Store's copy still shows no Dukungan page.
+
+The installer page was not built or seen here: its new lines are laid out in dialog units like
+the ones they replace and need a look on Windows.
+
 ## 145. Change Cover; the caret stays in the text (29 December 2026)
 
 The owner saw the caret stuck in the top left corner of a cover page just inserted, and asked

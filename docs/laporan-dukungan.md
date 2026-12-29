@@ -1,15 +1,16 @@
 # Laporan dukungan Warkah
 
-Warkah gratis digunakan. Dukungan bersifat sukarela dan diterima lewat GoPay, DANA, dan kode
-QRIS a.n. DeveloperWarkah, seperti tertulis di **About ▸ Dukungan** dalam aplikasi.
+Warkah gratis digunakan. Dukungan bersifat sukarela dan diterima lewat kode QRIS a.n.
+DeveloperWarkah, seperti tertulis di **About ▸ Dukungan** dalam aplikasi.
 
 ## Alamat dukungan resmi
 
-Hanya ini alamat dukungan Warkah:
+Hanya ini alamat dukungan Warkah: kode QRIS a.n. **DeveloperWarkah**, yang tampil di
+**About ▸ Dukungan** dan di halaman akhir pemasang Windows dari
+[rilis resmi](https://github.com/andriyanto/warkah-release/releases). Sejak 29 Desember 2026
+Warkah tidak lagi menerima dukungan lewat GoPay atau DANA.
 
-- GoPay atau DANA `085110534589` a.n. **Andri Yanto**
-- kode QRIS a.n. **DeveloperWarkah**, yang tampil di **About ▸ Dukungan** dan di halaman akhir
-  pemasang Windows dari [rilis resmi](https://github.com/andriyanto/warkah-release/releases)
+Saran dan masukan dapat disampaikan melalui WhatsApp ke nomor `085110534589`.
 
 Aplikasi pembayaran menampilkan nama penerima sebelum Anda membayar. Bila namanya lain, batalkan:
 itu bukan Warkah.
