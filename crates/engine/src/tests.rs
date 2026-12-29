@@ -7398,7 +7398,7 @@ fn interface_theme_queues_a_front_end_request_and_rejects_junk() {
     // view state and undo stack are untouched.
     let mut s = s();
     let dirty = s.dirty;
-    for value in ["light", "dark", "system"] {
+    for value in ["light", "dark", "system", "teal"] {
         let r = run(&mut s, "view.interfaceTheme", json!({"value": value}));
         assert_eq!(r["value"], value);
         assert_eq!(s.ui_requests.last().unwrap()["interfaceTheme"], value);

@@ -3121,3 +3121,28 @@ person's own, a theme has to reach all of the interface.
 - `interface_colours_are_tokens` counts the colours written out in every other file of the
   interface and fails when one is added. The 49 that remain are not a theme's: samples of the
   white page, shadows and veils, the icons' artwork, and the always-dark screens.
+
+## 152. Muted Teal, a fourth interface theme (30 December 2026)
+
+Stage 2 of the themes roadmap (`docs/theme-roadmap.md`), after the owner's design.
+
+- `theme::Appearance::Teal` (`teal` in `ui.json` and in `ui.theme` / `view.interfaceTheme`;
+  "Muted Teal" in View › Interface Theme and Options › General, after System, Light and Dark).
+  It is a light theme: the system's dark appearance does not change it.
+- `Tokens::teal()`: the Light palette with a muted teal accent (`#457679`), its darker ink,
+  and the window's greys tinted toward it (title bar, ribbon, canvas, panels, borders, hover),
+  a teal selection and window header. The page stays white; reviewers' colours, the Find
+  highlight and the status colours are Light's. A box's outline is a little darker than
+  Light's, to keep 3:1 on the tinted title bar.
+- A light theme's palette is no longer fixed: `theme::apply` keeps the light palette in use
+  and `Tokens::get` reads it, so every part of the interface changes on the next frame, in
+  every window. This is what custom themes will use.
+- What is drawn on a window header had its colours written in `Tokens::on_header` for the
+  sage header; they are the palette's now (`Tokens::header_ink`), with Light's as they were.
+- The theme tests that held of Light and Dark (contrast of text, headers, outlines, the File
+  side bar…) hold of all built-in palettes (`Tokens::builtin`).
+
+Tests: `muted_teal_is_a_light_theme_of_its_own`,
+`muted_teal_is_picked_from_the_interface_theme_menu`.
+
+Not changed: the icons' own artwork keeps its colours (the green tick of Editor, for one).

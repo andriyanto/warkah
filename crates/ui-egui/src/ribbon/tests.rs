@@ -1651,3 +1651,39 @@ fn electrical_symbols_gallery_offers_every_symbol() {
     h.run_steps(2);
     assert_eq!(h.state().canvas.shape_tool.as_ref().map(|t| t.kind.as_str()), Some("symbol:elec.zener"));
 }
+
+/// View › Interface Theme lists Muted Teal after the three themes there were; picked, the whole
+/// window is drawn with the teal palette at once (a picture is kept with
+/// `WARKAH_THEME_SHOTS`), and the setting is saved as `teal`.
+#[test]
+fn muted_teal_is_picked_from_the_interface_theme_menu() {
+    use egui_kittest::kittest::Queryable;
+    let a = WordApp::new(Session::new(warkah_doc::Document::from_text("Laporan pengawasan berkala\nPendahuluan")), crate::Services::default());
+    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1280.0, 800.0)).build_ui_state(
+        |ui, app: &mut WordApp| {
+            let ctx = ui.ctx().clone();
+            app.logic(&ctx);
+            app.ui(ui);
+        },
+        a,
+    );
+    h.state_mut().run("ui.theme", json!({"value": "light"})).unwrap();
+    h.state_mut().run("ui.tab", json!({"tab": "View"})).unwrap();
+    h.run_steps(3);
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Interface Theme").click();
+    h.run_steps(3);
+    let labels = ["Use system setting", "Light", "Dark", "Muted Teal"];
+    let tops: Vec<f32> = labels.iter().map(|l| h.get_by_role_and_label(egui::accesskit::Role::Button, l).rect().top()).collect();
+    assert!(tops.windows(2).all(|w| w[0] < w[1]), "in menu order: {tops:?}");
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Muted Teal").click();
+    h.run_steps(4);
+    assert_eq!(h.state().ui.theme, crate::theme::Appearance::Teal);
+    let (t, teal) = (crate::theme::Tokens::get(&h.ctx), crate::theme::Tokens::teal());
+    assert_eq!((t.accent, t.ribbon, t.dark), (teal.accent, teal.ribbon, false));
+    assert_eq!(serde_json::to_value(h.state().ui.theme).unwrap(), json!("teal"));
+    h.state_mut().run("ui.tab", json!({"tab": "Home"})).unwrap();
+    h.run_steps(3);
+    if let Ok(dir) = std::env::var("WARKAH_THEME_SHOTS") {
+        h.render().unwrap().save(std::path::Path::new(&dir).join("muted-teal.png")).unwrap();
+    }
+}
