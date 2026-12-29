@@ -79,8 +79,10 @@ pub(super) fn minutes_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> 
         ui.label(tl!("Notulen Offline is not available on this computer."));
         return super::chrome::close_button(ui);
     };
+    // What a button of the dialog changes in it is changed here, on the dialog being drawn:
+    // while it is drawn it is not in `app.dialog`, so a command cannot reach it there.
     if *setup {
-        return setup_body(app, ui, &shared, &k);
+        return setup_body(app, ui, &shared, &k, setup);
     }
     let size = body_size(ui.ctx());
     let (bar_h, nav_w) = (48.0, 176.0);
@@ -90,6 +92,10 @@ pub(super) fn minutes_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> 
     crate::rtl::horizontal_top(ui, |ui| {
         ui.spacing_mut().item_spacing = Vec2::ZERO;
         go = side_menu(ui, page, vec2(nav_w, content_h), &k);
+        // Not to another page while a recording is under way on this one.
+        if app.agent.recorder.running() {
+            go = None;
+        }
         let page_w = size.x - nav_w;
         ui.allocate_ui_with_layout(vec2(page_w, content_h), egui::Layout::top_down(egui::Align::Min), |ui| {
             ui.set_width(page_w);
@@ -98,10 +104,15 @@ pub(super) fn minutes_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> 
                 ui.set_width(page_w - 40.0);
                 form_style(ui, &k);
                 ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
-                match page.as_str() {
-                    "record" => record_page(app, ui, &k),
+                match page.clone().as_str() {
+                    // A finished recording goes straight into Upload Audio.
+                    "record" => {
+                        if record_page(app, ui, &k) {
+                            go = Some("upload");
+                        }
+                    }
                     "glossary" => glossary_page(app, ui, &k),
-                    "engine" => engine_page(app, ui, &shared, &k),
+                    "engine" => *setup |= engine_page(app, ui, &shared, &k),
                     _ => upload_page(app, ui, &k),
                 }
             });
@@ -292,6 +303,9 @@ fn upload_page(app: &mut WordApp, ui: &mut Ui, k: &Look) {
         ui.label(egui::RichText::new(e).color(ui.visuals().error_fg_color));
     }
     // The transcript, which fills what is left above the buttons.
+    if doing.is_some() {
+        dim(ui, k, tl!("The dialog may be closed. The work goes on and can be opened again from the ribbon."));
+    }
     let has_text = !app.agent.offline.text.trim().is_empty();
     let below = 44.0;
     let h = (ui.available_height() - below).max(80.0);
@@ -353,9 +367,6 @@ fn upload_page(app: &mut WordApp, ui: &mut Ui, k: &Look) {
         if button(ui, k, tl!("Insert into Document"), false, free) {
             let _ = app.run("ui.agentMinutesInsert", json!({}));
         }
-        if hearing {
-            dim(ui, k, tl!("The dialog may be closed. The work goes on and can be opened again from the ribbon."));
-        }
         ui.with_layout(crate::rtl::far_side(ui, egui::Align::Center), |ui| {
             let ready = heard && doing.is_none();
             if button(ui, k, tl!("Create Minutes"), true, ready) {
@@ -388,10 +399,12 @@ fn progress(app: &mut WordApp, ui: &mut Ui, k: &Look) {
         }
         Some(Doing::Writing { done, total }) => {
             let (now, total_s) = ((done + 1).to_string(), total.to_string());
+            // How long it has been at it: a part takes minutes, and the bar moves a part at a time.
+            let time = o.began().map_or(String::new(), |b| offline::stamp(b.elapsed().as_secs_f32()));
             (
                 crate::i18n::fmt(tl!("Drafting the notes: part {now} of {total}"), &[("now", &now), ("total", &total_s)]),
-                String::new(),
-                done as f32 / total.max(1) as f32,
+                crate::i18n::fmt(tl!("{time} so far"), &[("time", &time)]),
+                (done as f32 + 0.5) / total.max(1) as f32,
             )
         }
         None if o.heard() => (
@@ -401,11 +414,18 @@ fn progress(app: &mut WordApp, ui: &mut Ui, k: &Look) {
         ),
         None => return,
     };
+    let working = o.doing().is_some();
     ui.horizontal(|ui| {
+        if working {
+            ui.add(egui::Spinner::new().size(14.0).color(k.accent));
+        }
         ui.label(egui::RichText::new(line).font(semibold(12.0)).color(k.head));
         ui.with_layout(crate::rtl::far_side(ui, egui::Align::Center), |ui| dim(ui, k, &side));
     });
     bar(ui, k, fraction);
+    if working {
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(500));
+    }
     if matches!(o.doing(), Some(Doing::Hearing | Doing::Waiting | Doing::Starting)) && parts.len() > 1 {
         egui::ScrollArea::vertical().id_salt("minutes_parts").max_height(92.0).show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
@@ -424,7 +444,70 @@ fn progress(app: &mut WordApp, ui: &mut Ui, k: &Look) {
     }
 }
 
-fn record_page(app: &mut WordApp, ui: &mut Ui, k: &Look) {
+/// Where recordings are kept (the folder's address, to change or to open) and what is in it,
+/// the newest first. True when one of them was taken up for Upload Audio.
+fn recordings(app: &mut WordApp, ui: &mut Ui, k: &Look, running: bool) -> bool {
+    let mut used = false;
+    let folder = |app: &WordApp| crate::agent::record::folder(app).map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
+    label(ui, tl!("Recordings folder"));
+    ui.horizontal(|ui| {
+        let id = ui.scope_id().with("minutes_record_folder");
+        let shown = folder(app);
+        let mut typed = ui.data(|d| d.get_temp::<String>(id)).unwrap_or_else(|| shown.clone());
+        let w = (ui.available_width() - 2.0 * 100.0 - 16.0).max(160.0);
+        ui.add_enabled(!running, egui::TextEdit::singleline(&mut typed).desired_width(w));
+        if button(ui, k, tl!("Use Folder"), false, typed.trim() != shown && !running) {
+            match app.run("ui.agentRecordFolder", json!({"path": typed})) {
+                // Shown again as Warkah keeps it.
+                Ok(_) => typed = folder(app),
+                Err(e) => app.status(e),
+            }
+        }
+        if button(ui, k, tl!("Open Folder"), false, true)
+            && let Err(e) = app.run("ui.agentRecordOpenFolder", json!({}))
+        {
+            app.status(e);
+        }
+        ui.data_mut(|d| d.insert_temp(id, typed));
+    });
+    dim(
+        ui,
+        k,
+        tl!(
+            "Type or paste a folder's full address to keep recordings elsewhere; leave it empty for the usual folder. A folder that OneDrive or another service synchronises sends the recordings there."
+        ),
+    );
+    let kept = crate::agent::record::kept(app);
+    if kept.is_empty() {
+        return used;
+    }
+    section(ui, tl!("Recordings"));
+    let free = !running && !app.agent.offline.running();
+    egui::ScrollArea::vertical().id_salt("minutes_recordings").max_height((ui.available_height() - 4.0).max(60.0)).auto_shrink([false, true]).show(
+        ui,
+        |ui| {
+            ui.spacing_mut().item_spacing.y = 2.0;
+            for item in kept {
+                ui.horizontal(|ui| {
+                    if ui.add_enabled(free, egui::Button::new(tl!("Use")).min_size(vec2(48.0, 24.0))).clicked()
+                        && app.run("ui.agentRecordUse", json!({"name": item.name})).is_ok()
+                    {
+                        used = true;
+                    }
+                    ui.add(egui::Label::new(egui::RichText::new(&item.name).font(regular(13.0)).color(k.text)).truncate());
+                    ui.with_layout(crate::rtl::far_side(ui, egui::Align::Center), |ui| {
+                        dim(ui, k, &crate::i18n::fmt(tl!("{length} · {when}"), &[("length", &offline::stamp(item.seconds)), ("when", &item.when)]));
+                    });
+                });
+            }
+        },
+    );
+    used
+}
+
+/// The Recording page. True when a recording was finished and handed to Upload Audio.
+fn record_page(app: &mut WordApp, ui: &mut Ui, k: &Look) -> bool {
+    let mut finished = false;
     ui.label(egui::RichText::new(tl!("Recording")).font(semibold(16.0)).color(k.text));
     let running = app.agent.recorder.running();
     ui.horizontal(|ui| {
@@ -467,7 +550,7 @@ fn record_page(app: &mut WordApp, ui: &mut Ui, k: &Look) {
                         let _ = app.run("ui.agentRecordPause", json!({}));
                     }
                     if button(ui, k, tl!("Finish"), true, true) {
-                        let _ = app.run("ui.agentRecordFinish", json!({}));
+                        finished = app.run("ui.agentRecordFinish", json!({})).is_ok();
                     }
                 } else if button(ui, k, tl!("Record"), true, !app.agent.offline.running()) {
                     let _ = app.run("ui.agentRecordStart", json!({}));
@@ -479,11 +562,16 @@ fn record_page(app: &mut WordApp, ui: &mut Ui, k: &Look) {
     if let Some(e) = app.agent.recorder.error().map(str::to_string) {
         ui.label(egui::RichText::new(e).color(ui.visuals().error_fg_color));
     }
-    dim(ui, k, tl!("Saved as WAV in Documents › Warkah › Rekaman. Make sure the people in the meeting know it is being recorded."));
-    dim(ui, k, tl!("When it is finished, the recording goes straight into Upload Audio."));
+    dim(
+        ui,
+        k,
+        tl!("Make sure the people in the meeting know it is being recorded. When it is finished, the recording goes straight into Upload Audio."),
+    );
+    finished |= recordings(app, ui, k, running);
     if running {
         ui.ctx().request_repaint_after(std::time::Duration::from_millis(500));
     }
+    finished
 }
 
 fn glossary_page(app: &mut WordApp, ui: &mut Ui, k: &Look) {
@@ -529,7 +617,9 @@ fn glossary_page(app: &mut WordApp, ui: &mut Ui, k: &Look) {
     }
 }
 
-fn engine_page(app: &mut WordApp, ui: &mut Ui, shared: &Shared, k: &Look) {
+/// The Engine and Model page. True when Install or Update was pressed: installing is shown.
+fn engine_page(app: &mut WordApp, ui: &mut Ui, shared: &Shared, k: &Look) -> bool {
+    let mut installing = false;
     ui.label(egui::RichText::new(tl!("Engine and Model")).font(semibold(16.0)).color(k.text));
     dim(ui, k, tl!("Notulen Offline uses a model that runs on this device."));
     let state = shared.engine.state();
@@ -559,14 +649,15 @@ fn engine_page(app: &mut WordApp, ui: &mut Ui, shared: &Shared, k: &Look) {
         } else {
             let text = if state.model && !state.current { tl!("Update") } else { tl!("Install") };
             if button(ui, k, text, true, !busy && state.available) {
-                let _ = app.run("ui.agentMinutesInstall", json!({}));
+                installing = app.run("ui.agentMinutesInstall", json!({})).is_ok();
             }
         }
     });
+    installing
 }
 
 /// Installing, in the design's three stages: what it takes, how far it is, and done.
-fn setup_body(app: &mut WordApp, ui: &mut Ui, shared: &Shared, k: &Look) -> bool {
+fn setup_body(app: &mut WordApp, ui: &mut Ui, shared: &Shared, k: &Look, setup: &mut bool) -> bool {
     let (running, step, error, done, began) = {
         let s = shared.setup();
         (s.running, s.step, s.error.clone(), s.done, s.began)
@@ -589,6 +680,7 @@ fn setup_body(app: &mut WordApp, ui: &mut Ui, shared: &Shared, k: &Look) -> bool
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if button(ui, k, tl!("Continue"), true, true) {
                     let _ = app.run("ui.agentMinutesContinue", json!({}));
+                    *setup = !shared.engine.state().ready();
                 }
                 if button(ui, k, tl!("Close"), false, true) {
                     let _ = app.run("ui.agentMinutesContinue", json!({}));
