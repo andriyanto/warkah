@@ -2900,3 +2900,18 @@ alert, Add a language).
 
 Test: `windows::tests::every_dialog_is_its_windows_own` (Modify Style and Bookmark in two
 windows at once; it failed before for Modify Style, `11 -> 11`).
+
+## 142. Modify Style laid out as the Font dialog (29 December 2026)
+
+The owner asked for Modify Style to take the Font dialog's layout (§138): its side menu's and
+preview's frames, edge to edge with no bezel, and its buttons' size. Its pages are as before.
+
+- The window adds no margin for it (`dialogs/chrome.rs`); the body is the Font dialog's 900
+  by 584 points where the window allows.
+- The side menu: 180 points, flush with the window's edge, items 34 points tall, the selected
+  one in the dark green (`font_dialog::nav_item`, shared with the Font dialog).
+- The page: padding 12 by 18, a 16-point title.
+- The preview: the Font dialog's column (`font_dialog::preview_column`): tinted, a rule on its
+  left and a white page with a soft shadow, no frame round it.
+- The bottom bar (`font_dialog::bottom_bar`): the units with the design's arrow, the summary,
+  and OK (filled) and Cancel, 30 points tall and at least 80 wide (`font_dialog::bar_buttons`).

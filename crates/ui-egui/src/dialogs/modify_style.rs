@@ -11,6 +11,7 @@
 //! window that changed the same style meanwhile keeps its own changes. Each document window has
 //! its own dialog (see [`crate::window_ui`]), on its own document.
 
+use super::font_dialog::{Look, bar_buttons, bottom_bar, nav_item};
 use egui::{Rect, Sense, Ui, Vec2, pos2, vec2};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
@@ -19,7 +20,6 @@ use warkah_doc::props::{TabAlign, TabLeader};
 use warkah_doc::resolve::{ResolvedChar, ResolvedPara};
 use warkah_doc::{CharProps, Document, ParaProps, Style, StyleKind, TextColor};
 
-use super::chrome::buttons;
 use super::{Dialog, Tokens, WordApp, semibold};
 use crate::dialogs_para::LineForm;
 
@@ -317,55 +317,71 @@ fn changes(before: &Map<String, Value>, after: &Map<String, Value>, skip: &[&str
     (set, clear)
 }
 
-/// The dialog's size: as designed, smaller in a small window (the page then scrolls).
+/// The dialog's body: the Font dialog's 900 by 584 points under the title bar, smaller in a
+/// small window (the page then scrolls).
 fn body_size(ctx: &egui::Context) -> Vec2 {
     let screen = ctx.content_rect().size();
-    vec2((screen.x - 48.0).clamp(560.0, 880.0), (screen.y - 150.0).clamp(300.0, 540.0))
+    vec2((screen.x - 48.0).clamp(560.0, 900.0), (screen.y - 100.0).clamp(340.0, 584.0))
 }
 
-/// The dialog's body. Returns true to close.
+/// The dialog's body. Returns true to close. Laid out as the Font dialog's design: the side
+/// menu, the page and the preview edge to edge, over the bottom bar with the units, the
+/// summary, OK and Cancel.
 pub(super) fn modify_style_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     let Dialog::ModifyStyle { back, resume, form } = d else {
         return false;
     };
     let t = Tokens::get(ui.ctx());
+    let k = Look::of(ui);
     let size = body_size(ui.ctx());
-    let nav_w = 168.0;
-    let preview_w = (size.x * 0.34).clamp(200.0, 300.0);
-    let gap = 12.0;
-    let page_w = size.x - nav_w - preview_w - 2.0 * gap;
+    let bar_h = 56.0;
+    let content_h = size.y - bar_h;
+    let nav_w = 180.0;
+    let preview_w = ((size.x - nav_w) * 0.42).clamp(200.0, 300.0);
+    let page_w = size.x - nav_w - preview_w;
     if !form.page.applies_to(form.kind) {
         form.page = StylePage::Styles;
     }
-    ui.spacing_mut().item_spacing.y = 5.0;
+    ui.spacing_mut().item_spacing = Vec2::ZERO;
     crate::rtl::horizontal_top(ui, |ui| {
-        ui.spacing_mut().item_spacing.x = gap;
-        side_menu(ui, form, vec2(nav_w, size.y), &t);
-        ui.allocate_ui_with_layout(vec2(page_w, size.y), egui::Layout::top_down(egui::Align::Min), |ui| {
+        ui.spacing_mut().item_spacing = Vec2::ZERO;
+        side_menu(ui, form, vec2(nav_w, content_h), &k);
+        ui.allocate_ui_with_layout(vec2(page_w, content_h), egui::Layout::top_down(egui::Align::Min), |ui| {
             ui.set_width(page_w);
-            ui.set_height(size.y);
-            let (title, hint) = form.page.title();
-            ui.label(egui::RichText::new(tl!(title)).font(semibold(15.0)).color(t.text));
-            ui.label(egui::RichText::new(tl!(hint)).small().color(t.text_dim));
-            ui.add_space(4.0);
-            egui::ScrollArea::vertical().id_salt(("modify_style_page", form.page)).auto_shrink([false, false]).show(ui, |ui| {
-                ui.set_width(page_w - 14.0);
-                pages::page(app, ui, form);
+            ui.set_height(content_h);
+            let inner_w = page_w - 36.0;
+            egui::Frame::new().inner_margin(egui::Margin { left: 18, right: 18, top: 12, bottom: 12 }).show(ui, |ui| {
+                ui.set_width(inner_w);
+                let (title, hint) = form.page.title();
+                ui.spacing_mut().item_spacing.y = 2.0;
+                ui.label(egui::RichText::new(tl!(title)).font(semibold(16.0)).color(k.text));
+                ui.label(egui::RichText::new(tl!(hint)).font(crate::theme::regular(12.0)).color(k.dim));
+                ui.add_space(10.0);
+                ui.spacing_mut().item_spacing.y = 5.0;
+                egui::ScrollArea::vertical().id_salt(("modify_style_page", form.page)).auto_shrink([false, false]).show(ui, |ui| {
+                    ui.set_width(inner_w - 14.0);
+                    pages::page(app, ui, form);
+                });
             });
         });
-        preview::panel(app, ui, form, vec2(preview_w, size.y), &t);
+        preview::panel(app, ui, form, vec2(preview_w, content_h), &t, &k);
     });
-    ui.add_space(4.0);
-    ui.separator();
+    // The bottom bar: the units, the summary, OK and Cancel, as the Font dialog's.
+    let bar = bottom_bar(ui, vec2(size.x, bar_h), &k);
     let summary = form.summary(&app.session.doc);
-    let (ok, cancel) = crate::rtl::horizontal_top(ui, |ui| {
-        ui.allocate_ui_with_layout(vec2(size.x - 200.0, 34.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+    let (ok, cancel) = ui
+        .scope_builder(egui::UiBuilder::new().max_rect(bar).layout(crate::rtl::row_layout(ui, egui::Align::Center)), |ui| {
+            ui.spacing_mut().item_spacing.x = 12.0;
+            ui.spacing_mut().interact_size.y = 30.0;
             unit_picker(app, ui);
-            ui.add(egui::Label::new(egui::RichText::new(summary).small().color(t.text_dim)).wrap());
-        });
-        buttons(ui, tl!("OK"))
-    })
-    .inner;
+            let rest = (ui.available_width() - 2.0 * 80.0 - 2.0 * 12.0).max(60.0);
+            ui.allocate_ui_with_layout(vec2(rest, 30.0), crate::rtl::row_layout(ui, egui::Align::Center), |ui| {
+                ui.set_min_width(rest);
+                ui.add(egui::Label::new(egui::RichText::new(summary).font(crate::theme::regular(12.0)).color(k.dim)).wrap());
+            });
+            bar_buttons(ui, &k)
+        })
+        .inner;
     if ok && let Some(params) = form.params() {
         let _ = app.run("styles.modify", params);
     }
@@ -392,13 +408,16 @@ fn unit_picker(app: &mut WordApp, ui: &mut Ui) {
     let name = crate::options::UNITS.iter().find(|(u, _)| *u == now).map_or("Inches", |(_, n)| n);
     let shown = tl!(name);
     let mut picked = None;
-    let r = craft_ui::ComboBox::from_id_salt("modify_style_units").selected_text(shown).width(110.0).show_ui(ui, |ui| {
-        for (u, name) in OFFERED {
-            if ui.selectable_label(u == now, tl!(name)).clicked() {
-                picked = Some(u);
+    let r = craft_ui::ComboBox::from_id_salt("modify_style_units").selected_text(shown).width(110.0).icon(super::font_dialog::chevron).show_ui(
+        ui,
+        |ui| {
+            for (u, name) in OFFERED {
+                if ui.selectable_label(u == now, tl!(name)).clicked() {
+                    picked = Some(u);
+                }
             }
-        }
-    });
+        },
+    );
     r.response.labelled_by(label.id).on_hover_text(tl!("Also File › Options › Advanced › Measurement units"));
     if let Some(u) = picked.filter(|u| *u != now) {
         if let Err(e) = app.run("file.options", json!({"units": u})) {
@@ -426,20 +445,21 @@ pub(crate) fn style_button_if(ui: &mut Ui, app: &WordApp, cmd: &str, button: egu
     }
 }
 
-/// The side menu: the style's name, then a row per page.
-fn side_menu(ui: &mut Ui, form: &mut StyleForm, size: Vec2, t: &Tokens) {
+/// The side menu, as the Font dialog's: the style's name, its kind, then a row per page, and a
+/// note at its foot; edge to edge, with no frame of its own.
+fn side_menu(ui: &mut Ui, form: &mut StyleForm, size: Vec2, k: &Look) {
     let (r, _) = ui.allocate_exact_size(size, Sense::hover());
     let p = ui.painter_at(r);
-    p.rect_filled(r, 6.0, t.nav);
+    p.rect_filled(r, 0.0, k.nav);
     let white = egui::Color32::WHITE;
-    p.text(pos2(r.min.x + 14.0, r.min.y + 14.0), egui::Align2::LEFT_TOP, &form.name, semibold(14.0), white);
+    p.text(pos2(r.min.x + 16.0, r.min.y + 12.0), egui::Align2::LEFT_TOP, &form.name, semibold(15.0), white);
     let kind = match form.kind {
         StyleKind::Character => tl!("Character style"),
         StyleKind::Table => tl!("Table style"),
         StyleKind::Numbering => tl!("List style"),
         StyleKind::Paragraph => tl!("Paragraph style"),
     };
-    p.text(pos2(r.min.x + 14.0, r.min.y + 34.0), egui::Align2::LEFT_TOP, kind, crate::theme::regular(11.5), white.gamma_multiply(0.85));
+    p.text(pos2(r.min.x + 16.0, r.min.y + 33.0), egui::Align2::LEFT_TOP, kind, crate::theme::regular(12.0), k.nav_sub);
     let header = Rect::from_min_size(r.min, vec2(r.width(), 52.0));
     let named = ui.interact(header, ui.scope_id().with("modify_style_name"), Sense::hover());
     let title = format!("{}, {kind}", form.name);
@@ -449,28 +469,17 @@ fn side_menu(ui: &mut Ui, form: &mut StyleForm, size: Vec2, t: &Tokens) {
         if !page.applies_to(form.kind) {
             continue;
         }
-        let row = Rect::from_min_size(pos2(r.min.x + 6.0, y), vec2(r.width() - 12.0, 32.0));
-        let resp = ui.interact(row, ui.scope_id().with(("modify_style_nav", label)), Sense::click());
-        let on = form.page == page;
-        if on {
-            p.rect_filled(row, 4.0, egui::Color32::from_white_alpha(46));
-        } else if resp.hovered() {
-            p.rect_filled(row, 4.0, egui::Color32::from_white_alpha(26));
-        }
-        let icon_r = Rect::from_center_size(pos2(row.min.x + 18.0, row.center().y), vec2(18.0, 18.0));
-        crate::icons::paint(&p, icon_r, icon, white, white);
-        let font = if on { semibold(13.0) } else { crate::theme::regular(13.0) };
-        p.text(pos2(row.min.x + 36.0, row.center().y), egui::Align2::LEFT_CENTER, tl!(label), font, white);
-        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Tab, true, on, tl!(label)));
+        let row = Rect::from_min_size(pos2(r.min.x + 8.0, y), vec2(r.width() - 16.0, 34.0));
+        let resp = nav_item(ui, &p, row, label, form.page == page, k, |p, at| crate::icons::paint(p, at, icon, white, white));
         if resp.clicked() {
             form.page = page;
         }
-        y += 34.0;
+        y += 36.0;
     }
     let note = tl!("Changes apply to every paragraph that uses this style.");
-    let galley = p.layout(note.to_string(), crate::theme::regular(11.0), white.gamma_multiply(0.85), r.width() - 28.0);
+    let galley = p.layout(note.to_string(), crate::theme::regular(11.0), k.nav_sub, r.width() - 32.0);
     let h = galley.size().y;
     if r.max.y - h - 12.0 > y + 8.0 {
-        p.galley(pos2(r.min.x + 14.0, r.max.y - h - 12.0), galley, white);
+        p.galley(pos2(r.min.x + 16.0, r.max.y - h - 12.0), galley, k.nav_sub);
     }
 }

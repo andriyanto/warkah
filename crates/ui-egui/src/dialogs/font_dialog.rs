@@ -208,18 +208,14 @@ pub(super) fn font_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> boo
         preview_panel(app, ui, d, vec2(preview_w, content_h), &k);
     });
     // The bottom bar: Set As Default, the summary, OK and Cancel.
-    let (bar, _) = ui.allocate_exact_size(vec2(size.x, bar_h), Sense::hover());
-    let corner = ui.visuals().window_corner_radius;
-    let round = egui::CornerRadius { nw: 0, ne: 0, sw: corner.sw, se: corner.se };
-    ui.painter().rect_filled(bar, round, k.bottom);
-    ui.painter().line_segment([bar.left_top(), bar.right_top()], Stroke::new(1.0, k.rule));
+    let bar = bottom_bar(ui, vec2(size.x, bar_h), &k);
     let summary = summary(app, d);
     let mut scope = None;
     let what = match d {
         Dialog::Font { font, size, .. } => crate::i18n::fmt(tl!("{font}, {size} pt"), &[("font", font), ("size", size.trim())]),
         _ => String::new(),
     };
-    let inner = bar.shrink2(vec2(16.0, 0.0));
+    let inner = bar;
     let (ok, cancel) = ui
         .scope_builder(egui::UiBuilder::new().max_rect(inner).layout(crate::rtl::row_layout(ui, egui::Align::Center)), |ui| {
             form_style(ui, &k);
@@ -244,9 +240,59 @@ pub(super) fn font_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> boo
     ok || cancel
 }
 
+/// The design's bottom bar, `size` at the dialog's foot: light grey, a rule above, the window's
+/// lower corners. Returns where its buttons go (16 points in from each side).
+pub(super) fn bottom_bar(ui: &mut Ui, size: Vec2, k: &Look) -> Rect {
+    let (bar, _) = ui.allocate_exact_size(size, Sense::hover());
+    let corner = ui.visuals().window_corner_radius;
+    let round = egui::CornerRadius { nw: 0, ne: 0, sw: corner.sw, se: corner.se };
+    ui.painter().rect_filled(bar, round, k.bottom);
+    ui.painter().line_segment([bar.left_top(), bar.right_top()], Stroke::new(1.0, k.rule));
+    bar.shrink2(vec2(16.0, 0.0))
+}
+
+/// The design's preview column in `r`: tinted with a rule on its left, PREVIEW and `note` at
+/// the top, and a white page with a soft shadow, no border. Returns the page.
+pub(super) fn preview_column(p: &egui::Painter, r: Rect, note: &str, k: &Look) -> Rect {
+    p.rect_filled(r, 0.0, k.preview_bg);
+    p.line_segment([r.left_top(), r.left_bottom()], Stroke::new(1.0, k.rule));
+    p.text(pos2(r.min.x + 14.0, r.min.y + 12.0), egui::Align2::LEFT_TOP, tl!("Preview").to_uppercase(), semibold(11.0), k.head);
+    if !note.is_empty() {
+        p.text(pos2(r.max.x - 14.0, r.min.y + 12.0), egui::Align2::RIGHT_TOP, note, crate::theme::regular(11.0), k.dim);
+    }
+    let page_r = Rect::from_min_max(pos2(r.min.x + 14.0, r.min.y + 34.0), pos2(r.max.x - 14.0, r.max.y - 12.0));
+    p.add(egui::Shadow { offset: [0, 1], blur: 3, spread: 0, color: egui::Color32::from_black_alpha(36) }.as_shape(page_r, 4.0));
+    p.rect_filled(page_r, 4.0, k.card);
+    page_r
+}
+
+/// One of a side menu's pages as designed: 34 points tall, 8 in from the menu's sides, the
+/// selected one in the dark green; `icon` draws its icon in the 20-point square given.
+pub(super) fn nav_item(
+    ui: &mut Ui,
+    p: &egui::Painter,
+    row: Rect,
+    label: &str,
+    on: bool,
+    k: &Look,
+    icon: impl FnOnce(&egui::Painter, Rect),
+) -> egui::Response {
+    let resp = ui.interact(row, ui.scope_id().with(("dialog_nav", label)), Sense::click());
+    if on {
+        p.rect_filled(row, 6.0, k.nav_on);
+    } else if resp.hovered() {
+        p.rect_filled(row, 6.0, egui::Color32::from_white_alpha(26));
+    }
+    icon(p, Rect::from_min_size(pos2(row.min.x + 10.0, row.center().y - 10.0), vec2(20.0, 20.0)));
+    let font = if on { semibold(13.0) } else { crate::theme::regular(13.0) };
+    p.text(pos2(row.min.x + 40.0, row.center().y), egui::Align2::LEFT_CENTER, tl!(label), font, egui::Color32::WHITE);
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Tab, true, on, tl!(label)));
+    resp
+}
+
 /// OK and Cancel as designed (30 points tall, at least 80 wide, OK filled), in the platform's
 /// order; Enter and Escape as in every dialog, except while the Colors dialog is above.
-fn bar_buttons(ui: &mut Ui, k: &Look) -> (bool, bool) {
+pub(super) fn bar_buttons(ui: &mut Ui, k: &Look) -> (bool, bool) {
     let keys = !crate::colors::is_open(ui.ctx());
     let ok_button = |ui: &mut Ui| {
         ui.add(
@@ -315,21 +361,13 @@ fn side_menu(ui: &mut Ui, d: &mut Dialog, size: Vec2, k: &Look) {
     let mut y = r.min.y + 60.0;
     for (i, (pg, label, _)) in PAGES.into_iter().enumerate() {
         let row = Rect::from_min_size(pos2(r.min.x + 8.0, y), vec2(r.width() - 16.0, 34.0));
-        let resp = ui.interact(row, ui.scope_id().with(("font_dialog_nav", label)), Sense::click());
         let on = *page == pg;
-        if on {
-            p.rect_filled(row, 6.0, k.nav_on);
-        } else if resp.hovered() {
-            p.rect_filled(row, 6.0, egui::Color32::from_white_alpha(26));
-        }
-        let icon = Rect::from_min_size(pos2(row.min.x + 10.0, row.center().y - 10.0), vec2(20.0, 20.0));
-        for stroke in NAV_ICONS.get(i).copied().unwrap_or(&[]) {
-            let pts: Vec<egui::Pos2> = stroke.iter().map(|(x, y)| pos2(icon.min.x + x * 20.0 / 24.0, icon.min.y + y * 20.0 / 24.0)).collect();
-            p.add(egui::Shape::line(pts, Stroke::new(1.45, white)));
-        }
-        let font = if on { semibold(13.0) } else { crate::theme::regular(13.0) };
-        p.text(pos2(row.min.x + 40.0, row.center().y), egui::Align2::LEFT_CENTER, tl!(label), font, white);
-        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Tab, true, on, tl!(label)));
+        let resp = nav_item(ui, &p, row, label, on, k, |p, icon| {
+            for stroke in NAV_ICONS.get(i).copied().unwrap_or(&[]) {
+                let pts: Vec<egui::Pos2> = stroke.iter().map(|(x, y)| pos2(icon.min.x + x * 20.0 / 24.0, icon.min.y + y * 20.0 / 24.0)).collect();
+                p.add(egui::Shape::line(pts, Stroke::new(1.45, white)));
+            }
+        });
         if resp.clicked() {
             *page = pg;
         }
@@ -517,39 +555,39 @@ fn palette(ui: &mut Ui, app: &WordApp, current: Option<Rgb>) -> Option<Rgb> {
 /// The colours of the approved design (Rancangan dialog Font), in light mode; in dark mode the
 /// theme's nearest tokens, so the dialog stays readable there.
 #[derive(Clone, Copy)]
-struct Look {
+pub(super) struct Look {
     /// The side menu, and its selected item.
-    nav: egui::Color32,
-    nav_on: egui::Color32,
+    pub(super) nav: egui::Color32,
+    pub(super) nav_on: egui::Color32,
     /// The side menu's second line and note.
-    nav_sub: egui::Color32,
+    pub(super) nav_sub: egui::Color32,
     /// Page text, field labels, notes.
-    text: egui::Color32,
-    label: egui::Color32,
-    dim: egui::Color32,
-    faint: egui::Color32,
+    pub(super) text: egui::Color32,
+    pub(super) label: egui::Color32,
+    pub(super) dim: egui::Color32,
+    pub(super) faint: egui::Color32,
     /// Section headings (FONT COLOUR, UNDERLINE…).
-    head: egui::Color32,
+    pub(super) head: egui::Color32,
     /// Boxes and lists; tiles; tile turned on.
-    field: egui::Color32,
-    field_border: egui::Color32,
-    tile_border: egui::Color32,
-    tile_on: egui::Color32,
-    accent: egui::Color32,
+    pub(super) field: egui::Color32,
+    pub(super) field_border: egui::Color32,
+    pub(super) tile_border: egui::Color32,
+    pub(super) tile_on: egui::Color32,
+    pub(super) accent: egui::Color32,
     /// The preview column and its page; the rules on it; the grey text bars.
-    preview_bg: egui::Color32,
-    card: egui::Color32,
-    rule: egui::Color32,
-    light_rule: egui::Color32,
-    bar: egui::Color32,
+    pub(super) preview_bg: egui::Color32,
+    pub(super) card: egui::Color32,
+    pub(super) rule: egui::Color32,
+    pub(super) light_rule: egui::Color32,
+    pub(super) bar: egui::Color32,
     /// The bottom bar; Set As Default's menu and its first item.
-    bottom: egui::Color32,
-    menu_border: egui::Color32,
-    menu_on: egui::Color32,
+    pub(super) bottom: egui::Color32,
+    pub(super) menu_border: egui::Color32,
+    pub(super) menu_on: egui::Color32,
 }
 
 impl Look {
-    fn of(ui: &Ui) -> Look {
+    pub(super) fn of(ui: &Ui) -> Look {
         let t = Tokens::get(ui.ctx());
         let rgb = egui::Color32::from_rgb;
         if t.dark {
@@ -655,7 +693,7 @@ const LABEL_W: f32 = 128.0;
 const FIELD_INSET: f32 = LABEL_W + 10.0;
 
 /// The design's drop-down arrow: a "V" drawn as a line, not a filled triangle.
-fn chevron(ui: &Ui, rect: Rect, visuals: &egui::style::WidgetVisuals, _open: bool) {
+pub(super) fn chevron(ui: &Ui, rect: Rect, visuals: &egui::style::WidgetVisuals, _open: bool) {
     let k = Look::of(ui);
     let ink = if ui.is_enabled() { k.label } else { k.faint };
     let _ = visuals;
@@ -1335,14 +1373,7 @@ fn draw_image(p: &egui::Painter, tex: &egui::TextureHandle, ppp: f32, at: egui::
 fn preview_panel(app: &mut WordApp, ui: &mut Ui, d: &Dialog, size: Vec2, k: &Look) {
     let (r, _) = ui.allocate_exact_size(size, Sense::hover());
     let p = ui.painter_at(r);
-    // The design's preview column: tinted, a rule on its left, a white page with a soft shadow.
-    p.rect_filled(r, 0.0, k.preview_bg);
-    p.line_segment([r.left_top(), r.left_bottom()], Stroke::new(1.0, k.rule));
-    p.text(pos2(r.min.x + 14.0, r.min.y + 12.0), egui::Align2::LEFT_TOP, tl!("Preview").to_uppercase(), semibold(11.0), k.head);
-    p.text(pos2(r.max.x - 14.0, r.min.y + 12.0), egui::Align2::RIGHT_TOP, tl!("Your selected text"), crate::theme::regular(11.0), k.dim);
-    let page_r = Rect::from_min_max(pos2(r.min.x + 14.0, r.min.y + 34.0), pos2(r.max.x - 14.0, r.max.y - 12.0));
-    p.add(egui::Shadow { offset: [0, 1], blur: 3, spread: 0, color: egui::Color32::from_black_alpha(36) }.as_shape(page_r, 4.0));
-    p.rect_filled(page_r, 4.0, k.card);
+    let page_r = preview_column(&p, r, tl!("Your selected text"), k);
     let inner = page_r.shrink(16.0);
     if inner.width() < 40.0 || inner.height() < 80.0 {
         return;
