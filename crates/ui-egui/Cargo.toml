@@ -46,6 +46,9 @@ zbus = "=5.19.0"
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 jiff = { workspace = true, features = ["tz-system", "tz-fat", "tzdb-bundle-platform", "tzdb-zoneinfo", "tzdb-concatenated"] }
 warkah-update = { workspace = true, features = ["egui"] }
+# AI Agent › Transcribe Audio: speech to text on this computer, and tidying what it wrote.
+warkah-transcribe = { workspace = true }
+warkah-minutes = { workspace = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 # The browser clock (`SystemTime::now()`/`Instant::now()` panic on wasm32).

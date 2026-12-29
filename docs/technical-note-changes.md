@@ -2973,3 +2973,57 @@ that a document with a cover can change it rather than have the button greyed ou
 
 Tests: `the_caret_stays_in_the_text_and_change_cover_replaces_the_cover` (engine), and the
 ribbon's cover test and the cover-export test updated for the new behaviour.
+
+## 146. Notulen: a recording written out and drafted into minutes (29 December 2026)
+
+The owner asked for minutes of a meeting from a recording, by two ways that ship together:
+in the AI Agent pane with Whisper and Claude, and offline with a model on the computer. The
+plan, the trials behind it and the approved design are the owner's (roadmap "Rencana kerja
+Notulen"; design "Dialog Notulen Offline Warkah").
+
+- **Tidying by rule** (`warkah-transcribe::clean`): the user's glossary of mishearings (one
+  list for every window, in `UiState::speech`), Indonesian figures in words written as digits
+  where the words can mean one figure only, the instructions a speech model leaks removed, and
+  the places of figures for the interface to mark.
+- **AI Agent pane › Transcribe Audio** (`agent/speech.rs`): a recording is written out with
+  Whisper on the computer (heavy by default; medium and light to choose), in Indonesian by
+  default; the model is fetched only after a yes. The transcript goes into the document as it
+  is or under the headings of minutes, and out as .docx or PDF. Attaching a recording in the
+  pane puts it there, since Claude Code reads no sound.
+- **AI Agent › Notulen Offline** (`crates/minutes`, `agent/offline.rs`,
+  `dialogs/minutes_dialog.rs`): the ribbon's button looks for the engine. Without it a dialog
+  says what installing takes (sizes, free space, memory), installs on a yes, shows how far it
+  is, and goes on to the pages. The engine is Ollama's own standalone release file, fetched to
+  Warkah's data folder (`offline/` beside `models/`) and checked against the SHA-256 its
+  release publishes; the model is SEA-LION v4.5 E2B, fetched by the engine and accepted only
+  when its fingerprint is the one tried (`pins.rs`). Nothing is updated on its own: a later
+  Warkah brings later pins and the user presses Update. The engine is started on a free port
+  of 127.0.0.1 when there is work and ended when the last work ends.
+  The recording goes to the model half a minute at a time, cut where it is quiet; pieces with
+  next to no sound are not sent (a model asked about silence makes words up). Notes are
+  drafted for a stretch of transcript at a time under fixed headings and put together by code
+  (`notes.rs`): in the trial of 29 December the model, asked to merge its own summaries,
+  dropped what mattered.
+- **Each window's own.** The recording, transcript and work are the window's (`Agent::speech`,
+  `Agent::offline`); a result lands in the window that asked. Heavy work takes turns across
+  the windows (`speech::turns`), installing is one for the computer (`offline::Shared`), and a
+  window that closes while it works asks first and gives up its own work only
+  (`Dialog::StopWork`); Warkah does not quit over work under way.
+
+The owner's decision of 29 December on the engine's file: it is fetched as Ollama publishes
+it, which includes NVIDIA's libraries for computers that have such a card; they are not in
+this repository or in Warkah's installer, and computers without the card use the processor.
+Ollama is MIT, SEA-LION v4.5 MIT, its base Gemma 4 E2B Apache-2.0.
+
+Not done here, and said in the interface: recording from the microphone (the Recording page
+says so and points to Upload Audio), and drafting minutes through Claude in the pane beyond
+handing the transcript over. The Indonesian wording of the new interface text is not in
+`warkah-support` yet.
+
+Tests: `clean` (8, transcribe), `speech::tests` (5), `offline::tests` (3, with a stand-in
+engine: install, write out, tidy, draft, insert, export, stop, remove),
+`three_windows_write_out_recordings_of_their_own` (windows), and `warkah-minutes` (5: WAV and
+where to cut, pins, stretches, the question, reading and joining notes). The real engine was
+not run here: no Windows machine, and the download is 1.8 GB and 4.8 GB. The Windows-only
+code of `warkah-minutes` was type-checked for `x86_64-pc-windows-msvc`. The dialog was looked
+at with `ui_shot` and a stand-in engine (`{"demoMinutes": …}`).

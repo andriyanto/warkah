@@ -28,6 +28,7 @@ mod font;
 pub(crate) mod font_dialog;
 mod forms;
 mod mailings;
+mod minutes_dialog;
 pub(crate) mod modify_style;
 mod page_setup;
 mod paragraph;
@@ -336,6 +337,20 @@ pub enum Dialog {
         id: String,
         name: String,
     },
+    /// AI Agent › Notulen Offline: the page shown, and whether installing the engine is shown
+    /// instead. The recording, the transcript and the work are the window's
+    /// (`agent::offline`), not the dialog's.
+    Minutes {
+        page: String,
+        setup: bool,
+    },
+    /// Closing a window while it writes out a recording: stop that and close, or stay. `then`
+    /// runs once Stop is answered (`ui.agentSpeechClose`).
+    StopWork {
+        then: String,
+        #[serde(skip)]
+        params: Value,
+    },
     /// "Do you want to save changes?" before a user's New, Open, Close, Envelopes, Labels or
     /// Finish & Merge replaces the document (see [`WordApp::run`]); `then` runs once it is
     /// answered (`ui.saveChanges`), and only while the document it asked about
@@ -550,6 +565,8 @@ impl Dialog {
             Dialog::PasteSpecial { .. } => "pasteSpecial",
             Dialog::About { .. } => "about",
             Dialog::SaveChanges { .. } => "saveChanges",
+            Dialog::StopWork { .. } => "stopWork",
+            Dialog::Minutes { .. } => "minutes",
             Dialog::DiscardRecovery { .. } => "discardRecovery",
             Dialog::RecipientList { .. } => "recipientList",
             Dialog::SelectTable { .. } => "selectTable",

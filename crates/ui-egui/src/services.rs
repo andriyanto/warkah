@@ -115,6 +115,15 @@ pub struct Services {
     pub agent_dir: Option<std::path::PathBuf>,
     /// AI Agent: Claude Code's program, when it is not to be looked for (tests).
     pub agent_claude: Option<std::path::PathBuf>,
+    /// AI Agent › Transcribe Audio: what writes out an audio file, when it is not the built-in
+    /// Whisper (tests, which have no model).
+    pub transcriber: Option<crate::agent::speech::Transcriber>,
+    /// AI Agent › Transcribe Audio: the folder the speech models are kept in, when it is not the
+    /// user's own (tests).
+    pub speech_models: Option<std::path::PathBuf>,
+    /// The engine of Notulen Offline and how its installation stands; `None`: the one Warkah
+    /// keeps in its data folder. Tests put a stand-in here.
+    pub minutes: Option<std::sync::Arc<crate::agent::offline::Shared>>,
     /// Desktop: open a file in the program the system opens its kind with (a presentation the
     /// AI Agent made). `None` (tests): it can only be saved.
     pub open_file: Option<OpenFileFn>,

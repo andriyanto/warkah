@@ -71,6 +71,8 @@ Aplikasi hanya terhubung ke jaringan dalam keadaan berikut:
 | Saat mengeklik **Install** atau **Add a language…** untuk paket bahasa atau font. Unduhan mati sampai Anda melakukannya | GitHub (`github.com`, `raw.githubusercontent.com`) dan jsDelivr (`cdn.jsdelivr.net`) | Permintaan unduhan itu. |
 | Saat mengirim permintaan ke **AI Agent** | Anthropic, lewat Claude Code milik Anda (atau layanan AI lain yang Anda atur di Claude Code) | Permintaan Anda, bagian dokumen yang dibaca agen, gambar jendela Warkah bila agen memintanya, dan berkas yang Anda lampirkan. |
 | Saat menjalankan `warkah-cli transcribe` dengan `--download` | Hugging Face (`huggingface.co`) | Permintaan unduhan modelnya. Rekaman tidak dikirim. |
+| Saat menekan **Download** untuk model suara di panel **AI Agent ▸ Transcribe Audio** | Hugging Face (`huggingface.co`) | Permintaan unduhan modelnya. Rekaman tidak dikirim. |
+| Saat menekan **Install** atau **Update** di **AI Agent ▸ Notulen Offline** | GitHub (`github.com`, berkas rilis Ollama) dan pustaka model Ollama (`registry.ollama.ai`) | Permintaan unduhan mesin dan modelnya. Setelah terpasang, mesin hanya menjawab di komputer ini (`127.0.0.1`): rekaman, transkrip dan notulen tidak dikirim ke mana pun. |
 | Saat mengeklik tautan di dokumen atau di Help | Peramban membuka alamatnya | Yang dikirim peramban Anda. |
 
 Integrasi Zotero hanya berbicara dengan aplikasi Zotero di komputer yang sama (`127.0.0.1`), Read

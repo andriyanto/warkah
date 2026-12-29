@@ -70,7 +70,10 @@ fn main() {
     let cover_dirs = std::env::var_os("UI_SHOT_COVERS").map(|v| std::env::split_paths(&v).collect()).unwrap_or_default();
     // UI_SHOT_AGENT_DIR: the AI Agent's folder (where attached files are copied).
     let agent_dir = std::env::var_os("UI_SHOT_AGENT_DIR").map(std::path::PathBuf::from);
-    let mut app = WordApp::new(Session::new(doc), Services { cover_dirs, agent_dir, ..Default::default() }).with_control(rx);
+    // `{"demoMinutes": "missing"}` (or `"ready"`, `"installing"`): a stand-in engine for Notulen
+    // Offline, so its dialog can be seen without the real engine. It hears a few set sentences.
+    let minutes = lines.iter().find_map(|l| l.get("demoMinutes").and_then(|v| v.as_str())).map(demo_minutes::shared);
+    let mut app = WordApp::new(Session::new(doc), Services { cover_dirs, agent_dir, minutes, ..Default::default() }).with_control(rx);
     // The window as on macOS; `UI_SHOT_CAPTION=1` draws it as under a system caption (Windows, Linux).
     app.integrated_titlebar = std::env::var_os("UI_SHOT_CAPTION").is_none();
     if lines.first().is_some_and(|l| l.get("startScreen").is_some()) {
@@ -162,4 +165,82 @@ fn wgpu_setup(cleartype: bool) -> egui_wgpu::WgpuSetup {
         });
     }
     setup
+}
+
+/// A stand-in for the engine of Notulen Offline (`{"demoMinutes": …}`).
+mod demo_minutes {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+    use warkah_minutes::{Engine, Facts, Session, State, Step};
+    use warkah_ui_egui::agent::offline::Shared;
+
+    struct Demo {
+        installed: AtomicBool,
+        /// Installing stays half way, to be looked at.
+        stalls: bool,
+        heard: AtomicUsize,
+    }
+
+    const SAID: [&str; 4] = [
+        "Assalamualaikum, selamat siang. Kita mulai ya. Agenda kita satu saja, persiapan kunjungan monitoring ke lokasi pekerjaan.",
+        "Rencana kita tiga lokasi, drainase Jalan Melati, jembatan Sungai Lubuk, sama gedung posyandu Kampung Baru.",
+        "Jembatan kita tunda. Jadi dua lokasi ya. Waktunya Rabu tanggal 10 Februari, berangkat jam 07.30.",
+        "Yang ikut 9 orang, dua mobil dinas. Total anggaran satu juta lima puluh ribu rupiah.",
+    ];
+
+    struct DemoSession(Arc<Demo>);
+
+    impl Session for DemoSession {
+        fn hear(&mut self, _samples: &[f32], _language: &str) -> Result<String, String> {
+            let n = self.0.heard.fetch_add(1, Ordering::Relaxed);
+            // `UI_SHOT_MINUTES_PIECE_MS`: how long a piece takes, to catch the work under way.
+            let ms = std::env::var("UI_SHOT_MINUTES_PIECE_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+            std::thread::sleep(std::time::Duration::from_millis(ms));
+            Ok(SAID[n % SAID.len()].to_string())
+        }
+
+        fn write(&mut self, _prompt: &str, _max: u32, _cancel: &AtomicBool) -> Result<String, String> {
+            Ok("Pokok bahasan:\n- Persiapan kunjungan monitoring ke dua lokasi\nKeputusan:\n- Jembatan ditunda\nTindak lanjut:\n- Pak Aldi - memesan dua mobil dinas - Selasa\nAngka penting:\n- 1.050.000 rupiah total anggaran".into())
+        }
+    }
+
+    struct DemoEngine(Arc<Demo>);
+
+    impl Engine for DemoEngine {
+        fn state(&self) -> State {
+            let on = self.0.installed.load(Ordering::Relaxed);
+            State { available: true, engine: on, model: on, current: on, used: if on { 6_100_000_000 } else { 0 } }
+        }
+
+        fn facts(&self) -> Facts {
+            Facts { engine_size: 1_812_044_673, model_size: 4_800_000_000, free_disk: Some(52_000_000_000), memory: Some(16_000_000_000) }
+        }
+
+        fn install(&self, cancel: &AtomicBool, tell: &mut dyn FnMut(Step)) -> Result<(), String> {
+            tell(Step::Model { done: 2_100_000_000, total: 4_800_000_000 });
+            while self.0.stalls && !cancel.load(Ordering::Relaxed) {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            if cancel.load(Ordering::Relaxed) {
+                return Err(warkah_minutes::STOPPED.into());
+            }
+            self.0.installed.store(true, Ordering::Relaxed);
+            Ok(())
+        }
+
+        fn remove(&self) -> Result<(), String> {
+            self.0.installed.store(false, Ordering::Relaxed);
+            Ok(())
+        }
+
+        fn open(&self) -> Result<Box<dyn Session>, String> {
+            Ok(Box::new(DemoSession(self.0.clone())))
+        }
+    }
+
+    pub fn shared(how: &str) -> Arc<Shared> {
+        let demo = Arc::new(Demo { installed: AtomicBool::new(how == "ready"), stalls: how == "installing", heard: AtomicUsize::new(0) });
+        Shared::new(Arc::new(DemoEngine(demo)))
+    }
 }

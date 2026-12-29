@@ -73,6 +73,7 @@ craft-pdf = { path = "vendor/craft-libs/crates/pdf", version = "=0.1.0", default
 # Warkah's own copy of craft-libs' craft-update (crates/update); it no longer follows craft-libs.
 warkah-update = { path = "crates/update" }
 warkah-transcribe = { path = "crates/transcribe" }
+warkah-minutes = { path = "crates/minutes" }
 quick-xml = "0.41"
 zip = { version = "9.1", default-features = false, features = ["deflate"] }
 # zlib streams (compressed metafile pictures in `.doc` drawings); already in the lock as a dependency of other crates.

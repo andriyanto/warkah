@@ -7010,6 +7010,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "warkah-minutes"
+version = "2.1.0"
+dependencies = [
+ "log",
+ "serde_json",
+ "tempfile",
+ "ureq",
+ "winsafe",
+ "zip",
+]
+
+[[package]]
 name = "warkah-pdf"
 version = "2.1.0"
 dependencies = [
@@ -7082,7 +7094,9 @@ dependencies = [
  "warkah-fonts",
  "warkah-geom",
  "warkah-layout",
+ "warkah-minutes",
  "warkah-render",
+ "warkah-transcribe",
  "warkah-update",
  "warkah-zotero",
  "web-time",

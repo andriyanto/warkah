@@ -426,6 +426,9 @@ pub struct UiState {
     pub caret_animation: bool,
     /// Custom keyboard shortcuts (Customize Keyboard, #368); the session owns them while running.
     pub keyboard: warkah_engine::KeyMap,
+    /// AI Agent › Transcribe Audio: the speech model and language last chosen, and the glossary
+    /// of what is heard wrong. One for the whole app: the model is on the computer, not in a window.
+    pub speech: agent::speech::Prefs,
     /// Custom ribbon tabs and groups, hidden tabs and the Quick Access Toolbar (Customize Ribbon,
     /// #379); the session owns them while running.
     pub ribbon: warkah_engine::RibbonLayout,
@@ -528,6 +531,7 @@ impl Default for UiState {
             check_spelling: true,
             caret_animation: true,
             keyboard: warkah_engine::KeyMap::default(),
+            speech: agent::speech::Prefs::default(),
             ribbon: warkah_engine::RibbonLayout::default(),
             caption_labels: Vec::new(),
             last_caption_label: String::new(),

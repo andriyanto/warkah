@@ -53,6 +53,8 @@ pub fn open_filters(purpose: &str) -> &'static [(&'static str, &'static [&'stati
         "cover" => &[("Cover templates", &["docx", "dotx"])],
         // AI Agent › Attach…: any file; what cannot be read is refused with the reason.
         "agentFile" => &[("All files", &["*"])],
+        // AI Agent › Transcribe Audio › Choose Audio…
+        "audio" => &[("Audio", crate::agent::speech::AUDIO), ("All files", &["*"])],
         "recipients" => &[("Recipient lists", warkah_engine::cmd::mailings::RECIPIENT_EXTENSIONS), ("All files", &["*"])],
         _ => &[("Documents", DOCUMENTS), ("Word document", &["docx"]), ("All files", &["*"])],
     }
@@ -61,15 +63,24 @@ pub fn open_filters(purpose: &str) -> &'static [(&'static str, &'static [&'stati
 /// What to do with the path picked in a dialog.
 pub(crate) enum AfterPick {
     /// Open the picked document from the window showing `document` ([`WordApp::open_file`]).
-    OpenDocument { document: u64 },
+    OpenDocument {
+        document: u64,
+    },
     /// Insert the picked picture, or replace the pending Change Picture target.
     Picture,
     /// Save the document there, then carry on.
-    SaveAs { after: AfterSave, document: u64 },
+    SaveAs {
+        after: AfterSave,
+        document: u64,
+    },
     /// Save a copy there in this format (`pdf`, `docx`, `png`…).
-    Export { ext: String },
+    Export {
+        ext: String,
+    },
     /// Write the PDF of these print settings there (File › Print › Save these pages as PDF).
-    PrintPdf { settings: Value },
+    PrintPdf {
+        settings: Value,
+    },
     /// Load the picked CSV/TSV/text file or spreadsheet as the mail-merge recipients (#240, #334).
     Recipients,
     /// Add every picked font file (#582, #1789).
@@ -82,14 +93,31 @@ pub(crate) enum AfterPick {
     /// Organizer (#377).
     ForDialog,
     /// Put the picked document into the Compare dialog (original or revised, #412).
-    ComparePath { revised: bool },
+    ComparePath {
+        revised: bool,
+    },
     /// Copy the picked cover template into the user's cover folder (Cover Page › Import…).
     CoverTemplate,
     /// AI Agent › Attach…: the file goes with the request being written.
     AgentFile,
+    /// AI Agent › Transcribe Audio › Choose Audio…: the recording to write out.
+    SpeechFile,
+    /// AI Agent › Transcribe Audio › Save As…: the transcript, as a Word document or a PDF.
+    SpeechSave {
+        pdf: bool,
+    },
+    /// Notulen Offline › Choose Audio…, and Export Transcript.
+    MinutesFile,
+    MinutesSave {
+        pdf: bool,
+    },
     /// AI Agent › Save As… under a presentation it made (its number), or Save as PDF… (`pdf`),
     /// then `open` it if asked to.
-    AgentResult { id: u64, open: bool, pdf: bool },
+    AgentResult {
+        id: u64,
+        open: bool,
+        pdf: bool,
+    },
 }
 
 /// What to do once Save As has written the document.
@@ -300,6 +328,24 @@ impl WordApp {
                 let Some(path) = picked else { return Ok(json!({"cancelled": true})) };
                 self.agent.act(crate::agent::Action::Attach(std::path::PathBuf::from(&path)));
                 Ok(json!({"picked": true}))
+            }
+            AfterPick::SpeechFile => {
+                let Some(path) = picked else { return Ok(json!({"cancelled": true})) };
+                crate::agent::speech::set_file(self, std::path::Path::new(&path))?;
+                Ok(json!({"picked": true}))
+            }
+            AfterPick::SpeechSave { pdf } => {
+                let Some(path) = picked else { return Ok(json!({"cancelled": true})) };
+                self.run("ui.agentSpeechSave", json!({"path": path, "format": if pdf { "pdf" } else { "docx" }}))
+            }
+            AfterPick::MinutesFile => {
+                let Some(path) = picked else { return Ok(json!({"cancelled": true})) };
+                crate::agent::offline::set_file(self, std::path::Path::new(&path))?;
+                Ok(json!({"picked": true}))
+            }
+            AfterPick::MinutesSave { pdf } => {
+                let Some(path) = picked else { return Ok(json!({"cancelled": true})) };
+                self.run("ui.agentMinutesSave", json!({"path": path, "format": if pdf { "pdf" } else { "docx" }}))
             }
             AfterPick::AgentResult { id, open, pdf } => {
                 let Some(path) = picked else { return Ok(json!({"cancelled": true})) };
