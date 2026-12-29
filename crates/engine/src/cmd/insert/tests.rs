@@ -1003,3 +1003,36 @@ fn the_cover_page_exports_as_a_template_of_its_own() {
     assert!(plain.run("file.exportCoverPage", &json!({"path": none.to_string_lossy()})).is_err());
     assert!(!none.exists());
 }
+
+/// A text box asked for at a point of a page floats there with the caret in it; `plain` draws
+/// nothing around its text. On the cover it stays part of the cover, and the text after the
+/// cover is as it was.
+#[test]
+fn a_text_box_is_put_at_a_point_of_the_cover() {
+    let mut s = Session::new(warkah_doc::Document::from_text("Body text"));
+    s.run("insert.coverPage", &cover()).unwrap();
+    let end = cover_end(&s.doc).unwrap();
+    let made = s.run("insert.textBox", &json!({"page": 0, "x": 200.0, "y": 420.0, "width": 300.0, "height": 30.0, "plain": true})).unwrap();
+    let story = StoryRef::Part(made["story"].as_u64().unwrap() as u32);
+    assert_eq!(s.sel.focus.story, story, "typing goes into the box");
+    s.run("text.insert", &json!({"text": "Typed on the cover"})).unwrap();
+    assert_eq!(s.doc.plain_text(story), "Typed on the cover");
+    assert_eq!(cover_end(&s.doc), Some(end), "the cover is as long as it was");
+    assert!(s.doc.plain_text(StoryRef::Body).ends_with("Body text"));
+    // Nothing drawn around it, and it sits at the point asked for, on the cover's page.
+    let shape = s.doc.body.iter().take(end + 1).filter_map(|b| b.as_para()).flat_map(|p| p.objects.iter()).find_map(|o| match o {
+        InlineObject::Shape { story: Some(id), fill, stroke, .. } if StoryRef::Part(*id) == story => Some((fill.is_none(), stroke.is_none())),
+        _ => None,
+    });
+    assert_eq!(shape, Some((true, true)), "anchored in the cover, with no fill and no outline");
+    let pos = s.sel.focus.clone();
+    let caret = s.layout().caret_on(&pos, 0).unwrap();
+    assert!(caret.page == 0 && caret.top > 400.0 && caret.top < 460.0 && caret.x > 200.0, "{caret:?}");
+    // Without `plain`, and without a point: the box as it always was, in line at the caret.
+    s.sel = Selection::caret(s.doc.end_of(StoryRef::Body));
+    s.run("insert.textBox", &json!({"text": "Boxed"})).unwrap();
+    assert_eq!(s.doc.parts.values().filter(|p| p.kind == PartKind::TextBox).count(), 2);
+    // A page that is not there is refused.
+    s.sel = Selection::caret(s.doc.end_of(StoryRef::Body));
+    assert!(s.run("insert.textBox", &json!({"page": 99, "x": 10.0, "y": 10.0})).is_err());
+}

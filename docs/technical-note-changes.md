@@ -3080,3 +3080,23 @@ Finish as a user does (it fails with the first fix taken out); the recorder's te
 silent microphone, the list and Use, and `the_folder_is_the_users_to_choose` the folder. Not
 seen on Windows here: the real microphone, and Open Folder (it starts `explorer.exe` with the
 folder as its one argument).
+
+## 149. A double-click on an empty part of the cover types there (29 December 2026)
+
+The owner double-clicked an empty part of the cover page and what he typed showed in the
+page's top left corner, wherever he had clicked. A cover from the installed templates is one
+paragraph with the cover's text boxes anchored to it; that paragraph sits in the corner (the
+cover's section has the template's margins, often none), and every click outside a box is a
+click on it.
+
+- A double-click on an empty part of the cover page, in Print Layout, puts a text box where it
+  was clicked, with no fill and no outline as the cover's own boxes, and the caret in it
+  (`canvas/input.rs`, `type_on_the_cover`). On or beside the cover's own text a double-click
+  selects the word as before; pages after the cover are as before.
+- `insert.textBox` takes `x`, `y` and `page` (floating at that page point, as `insert.shape`
+  does) and `plain` (nothing drawn around the text).
+
+A single click there still puts the caret in the cover's paragraph: there is nowhere else
+for it to go without making something. Tests:
+`double_click_on_an_empty_part_of_the_cover_types_there` (canvas, with real pointer events)
+and `a_text_box_is_put_at_a_point_of_the_cover` (engine).
