@@ -62,7 +62,7 @@ pub(super) fn font_box_sized(
     width: f32,
 ) -> Option<String> {
     let options = crate::widgets::FontComboOptions { id, width, current, items, recent: &[], preview: Some(preview), tip: tl!("Font"), shown_as };
-    crate::widgets::font_combo_with_recent_hint(ui, options)
+    crate::widgets::font_combo_designed(ui, options)
 }
 
 /// The character properties the Font dialog's fields stand for.
