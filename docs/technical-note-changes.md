@@ -3146,3 +3146,35 @@ Tests: `muted_teal_is_a_light_theme_of_its_own`,
 `muted_teal_is_picked_from_the_interface_theme_menu`.
 
 Not changed: the icons' own artwork keeps its colours (the green tick of Editor, for one).
+
+## 153. Themes of the user's own, and the theme file (30 December 2026)
+
+Stage 3 of the themes roadmap (`docs/theme-roadmap.md`).
+
+- **The theme file** (`crates/ui-egui/src/theme_file.rs`): `*.warkah-theme`, a small JSON text
+  with a format version (`"warkahTheme": 1`), a name, a base (`light` or `dark`) and the
+  colours it changes, by name, as `#RRGGBB` or `#RRGGBBAA`. A colour it doesn't name is the
+  base's; a name this build doesn't know is skipped. The 63 colours a theme can set are
+  `theme::COLOR_FIELDS`; the reviewers' colours and the Find highlight are not among them.
+- **Read as hostile input**: at most 64 KB, a wrong shape, version, name or colour is an error
+  that says which, and a theme's name is never used as a path (the file name is made from
+  its letters and digits).
+- **The themes folder**: `Themes` in the settings folder (`Services::themes_dir`), one file a
+  theme. An import never replaces a theme: a name that is taken gets a number. At most 200
+  files are read; one that doesn't read is skipped and logged.
+- **In use**: `theme::Appearance::Custom` (`custom` in `ui.json`) with the theme's name beside
+  it (`customTheme`). `theme::apply_custom` puts the palette in the place of the light or the
+  dark one, as it is based, and pins the interface to that side. A setting that names a theme
+  no longer there leaves the system's appearance.
+- **Commands**: `ui.themes` (the built-in and the user's themes), `ui.theme` with
+  `{"value": "custom", "name"}`, `ui.themeImport {"file"?, "use"?}`, `ui.themeExport
+  {"name"?, "file"?}` and `ui.themeDelete {"name"}`; without a file, import and export ask
+  with the file dialog. They are interface commands: they reach a running app (the control
+  channel, MCP connected to it), not the headless CLI.
+- **Menus**: View › Interface Theme lists the user's themes by name after the built-in ones,
+  then Import Theme…; Options › General lists them in the Interface theme box.
+
+Tests: `theme_file::tests` (four), `a_custom_theme_is_imported_picked_exported_and_deleted`.
+
+Not yet: making or changing a theme in the app (the Theme Editor, stage 4); until then a
+theme is written by hand or by exporting one and editing the file.

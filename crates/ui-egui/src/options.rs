@@ -730,10 +730,23 @@ fn theme_picker(app: &mut WordApp, ui: &mut Ui) {
     use crate::theme::Appearance;
     ui.horizontal(|ui| {
         let label = ui.label(tl!("Interface theme:"));
-        let combo = craft_ui::ComboBox::from_id_salt("interface_theme").selected_text(tl!(app.ui.theme.label())).width(220.0).show_ui(ui, |ui| {
+        let custom: Vec<String> = app.custom_themes().iter().map(|t| t.name.clone()).collect();
+        // A theme of the user's own is shown by its name.
+        let shown = if app.ui.theme == Appearance::Custom && custom.contains(&app.ui.custom_theme) {
+            app.ui.custom_theme.clone()
+        } else {
+            tl!(app.ui.theme.label()).to_string()
+        };
+        let combo = craft_ui::ComboBox::from_id_salt("interface_theme").selected_text(shown).width(220.0).show_ui(ui, |ui| {
             for a in Appearance::ALL {
                 if ui.selectable_label(app.ui.theme == a, tl!(a.label())).clicked() {
                     let _ = app.run("ui.theme", json!({"value": a.code()}));
+                }
+            }
+            for name in &custom {
+                let on = app.ui.theme == Appearance::Custom && &app.ui.custom_theme == name;
+                if ui.selectable_label(on, name.as_str()).clicked() {
+                    let _ = app.run("ui.theme", json!({"value": "custom", "name": name}));
                 }
             }
         });

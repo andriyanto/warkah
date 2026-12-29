@@ -94,6 +94,25 @@ pub(super) fn view(app: &mut WordApp, ui: &mut Ui) {
                         ui.close();
                     }
                 }
+                // The user's own themes, by name, then Import Theme… (a theme file).
+                let custom: Vec<String> = app.custom_themes().iter().map(|t| t.name.clone()).collect();
+                if !custom.is_empty() {
+                    ui.separator();
+                }
+                for name in custom {
+                    let on = app.ui.theme == crate::theme::Appearance::Custom && app.ui.custom_theme == name;
+                    if ui.add(egui::Button::selectable(on, name.as_str()).min_size(vec2(200.0, 0.0))).clicked() {
+                        let _ = app.run("ui.theme", json!({"value": "custom", "name": name}));
+                        ui.close();
+                    }
+                }
+                if app.services.themes_dir.is_some() {
+                    ui.separator();
+                    if ui.add(egui::Button::new(tl!("Import Theme…")).min_size(vec2(200.0, 0.0))).clicked() {
+                        let _ = app.run("ui.themeImport", json!({}));
+                        ui.close();
+                    }
+                }
             },
         );
     });

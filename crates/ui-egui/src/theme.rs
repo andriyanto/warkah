@@ -26,10 +26,14 @@ pub enum Appearance {
     System,
     /// Muted Teal: a light theme of its own (themes roadmap, stage 2).
     Teal,
+    /// A theme of the user's own, from a theme file (stage 3). Which one is kept beside this
+    /// setting (`UiState::custom_theme`); its palette says whether it is dark.
+    Custom,
 }
 
 impl Appearance {
-    /// In menu order.
+    /// The built-in themes, in menu order. [`Appearance::Custom`] is not one: the menus list the
+    /// user's themes by name after these.
     pub const ALL: [Appearance; 4] = [Appearance::System, Appearance::Light, Appearance::Dark, Appearance::Teal];
 
     /// The value used in `ui.json` and by the `ui.theme` command.
@@ -39,11 +43,12 @@ impl Appearance {
             Appearance::Dark => "dark",
             Appearance::System => "system",
             Appearance::Teal => "teal",
+            Appearance::Custom => "custom",
         }
     }
 
     pub fn from_code(code: &str) -> Option<Appearance> {
-        Appearance::ALL.into_iter().find(|a| a.code().eq_ignore_ascii_case(code.trim()))
+        Appearance::ALL.into_iter().chain([Appearance::Custom]).find(|a| a.code().eq_ignore_ascii_case(code.trim()))
     }
 
     /// The English label (translated with `tl!` where shown).
@@ -53,6 +58,7 @@ impl Appearance {
             Appearance::Dark => "Dark",
             Appearance::System => "Use system setting",
             Appearance::Teal => "Muted Teal",
+            Appearance::Custom => "Custom",
         }
     }
 
@@ -60,7 +66,8 @@ impl Appearance {
     /// `System` falls back to light when the OS reports none.
     pub fn is_dark(self, system: Option<egui::Theme>) -> bool {
         match self {
-            Appearance::Light | Appearance::Teal => false,
+            // A custom theme's palette says; the app asks it (`WordApp::ui_is_dark`).
+            Appearance::Light | Appearance::Teal | Appearance::Custom => false,
             Appearance::Dark => true,
             Appearance::System => system == Some(egui::Theme::Dark),
         }
@@ -69,7 +76,7 @@ impl Appearance {
     /// The egui theme preference: `System` stays automatic rather than resolving to a fixed theme.
     pub fn preference(self) -> egui::ThemePreference {
         match self {
-            Appearance::Light | Appearance::Teal => egui::ThemePreference::Light,
+            Appearance::Light | Appearance::Teal | Appearance::Custom => egui::ThemePreference::Light,
             Appearance::Dark => egui::ThemePreference::Dark,
             Appearance::System => egui::ThemePreference::System,
         }
@@ -427,6 +434,89 @@ pub struct Tokens {
     pub header_ink: HeaderInk,
 }
 
+/// One colour of a palette that a theme can set, by its name in a theme file
+/// (`theme_file`): how to read it from a palette and how to set it.
+pub struct ColorField {
+    pub name: &'static str,
+    pub get: fn(&Tokens) -> Color32,
+    pub set: fn(&mut Tokens, Color32),
+}
+
+macro_rules! color_fields {
+    ($(($name:literal, $($path:ident).+)),* $(,)?) => {
+        [$(ColorField { name: $name, get: |t| t.$($path).+, set: |t, c| t.$($path).+ = c }),*]
+    };
+}
+
+/// Every colour a theme can set. Not among them, because they are not a theme's (themes
+/// roadmap, decision 1): the reviewers' colours (`author_colors`, `leader_colors`) and the Find
+/// highlight. A document's page is not a token at all: it stays white.
+pub const COLOR_FIELDS: [ColorField; 63] = color_fields![
+    ("header", header),
+    ("title_bar", title_bar),
+    ("ribbon", ribbon),
+    ("tab_strip", tab_strip),
+    ("canvas", canvas),
+    ("panel", panel),
+    ("border", border),
+    ("border_strong", border_strong),
+    ("text", text),
+    ("text_dim", text_dim),
+    ("text_disabled", text_disabled),
+    ("icon", icon),
+    ("hover", hover),
+    ("pressed", pressed),
+    ("checked", checked),
+    ("accent", accent),
+    ("nav", nav),
+    ("accent_text", accent_text),
+    ("on_accent", on_accent),
+    ("input", input),
+    ("input_border", input_border),
+    ("group_label", group_label),
+    ("ruler", ruler),
+    ("ruler_margin", ruler_margin),
+    ("ruler_tick", ruler_tick),
+    ("status_bar", status_bar),
+    ("selection", selection),
+    ("page_shadow", page_shadow),
+    ("handle", handle),
+    ("handle_shadow", handle_shadow),
+    ("guide", guide),
+    ("equation_box", equation_box),
+    ("crop_handle", crop_handle),
+    ("crop_dim", crop_dim),
+    ("balloon", balloon),
+    ("markup_area", markup_area),
+    ("markup_edge", markup_edge),
+    ("resolved_text", resolved_text),
+    ("menu", menu),
+    ("blue", blue),
+    ("red", red),
+    ("green", green),
+    ("orange", orange),
+    ("close_hover", close_hover),
+    ("close_pressed", close_pressed),
+    ("on_close", on_close),
+    ("nav_selected", nav_selected),
+    ("nav_dim", nav_dim),
+    ("label", label),
+    ("text_faint", text_faint),
+    ("heading", heading),
+    ("field_border", field_border),
+    ("tile_border", tile_border),
+    ("preview_bg", preview_bg),
+    ("rule_light", rule_light),
+    ("placeholder", placeholder),
+    ("menu_hover", menu_hover),
+    ("header_text", header_ink.text),
+    ("header_text_dim", header_ink.text_dim),
+    ("header_text_disabled", header_ink.text_disabled),
+    ("header_hover", header_ink.hover),
+    ("header_border", header_ink.border),
+    ("header_accent", header_ink.accent),
+];
+
 impl Tokens {
     pub fn light() -> Self {
         Tokens {
@@ -679,13 +769,13 @@ impl Tokens {
         [("light", Tokens::light()), ("dark", Tokens::dark()), ("teal", Tokens::teal())]
     }
 
-    /// The colours in use: the dark palette when the interface is dark, else the light palette
-    /// of the theme that [`apply`] set (the Light theme's until then).
+    /// The colours in use: the dark or the light palette that [`apply`] or [`apply_custom`] set
+    /// (the Dark and Light themes' until then), as the interface is dark or light.
     pub fn get(ctx: &egui::Context) -> Tokens {
         if ctx.global_style().visuals.dark_mode {
-            Tokens::dark()
+            ctx.data(|d| d.get_temp::<Palettes>(palettes_id())).map_or_else(Tokens::dark, |p| p.dark)
         } else {
-            ctx.data(|d| d.get_temp::<Tokens>(light_palette_id())).unwrap_or_else(Tokens::light)
+            ctx.data(|d| d.get_temp::<Palettes>(palettes_id())).map_or_else(Tokens::light, |p| p.light)
         }
     }
 }
@@ -1144,9 +1234,15 @@ fn tracked_job(text: &str, font: &FontId, tracking: f32, color: Color32) -> egui
     egui::text::LayoutJob::single_section(text.to_string(), format)
 }
 
-/// Where [`apply`] keeps the light palette in use, for [`Tokens::get`].
-fn light_palette_id() -> egui::Id {
-    egui::Id::unique("warkah.theme.lightPalette")
+/// The palettes in use, kept for [`Tokens::get`]: egui picks light or dark each frame.
+#[derive(Clone, Copy)]
+struct Palettes {
+    light: Tokens,
+    dark: Tokens,
+}
+
+fn palettes_id() -> egui::Id {
+    egui::Id::unique("warkah.theme.palettes")
 }
 
 /// Apply the interface theme setting to egui. Both palettes go in, our light one as egui's light
@@ -1158,10 +1254,25 @@ fn light_palette_id() -> egui::Id {
 /// reporting appearance changes (#311).
 pub fn apply(ctx: &egui::Context, appearance: Appearance) {
     // The light palette is the theme's (Muted Teal has its own); `Tokens::get` reads it back.
-    let light = appearance.light_palette();
-    ctx.data_mut(|d| d.insert_temp(light_palette_id(), light));
-    ctx.set_visuals_of(egui::Theme::Light, visuals(&light));
-    ctx.set_visuals_of(egui::Theme::Dark, visuals(&Tokens::dark()));
+    install(ctx, Palettes { light: appearance.light_palette(), dark: Tokens::dark() }, appearance.preference());
+}
+
+/// Apply a theme of the user's own (`theme_file`): its palette takes the place of the light or
+/// the dark one, as it is based, and the interface is pinned to that side, like a manual Light
+/// or Dark.
+pub fn apply_custom(ctx: &egui::Context, palette: &Tokens) {
+    let (palettes, preference) = if palette.dark {
+        (Palettes { light: Tokens::light(), dark: *palette }, egui::ThemePreference::Dark)
+    } else {
+        (Palettes { light: *palette, dark: Tokens::dark() }, egui::ThemePreference::Light)
+    };
+    install(ctx, palettes, preference);
+}
+
+fn install(ctx: &egui::Context, palettes: Palettes, preference: egui::ThemePreference) {
+    ctx.data_mut(|d| d.insert_temp(palettes_id(), palettes));
+    ctx.set_visuals_of(egui::Theme::Light, visuals(&palettes.light));
+    ctx.set_visuals_of(egui::Theme::Dark, visuals(&palettes.dark));
     ctx.all_styles_mut(|s| {
         s.spacing.item_spacing = egui::vec2(6.0, 4.0);
         s.spacing.button_padding = egui::vec2(8.0, 3.0);
@@ -1175,7 +1286,7 @@ pub fn apply(ctx: &egui::Context, appearance: Appearance) {
     });
     ctx.options_mut(|o| {
         o.fallback_theme = egui::Theme::Light;
-        o.theme_preference = appearance.preference();
+        o.theme_preference = preference;
     });
 }
 

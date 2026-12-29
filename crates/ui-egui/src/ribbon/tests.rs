@@ -1687,3 +1687,81 @@ fn muted_teal_is_picked_from_the_interface_theme_menu() {
         h.render().unwrap().save(std::path::Path::new(&dir).join("muted-teal.png")).unwrap();
     }
 }
+
+/// Themes of the user's own (themes roadmap, stage 3): a theme file is imported into the themes
+/// folder and switched to at once, its colours are the interface's on the next frame, it is
+/// listed by name in View › Interface Theme (after the built-in themes, before Import Theme…)
+/// and kept as the setting; exported, it is a file that reads back; deleted, the interface goes
+/// to the theme it was based on. A theme that is gone leaves the system's appearance.
+#[test]
+fn a_custom_theme_is_imported_picked_exported_and_deleted() {
+    use crate::theme::{Appearance, Tokens};
+    use egui_kittest::kittest::Queryable;
+    let dir = std::env::temp_dir().join(format!("warkah-custom-theme-test-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let themes = dir.join("Themes");
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("from a friend.warkah-theme");
+    std::fs::write(
+        &file,
+        r##"{"warkahTheme":1,"name":"Marun Kantor","base":"light","colors":{"accent":"#8A4A4F","nav":"#8A4A4F","ribbon":"#FBF7F7"}}"##,
+    )
+    .unwrap();
+    let services = crate::Services { themes_dir: Some(themes.clone()), ..Default::default() };
+    let a = WordApp::new(Session::new(warkah_doc::Document::from_text("Text")), services);
+    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1280.0, 800.0)).build_ui_state(
+        |ui, app: &mut WordApp| {
+            let ctx = ui.ctx().clone();
+            app.logic(&ctx);
+            app.ui(ui);
+        },
+        a,
+    );
+    h.state_mut().run("ui.theme", json!({"value": "light"})).unwrap();
+    h.run_steps(2);
+    assert!(h.state_mut().run("ui.theme", json!({"value": "custom", "name": "Marun Kantor"})).is_err(), "not there yet");
+    assert_eq!(h.state_mut().run("ui.themeImport", json!({"file": file.to_string_lossy()})).unwrap()["imported"], "Marun Kantor");
+    h.run_steps(3);
+    let maroon = egui::Color32::from_rgb(0x8A, 0x4A, 0x4F);
+    let t = Tokens::get(&h.ctx);
+    assert_eq!((t.accent, t.ribbon, t.dark, t.text), (maroon, egui::Color32::from_rgb(0xFB, 0xF7, 0xF7), false, Tokens::light().text));
+    assert_eq!((h.state().ui.theme, h.state().ui.custom_theme.as_str()), (Appearance::Custom, "Marun Kantor"));
+    assert!(themes.join("Marun Kantor.warkah-theme").is_file(), "kept in the themes folder");
+    let listed = h.state_mut().run("ui.themes", json!({})).unwrap();
+    assert_eq!(listed["custom"], json!([{"name": "Marun Kantor", "base": "light"}]));
+    assert_eq!(h.state_mut().run("ui.theme", json!({})).unwrap(), json!({"theme": "custom", "dark": false, "name": "Marun Kantor"}));
+    // The same file again is a second theme: the first is not replaced.
+    assert_eq!(h.state_mut().run("ui.themeImport", json!({"file": file.to_string_lossy(), "use": false})).unwrap()["imported"], "Marun Kantor (2)");
+    assert!(h.state_mut().run("ui.themeImport", json!({"file": dir.join("missing.warkah-theme").to_string_lossy()})).is_err());
+
+    // The menu: built-in themes, the user's by name, then Import Theme….
+    h.state_mut().run("ui.theme", json!({"value": "teal"})).unwrap();
+    h.state_mut().run("ui.tab", json!({"tab": "View"})).unwrap();
+    h.run_steps(3);
+    assert_eq!(Tokens::get(&h.ctx).accent, Tokens::teal().accent);
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Interface Theme").click();
+    h.run_steps(3);
+    let top = |h: &egui_kittest::Harness<'_, WordApp>, l: &str| h.get_by_role_and_label(egui::accesskit::Role::Button, l).rect().top();
+    let tops = [top(&h, "Muted Teal"), top(&h, "Marun Kantor"), top(&h, "Marun Kantor (2)"), top(&h, "Import Theme…")];
+    assert!(tops.windows(2).all(|w| w[0] < w[1]), "{tops:?}");
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Marun Kantor").click();
+    h.run_steps(4);
+    assert_eq!(Tokens::get(&h.ctx).accent, maroon, "picked from the menu");
+
+    let out = dir.join("out.warkah-theme");
+    h.state_mut().run("ui.themeExport", json!({"file": out.to_string_lossy()})).unwrap();
+    let back = crate::theme_file::read(&out).unwrap();
+    assert_eq!((back.name.as_str(), back.palette.accent), ("Marun Kantor", maroon));
+
+    assert_eq!(h.state_mut().run("ui.themeDelete", json!({"name": "marun kantor"})).unwrap(), json!({"deleted": "Marun Kantor", "theme": "light"}));
+    h.run_steps(3);
+    assert_eq!((h.state().ui.theme, Tokens::get(&h.ctx).accent), (Appearance::Light, Tokens::light().accent));
+    assert!(!themes.join("Marun Kantor.warkah-theme").exists());
+    // A setting that names a theme no longer there: the system's appearance, not a crash.
+    h.state_mut().ui.custom_theme = "Gone".into();
+    h.state_mut().ui.theme = Appearance::Custom;
+    h.state_mut().themes_changed();
+    h.run_steps(3);
+    assert_eq!(Tokens::get(&h.ctx).accent, Tokens::light().accent);
+    let _ = std::fs::remove_dir_all(&dir);
+}

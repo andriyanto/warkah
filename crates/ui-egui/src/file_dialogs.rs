@@ -51,6 +51,7 @@ pub fn open_filters(purpose: &str) -> &'static [(&'static str, &'static [&'stati
         "font" => &[("Fonts", warkah_fonts::FONT_FILE_EXTS)],
         "sources" => &[("Word sources", &["xml"]), ("All files", &["*"])],
         "cover" => &[("Cover templates", &["docx", "dotx"])],
+        "theme" => &[("Warkah themes", &["warkah-theme"])],
         // AI Agent › Attach…: any file; what cannot be read is refused with the reason.
         "agentFile" => &[("All files", &["*"])],
         // AI Agent › Transcribe Audio › Choose Audio…
@@ -98,6 +99,13 @@ pub(crate) enum AfterPick {
     },
     /// Copy the picked cover template into the user's cover folder (Cover Page › Import…).
     CoverTemplate,
+    /// Add the picked theme file to the user's themes and switch to it (Interface Theme ›
+    /// Import Theme…).
+    ThemeImport,
+    /// Write the user's theme of this name as a theme file there.
+    ThemeExport {
+        name: String,
+    },
     /// AI Agent › Attach…: the file goes with the request being written.
     AgentFile,
     /// AI Agent › Transcribe Audio › Choose Audio…: the recording to write out.
@@ -351,6 +359,23 @@ impl WordApp {
                 let Some(path) = picked else { return Ok(json!({"cancelled": true})) };
                 self.agent.act(crate::agent::Action::Keep { id, path: std::path::PathBuf::from(&path), open, pdf });
                 Ok(json!({"picked": true}))
+            }
+            AfterPick::ThemeImport => {
+                let Some(path) = picked else { return Ok(json!({"cancelled": true})) };
+                match self.import_theme(&path, true) {
+                    Ok(name) => {
+                        self.notify(crate::i18n::fmt(tl!("Theme {name} added"), &[("name", &name)]));
+                        Ok(json!({"imported": name}))
+                    }
+                    Err(e) => {
+                        self.notify(e.clone());
+                        Err(e)
+                    }
+                }
+            }
+            AfterPick::ThemeExport { name } => {
+                let Some(path) = picked else { return Ok(json!({"cancelled": true})) };
+                self.run("ui.themeExport", json!({"name": name, "file": path}))
             }
             AfterPick::CoverTemplate => {
                 let Some(path) = picked else { return Ok(json!({"cancelled": true})) };

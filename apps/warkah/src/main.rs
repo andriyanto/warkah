@@ -381,6 +381,7 @@ fn services(file_dialog: file_dialogs::Hook, ctx: &egui::Context) -> Services {
         // Personal templates live in `Templates` in the settings folder (#2852), made on first save.
         templates_dir: warkah_control_key::settings_dir().map(|d| d.join("Templates")),
         cover_dirs: covers::dirs(),
+        themes_dir: warkah_control_key::settings_dir().map(|d| d.join("Themes")),
         // AI Agent: Claude Code reaches the document through `warkah-cli mcp --connect`, on a
         // control channel of its own, opened the first time something is sent.
         agent_channel: Some(Box::new(|ctx| {
