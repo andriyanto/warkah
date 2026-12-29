@@ -19,9 +19,9 @@ use warkah_doc::props::{EmphasisMark, Highlight, Ligatures, NumForm, NumSpacing,
 use warkah_doc::resolve::ResolvedChar;
 use warkah_doc::{CharProps, Rgb};
 
-use super::chrome::{buttons, color_field};
+use super::chrome::buttons;
 use super::font::{apply_font, font_box, font_sample_props, sample_paper};
-use super::modify_style::pages::{SIZES, UNDERLINES, combo, heading, text_effects};
+use super::modify_style::pages::{SIZES, UNDERLINES, combo, heading};
 use super::{Dialog, Tokens, WordApp, semibold};
 
 /// The Font list's entries for the theme's fonts (Word's names): the body and the headings
@@ -81,6 +81,16 @@ pub struct FontMore {
     pub sample: String,
     /// Set As Default's menu is open.
     pub menu: bool,
+    /// The paragraph style of the selection's first paragraph, by its name.
+    pub style_name: String,
+}
+
+/// The name of the paragraph style at the selection's start, as the interface shows it.
+fn style_name(app: &WordApp) -> String {
+    let s = &app.session;
+    let (a, _) = s.sel.ordered();
+    let id = s.doc.para_at(&a).and_then(|p| p.props.style.clone()).unwrap_or_else(|| "Normal".into());
+    s.doc.styles.get(&id).map_or(id.clone(), crate::i18n::style_name)
 }
 
 impl FontMore {
@@ -97,6 +107,7 @@ impl FontMore {
             font_cs,
             sample: sample.trim().to_string(),
             menu: false,
+            style_name: style_name(app),
         }
     }
 
@@ -179,8 +190,7 @@ pub(super) fn font_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> boo
                     FontPage::OpenType => opentype_page(ui, d),
                     FontPage::TextEffects => {
                         if let Dialog::Font { more, .. } = d {
-                            let rc = shown(more);
-                            text_effects(app, ui, &rc, &mut more.chr);
+                            text_effects_page(app, ui, more);
                         }
                     }
                 }
@@ -193,7 +203,11 @@ pub(super) fn font_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> boo
     let summary = summary(app, d);
     let mut scope = None;
     let (ok, cancel) = crate::rtl::horizontal_top(ui, |ui| {
-        set_as_default_button(app, ui, &mut scope);
+        let what = match d {
+            Dialog::Font { font, size, .. } => crate::i18n::fmt(tl!("{font}, {size} pt"), &[("font", font), ("size", size.trim())]),
+            _ => String::new(),
+        };
+        set_as_default_button(app, ui, &what, &mut scope);
         ui.allocate_ui_with_layout(vec2((size.x - 340.0).max(80.0), 34.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
             ui.add(egui::Label::new(egui::RichText::new(summary).small().color(t.text_dim)).wrap());
         });
@@ -229,7 +243,11 @@ fn side_menu(ui: &mut Ui, d: &mut Dialog, size: Vec2, t: &Tokens) {
     let title = if more.sample.is_empty() { tl!("At the cursor").to_string() } else { tl!("Selection").to_string() };
     p.text(pos2(r.min.x + 14.0, r.min.y + 14.0), egui::Align2::LEFT_TOP, &title, semibold(14.0), white);
     let quoted: String = more.sample.chars().take(18).collect();
-    let line = if quoted.is_empty() { String::new() } else { crate::i18n::fmt(tl!("“{text}”"), &[("text", &quoted)]) };
+    let line = if quoted.is_empty() {
+        more.style_name.clone()
+    } else {
+        crate::i18n::fmt(tl!("“{text}” · {style}"), &[("text", &quoted), ("style", &more.style_name)])
+    };
     p.text(pos2(r.min.x + 14.0, r.min.y + 34.0), egui::Align2::LEFT_TOP, &line, crate::theme::regular(11.5), white.gamma_multiply(0.85));
     let mut y = r.min.y + 60.0;
     for (pg, label, icon) in PAGES {
@@ -279,50 +297,214 @@ fn picked_family(app: &mut WordApp, f: String) -> Option<String> {
     }
 }
 
-fn font_page(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) {
-    let Dialog::Font { font, font_ea, asian, size, bold, italic, underline, color, more, .. } = d else { return };
-    let prev = app.previews.font_preview_fn();
-    heading(ui, tl!("Font"));
-    crate::rtl::horizontal_top(ui, |ui| {
-        crate::rtl::vertical(ui, |ui| {
-            let fams = theme_and_installed(app);
-            let stored = app.previews.font_stored(font);
-            let warning = if font == BODY || font == HEADINGS { None } else { app.font_dialog_warning(&stored) };
-            if let Some(f) = font_box(ui, ("fontdlg_font", font.as_str()), &fams, &*prev, warning.as_deref()).and_then(|f| picked_family(app, f)) {
-                *font = f;
-            }
-        });
-        ui.add_space(8.0);
-        crate::rtl::vertical(ui, |ui| {
-            for (label, b, i) in [("Regular", false, false), ("Italic", false, true), ("Bold", true, false), ("Bold Italic", true, true)] {
-                let mut text = egui::RichText::new(tl!(label));
-                if b {
-                    text = text.strong();
+/// A list box as Word's Font page has them: rows in a framed box `height` points tall, the
+/// selected one filled; each row its label and, on the right, a note (a theme font's family,
+/// "not installed"). The row clicked, if any.
+fn list_box(ui: &mut Ui, id: &str, width: f32, height: f32, rows: &[(String, String, bool)], styles: &[(bool, bool)]) -> Option<usize> {
+    let t = Tokens::get(ui.ctx());
+    let mut picked = None;
+    egui::Frame::new().fill(t.input).stroke(Stroke::new(1.0, t.input_border)).corner_radius(6.0).inner_margin(3.0).show(ui, |ui| {
+        ui.set_width(width - 6.0);
+        egui::ScrollArea::vertical().id_salt(("font_list", id)).max_height(height - 6.0).auto_shrink([false, false]).show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 0.0;
+            for (i, (label, note, on)) in rows.iter().enumerate() {
+                let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 22.0), Sense::click());
+                if *on {
+                    ui.painter().rect_filled(r, 4.0, t.nav);
+                    if !ui.is_rect_visible(r) {
+                        continue;
+                    }
+                } else if resp.hovered() {
+                    ui.painter().rect_filled(r, 4.0, t.hover);
                 }
-                if i {
+                let (fg, dim) = if *on { (egui::Color32::WHITE, egui::Color32::WHITE.gamma_multiply(0.8)) } else { (t.text, t.text_dim) };
+                let (bold, italic) = styles.get(i).copied().unwrap_or_default();
+                let font = if bold { semibold(12.5) } else { crate::theme::regular(12.5) };
+                let mut text = egui::RichText::new(label).font(font).color(fg);
+                if italic {
                     text = text.italics();
                 }
-                if ui.selectable_label(*bold == b && *italic == i, text).clicked() {
-                    *bold = b;
-                    *italic = i;
+                let galley =
+                    egui::WidgetText::from(text).into_galley(ui, Some(egui::TextWrapMode::Truncate), r.width() - 12.0, egui::FontSelection::Default);
+                let at = pos2(r.min.x + 6.0, r.center().y - galley.size().y / 2.0);
+                ui.painter().with_clip_rect(r).galley(at, galley, fg);
+                if !note.is_empty() {
+                    ui.painter().text(pos2(r.max.x - 6.0, r.center().y), egui::Align2::RIGHT_CENTER, note, crate::theme::regular(11.0), dim);
+                }
+                resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::ListBoxOption, true, *on, label));
+                if *on && ui.ctx().memory(|m| !m.data.get_temp::<bool>(ui.scope_id().with(("scrolled", id))).unwrap_or(false)) {
+                    resp.scroll_to_me(Some(egui::Align::Center));
+                    ui.ctx().memory_mut(|m| m.data.insert_temp(ui.scope_id().with(("scrolled", id)), true));
+                }
+                if resp.clicked() {
+                    picked = Some(i);
                 }
             }
         });
     });
-    ui.horizontal_wrapped(|ui| {
-        let l = ui.label(tl!("Size:"));
-        ui.add(egui::TextEdit::singleline(size).desired_width(48.0)).labelled_by(l.id);
-        for s in SIZES {
-            let label = super::modify_style::trim_points(s);
-            let on = size.trim().parse::<f32>().is_ok_and(|v| (v - s).abs() < 0.01);
-            if ui.selectable_label(on, label.clone()).clicked() {
-                *size = label;
+    picked
+}
+
+/// A swatch row: each colour a small square, the current one ringed; the colour clicked.
+fn swatches(ui: &mut Ui, colors: &[Rgb], current: Option<Rgb>) -> Option<Rgb> {
+    let t = Tokens::get(ui.ctx());
+    let mut picked = None;
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 3.0;
+        for c in colors {
+            let (r, resp) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::click());
+            ui.painter().rect(r, 3.0, crate::theme::c32(*c), Stroke::new(1.0, egui::Color32::from_black_alpha(56)), egui::StrokeKind::Inside);
+            if current == Some(*c) {
+                ui.painter().rect_stroke(r.expand(2.0), 4.0, Stroke::new(2.0, t.accent), egui::StrokeKind::Inside);
+            }
+            let hex = c.hex();
+            resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &hex));
+            if resp.on_hover_text(&hex).clicked() {
+                picked = Some(*c);
             }
         }
     });
+    picked
+}
+
+/// `c` mixed toward white (`to` 255) or black (0) by `f`.
+fn mix(c: Rgb, to: u8, f: f32) -> Rgb {
+    let m = |v: u8| (f32::from(v) + (f32::from(to) - f32::from(v)) * f).round().clamp(0.0, 255.0) as u8;
+    Rgb(m(c.0), m(c.1), m(c.2))
+}
+
+/// The ten theme colours a palette shows (the document theme's dark, light and accents).
+fn theme_row(app: &WordApp) -> Vec<Rgb> {
+    let mut row: Vec<Rgb> = app.session.doc.settings.theme_colors.iter().copied().take(10).collect();
+    while row.len() < 10 {
+        row.push(Rgb(0x80, 0x80, 0x80));
+    }
+    row
+}
+
+/// Word's ten standard colours.
+const STANDARD: [Rgb; 10] = [
+    Rgb(0xC0, 0x00, 0x00),
+    Rgb(0xFF, 0x00, 0x00),
+    Rgb(0xFF, 0xC0, 0x00),
+    Rgb(0xFF, 0xFF, 0x00),
+    Rgb(0x92, 0xD0, 0x50),
+    Rgb(0x00, 0xB0, 0x50),
+    Rgb(0x00, 0xB0, 0xF0),
+    Rgb(0x00, 0x70, 0xC0),
+    Rgb(0x00, 0x20, 0x60),
+    Rgb(0x70, 0x30, 0xA0),
+];
+
+/// The compact palette: the theme colours, two tints and a shade of them, and the standard
+/// colours. The colour clicked.
+fn palette(ui: &mut Ui, app: &WordApp, current: Option<Rgb>) -> Option<Rgb> {
+    let theme = theme_row(app);
+    let mut picked = None;
+    ui.spacing_mut().item_spacing.y = 3.0;
+    for row in [
+        theme.clone(),
+        theme.iter().map(|c| mix(*c, 255, 0.6)).collect(),
+        theme.iter().map(|c| mix(*c, 255, 0.35)).collect(),
+        theme.iter().map(|c| mix(*c, 0, 0.35)).collect(),
+    ] {
+        picked = picked.or(swatches(ui, &row, current));
+    }
+    ui.add_space(2.0);
+    picked.or(swatches(ui, &STANDARD, current))
+}
+
+fn font_page(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) {
+    let Dialog::Font { font, font_ea, asian, size, bold, italic, underline, color, more, .. } = d else { return };
+    let prev = app.previews.font_preview_fn();
+    let width = ui.available_width();
+    let (style_w, size_w, gap) = (92.0, 58.0, 8.0);
+    let font_w = (width - style_w - size_w - 2.0 * gap).max(140.0);
+    let field = |ui: &mut Ui, text: &mut String, w: f32, name: &str| {
+        let l = ui.label(name);
+        ui.add(egui::TextEdit::singleline(text).desired_width(w - 12.0)).labelled_by(l.id);
+    };
+    crate::rtl::horizontal_top(ui, |ui| {
+        ui.spacing_mut().item_spacing.x = gap;
+        // Font: type to find, or pick from the list (the theme's fonts first).
+        crate::rtl::vertical(ui, |ui| {
+            ui.set_width(font_w);
+            field(ui, font, font_w, tl!("Font"));
+            let mut fams = theme_and_installed(app);
+            let missing = !font.trim().is_empty() && !fams.iter().any(|f| f.eq_ignore_ascii_case(font.trim()));
+            if missing {
+                fams.insert(2, font.trim().to_string());
+            }
+            let s = &app.session.doc.settings;
+            let typed = font.trim().to_lowercase();
+            // Typing part of a name narrows the list; a whole name (or nothing) shows all of it.
+            let narrow =
+                !typed.is_empty() && !fams.iter().any(|f| f.to_lowercase() == typed) && fams.iter().any(|f| f.to_lowercase().starts_with(&typed));
+            let rows: Vec<(String, String, bool)> = fams
+                .iter()
+                .filter(|f| !narrow || f.to_lowercase().starts_with(&typed))
+                .map(|f| {
+                    let note = match f.as_str() {
+                        BODY => s.minor_font.clone(),
+                        HEADINGS => s.major_font.clone(),
+                        f if missing && f == font.trim() => tl!("not installed").to_string(),
+                        _ => String::new(),
+                    };
+                    (f.clone(), note, f.eq_ignore_ascii_case(font.trim()))
+                })
+                .collect();
+            if let Some(i) = list_box(ui, "font", font_w, 112.0, &rows, &[])
+                && let Some((f, ..)) = rows.get(i)
+            {
+                *font = f.clone();
+            }
+        });
+        crate::rtl::vertical(ui, |ui| {
+            ui.set_width(style_w);
+            let l = ui.label(tl!("Font style"));
+            let mut shown = match (*bold, *italic) {
+                (true, true) => tl!("Bold Italic"),
+                (true, false) => tl!("Bold"),
+                (false, true) => tl!("Italic"),
+                _ => tl!("Regular"),
+            }
+            .to_string();
+            ui.add_enabled(false, egui::TextEdit::singleline(&mut shown).desired_width(style_w - 12.0)).labelled_by(l.id);
+            let styles = [("Regular", false, false), ("Italic", false, true), ("Bold", true, false), ("Bold Italic", true, true)];
+            let rows: Vec<(String, String, bool)> =
+                styles.iter().map(|(l, b, i)| (tl!(l).to_string(), String::new(), *bold == *b && *italic == *i)).collect();
+            let looks: Vec<(bool, bool)> = styles.iter().map(|(_, b, i)| (*b, *i)).collect();
+            if let Some((_, b, i)) = list_box(ui, "style", style_w, 112.0, &rows, &looks).and_then(|i| styles.get(i)) {
+                *bold = *b;
+                *italic = *i;
+            }
+        });
+        crate::rtl::vertical(ui, |ui| {
+            ui.set_width(size_w);
+            field(ui, size, size_w, tl!("Size"));
+            let now = size.trim().parse::<f32>().ok();
+            let rows: Vec<(String, String, bool)> =
+                SIZES.iter().map(|s| (super::modify_style::trim_points(*s), String::new(), now.is_some_and(|v| (v - s).abs() < 0.01))).collect();
+            if let Some((l, ..)) = list_box(ui, "size", size_w, 112.0, &rows, &[]).and_then(|i| rows.get(i)) {
+                *size = l.clone();
+            }
+        });
+    });
+    // The font missing here: shown as another, saved as itself.
+    if font.as_str() != BODY && font.as_str() != HEADINGS {
+        let stored = app.previews.font_stored(font);
+        if let Some(shown) = app.font_dialog_warning(&stored) {
+            ui.label(
+                egui::RichText::new(crate::i18n::fmt(tl!("Not installed — shown as {font}"), &[("font", &shown)]))
+                    .small()
+                    .color(egui::Color32::from_rgb(0xB5, 0x65, 0x3A)),
+            );
+        }
+    }
+    ui.add_space(4.0);
     super::modify_style::pages::grid(ui, "font_scripts", |ui| {
-        if *asian {
-            ui.label(tl!("Asian text font:"));
+        ui.label(tl!("Asian text font"));
+        ui.add_enabled_ui(*asian, |ui| {
             let fams = app.previews.east_asian_families();
             let stored = app.previews.font_stored(font_ea);
             let latin = app.previews.font_stored(font);
@@ -331,56 +513,61 @@ fn font_page(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) {
             {
                 *font_ea = f;
             }
-            ui.end_row();
-        }
-        ui.label(tl!("Complex script font:"));
+        });
+        ui.end_row();
+        ui.label(tl!("Complex script font"));
         let fams = app.previews.families();
         if let Some(f) = font_box(ui, ("fontdlg_cs", more.font_cs.as_str()), &fams, &*prev, None).and_then(|f| picked_family(app, f)) {
             more.font_cs = f;
         }
         ui.end_row();
     });
-    let theme = app.session.doc.settings.theme_colors.clone();
     crate::rtl::horizontal_top(ui, |ui| {
         crate::rtl::vertical(ui, |ui| {
             heading(ui, tl!("Font color"));
-            if ui.selectable_label(color.is_empty() || color == "auto", tl!("Automatic")).clicked() {
+            let auto = color.is_empty() || color == "auto";
+            let t = Tokens::get(ui.ctx());
+            let r = ui.add(
+                egui::Button::new(egui::RichText::new(format!("■ {}", tl!("Automatic"))).color(if auto { t.accent_text } else { t.text }))
+                    .selected(auto),
+            );
+            if r.clicked() {
                 *color = "auto".into();
             }
-            crate::widgets::set_current_pick(ui.ctx(), Some(color.clone()).filter(|c| !c.is_empty()));
-            let picked = crate::widgets::color_grid(ui, &theme);
-            crate::widgets::set_current_pick(ui.ctx(), None);
-            if let Some(c) = picked {
-                *color = c;
+            if let Some(c) = palette(ui, app, Rgb::parse(color)) {
+                *color = c.hex();
             }
-            ui.horizontal(|ui| {
-                ui.label(egui::RichText::new(tl!("Other:")).small());
-                color_field(ui, &theme, color, "Automatic", "auto");
-            });
         });
         ui.add_space(14.0);
         crate::rtl::vertical(ui, |ui| {
             heading(ui, tl!("Underline"));
-            ui.label(tl!("Underline style:"));
-            if let Some(u) = combo(ui, "font_underline", 150.0, more.underline(), &UNDERLINES, tl!("Underline style:")) {
+            ui.label(tl!("Style"));
+            if let Some(u) = combo(ui, "font_underline", 160.0, more.underline(), &UNDERLINES, tl!("Underline style:")) {
                 more.chr.underline = Some(u);
                 *underline = u != Underline::None;
             }
-            ui.label(tl!("Underline color:"));
-            let mut hex = more.chr.underline_color.or(more.rc.underline_color).map(Rgb::hex).unwrap_or_default();
-            let before = hex.clone();
-            ui.add_enabled_ui(more.underline() != Underline::None, |ui| color_field(ui, &theme, &mut hex, "Automatic", ""));
-            if hex != before {
-                more.chr.underline_color = Rgb::parse(&hex);
-            }
+            let l = ui.label(tl!("Colour"));
+            let current = more.chr.underline_color.or(more.rc.underline_color);
+            let shown = current.map_or_else(|| tl!("Automatic").to_string(), Rgb::hex);
+            ui.add_enabled_ui(more.underline() != Underline::None, |ui| {
+                let r = craft_ui::ComboBox::from_id_salt("font_underline_color").width(160.0).selected_text(shown).show_ui(ui, |ui| {
+                    if ui.selectable_label(current.is_none(), tl!("Automatic")).clicked() {
+                        more.chr.underline_color = None;
+                    }
+                    if let Some(c) = palette(ui, app, current) {
+                        more.chr.underline_color = Some(c);
+                    }
+                });
+                let _ = r.response.labelled_by(l.id);
+            });
         });
     });
 }
 
 /// A tile for an on/off effect: its sample drawn as the effect does, its name under it.
-fn effect_tile(ui: &mut Ui, label: &str, sample: egui::RichText, on: bool) -> bool {
+fn effect_tile(ui: &mut Ui, label: &str, sample: egui::RichText, on: bool, width: f32) -> bool {
     let t = Tokens::get(ui.ctx());
-    let (r, resp) = ui.allocate_exact_size(vec2(112.0, 52.0), Sense::click());
+    let (r, resp) = ui.allocate_exact_size(vec2(width, 56.0), Sense::click());
     let fill = if on {
         t.checked
     } else if resp.hovered() {
@@ -405,10 +592,8 @@ fn effects_page(ui: &mut Ui, d: &mut Dialog) {
     let rc = (*more.rc).clone();
     let dstrike = more.chr.double_strike.unwrap_or(rc.double_strike);
     let outline = more.chr.outline.unwrap_or(rc.outline);
-    let shadow = more.chr.shadow.unwrap_or(rc.shadow);
     let emboss = more.chr.emboss.unwrap_or(rc.emboss);
-    let engrave = more.chr.engrave.unwrap_or(rc.engrave);
-    let tiles: [(&str, egui::RichText, bool); 11] = [
+    let tiles: [(&str, egui::RichText, bool); 9] = [
         ("Strikethrough", egui::RichText::new("abc").strikethrough(), *strike),
         ("Double strike", egui::RichText::new("abc").strikethrough(), dstrike),
         ("Superscript", egui::RichText::new("x²"), *sup),
@@ -417,14 +602,13 @@ fn effects_page(ui: &mut Ui, d: &mut Dialog) {
         ("All caps", egui::RichText::new("ABC"), *caps),
         ("Hidden", egui::RichText::new("abc").underline().weak(), *hidden),
         ("Outline", egui::RichText::new("Abc").strong(), outline),
-        ("Shadow", egui::RichText::new("Abc").strong(), shadow),
         ("Emboss", egui::RichText::new("Abc").weak(), emboss),
-        ("Engrave", egui::RichText::new("Abc").weak(), engrave),
     ];
+    let width = ((ui.available_width() - 16.0) / 3.0).clamp(90.0, 160.0);
     let mut clicked = None;
     egui::Grid::new("font_effects").num_columns(3).spacing([8.0, 8.0]).show(ui, |ui| {
         for (i, (label, sample, on)) in tiles.into_iter().enumerate() {
-            if effect_tile(ui, tl!(label), sample, on) {
+            if effect_tile(ui, tl!(label), sample, on, width) {
                 clicked = Some((i, !on));
             }
             if i % 3 == 2 {
@@ -473,26 +657,15 @@ fn effects_page(ui: &mut Ui, d: &mut Dialog) {
             }
             6 => *hidden = on,
             7 => more.chr.outline = Some(on),
-            8 => more.chr.shadow = Some(on),
-            9 => {
+            _ => {
                 more.chr.emboss = Some(on);
                 if on {
                     more.chr.engrave = Some(false);
                 }
             }
-            _ => {
-                more.chr.engrave = Some(on);
-                if on {
-                    more.chr.emboss = Some(false);
-                }
-            }
         }
     }
-    ui.label(
-        egui::RichText::new(tl!("Superscript and Subscript, Small caps and All caps, and Emboss and Engrave turn each other off, as in Word."))
-            .small()
-            .weak(),
-    );
+    ui.label(egui::RichText::new(tl!("Superscript and Subscript, and Small caps and All caps, turn each other off, as in Word.")).small().weak());
     super::modify_style::pages::grid(ui, "font_marks", |ui| {
         ui.label(tl!("Emphasis mark:"));
         let marks: Vec<(EmphasisMark, &str)> = EmphasisMark::ALL.iter().map(|m| (*m, emphasis_label(*m))).collect();
@@ -587,19 +760,19 @@ fn spacing_page(ui: &mut Ui, d: &mut Dialog) {
     let Dialog::Font { spacing, kern, kern_at, more, .. } = d else { return };
     let rc = (*more.rc).clone();
     super::modify_style::pages::grid(ui, "font_spacing", |ui| {
-        let l = ui.label(tl!("Scale:"));
-        let scale = more.chr.scale.unwrap_or(rc.scale);
-        ui.horizontal(|ui| {
-            let items: Vec<(i32, String)> = SCALES.iter().map(|s| (*s as i32, format!("{s:.0}%"))).collect();
-            let refs: Vec<(i32, &str)> = items.iter().map(|(v, n)| (*v, n.as_str())).collect();
-            if let Some(v) = combo(ui, "font_scale", 90.0, scale.round() as i32, &refs, tl!("Scale:")) {
-                more.chr.scale = Some(v as f32);
-            }
-            let mut s = scale;
-            if ui.add(egui::DragValue::new(&mut s).range(1.0..=600.0).suffix("%")).labelled_by(l.id).changed() {
-                more.chr.scale = Some(s);
-            }
-        });
+        ui.label(tl!("Scale:"));
+        let scale = more.chr.scale.unwrap_or(rc.scale).round() as i32;
+        // Word's scales, and the text's own when it is another.
+        let mut values: Vec<i32> = SCALES.iter().map(|s| *s as i32).collect();
+        if !values.contains(&scale) {
+            values.push(scale);
+            values.sort_unstable_by(|a, b| b.cmp(a));
+        }
+        let items: Vec<(i32, String)> = values.iter().map(|v| (*v, format!("{v}%"))).collect();
+        let refs: Vec<(i32, &str)> = items.iter().map(|(v, n)| (*v, n.as_str())).collect();
+        if let Some(v) = combo(ui, "font_scale", 120.0, scale, &refs, tl!("Scale:")) {
+            more.chr.scale = Some(v as f32);
+        }
         ui.end_row();
         if let Some(v) = shift_row(ui, "font_spacing_kind", "Spacing:", ["Normal", "Expanded", "Condensed"], *spacing) {
             *spacing = v;
@@ -673,6 +846,117 @@ fn opentype_page(ui: &mut Ui, d: &mut Dialog) {
     ui.label(egui::RichText::new(tl!("A font that doesn't have a feature is drawn without it.")).small().weak());
 }
 
+/// The Text Effects page's shadows: none, and four of the model's presets, each shown by a tile.
+const SHADOWS: [(&str, &str); 5] =
+    [("", "None"), ("offsetBottomRight", "Outer"), ("offsetBottom", "Below"), ("offsetLeft", "Left"), ("offsetCenter", "Soft")];
+
+/// The Text Effects page, as designed: the fill's colour, the outline, glow and reflection, and
+/// the shadows as tiles. What changes goes into `more.chr.text_effects`.
+fn text_effects_page(app: &mut WordApp, ui: &mut Ui, more: &mut FontMore) {
+    use warkah_doc::effects::{Glow, Shadow};
+    use warkah_doc::wordart::{Reflection, TextEffects, TextFill, TextOutline};
+    let before: TextEffects = shown(more).text_effects.as_deref().cloned().unwrap_or_default();
+    let mut te = before.clone();
+    let t = Tokens::get(ui.ctx());
+    crate::rtl::horizontal_top(ui, |ui| {
+        crate::rtl::vertical(ui, |ui| {
+            heading(ui, tl!("Text fill"));
+            let current = te.fill.as_ref().and_then(TextFill::main_color);
+            ui.horizontal(|ui| {
+                if ui.selectable_label(te.fill.is_none(), tl!("Automatic")).clicked() {
+                    te.fill = None;
+                }
+                if ui.selectable_label(matches!(te.fill, Some(TextFill::None)), tl!("No fill")).clicked() {
+                    te.fill = Some(TextFill::None);
+                }
+            });
+            if let Some(c) = swatches(ui, &theme_row(app), current) {
+                te.fill = Some(TextFill::Solid { color: c, transparency: 0.0 });
+            }
+            heading(ui, tl!("Outline"));
+            let on = te.outline.is_some();
+            let items = [(false, "No outline"), (true, "Solid line")];
+            if let Some(v) = combo(ui, "font_te_outline", 160.0, on, &items, tl!("Outline")) {
+                te.outline = v.then_some(TextOutline { color: Some(Rgb(0x24, 0x24, 0x24)), width: 0.75, transparency: 0.0 });
+            }
+        });
+        ui.add_space(14.0);
+        crate::rtl::vertical(ui, |ui| {
+            ui.set_width(180.0);
+            heading(ui, tl!("Glow"));
+            let mut size = te.glow.map_or(0.0, |g| g.size);
+            let l = ui.label(crate::i18n::fmt(tl!("Size · {n} pt"), &[("n", &super::modify_style::trim_points(size))]));
+            ui.spacing_mut().slider_width = 170.0;
+            // The theme's widget fill is white: the slider's rail in the border colour, so it shows.
+            ui.visuals_mut().widgets.inactive.bg_fill = t.input_border;
+            ui.visuals_mut().selection.bg_fill = t.accent;
+            if ui.add(egui::Slider::new(&mut size, 0.0..=18.0).show_value(false).trailing_fill(true)).labelled_by(l.id).changed() {
+                te.glow = (size > 0.0).then(|| Glow { size, ..te.glow.unwrap_or_default() });
+            }
+            ui.label(tl!("Reflection"));
+            let cur = match te.reflection {
+                None => 0u8,
+                Some(r) if r.size <= 30.0 => 1,
+                Some(_) => 2,
+            };
+            let items = [(0u8, "None"), (1, "Tight"), (2, "Half")];
+            if let Some(v) = combo(ui, "font_te_reflection", 160.0, cur, &items, tl!("Reflection")) {
+                te.reflection = match v {
+                    0 => None,
+                    1 => Some(Reflection { size: 25.0, ..Reflection::default() }),
+                    _ => Some(Reflection { size: 50.0, ..Reflection::default() }),
+                };
+            }
+        });
+    });
+    heading(ui, tl!("Shadow"));
+    let current = SHADOWS.iter().find(|(id, _)| if id.is_empty() { te.shadow.is_none() } else { te.shadow == Shadow::preset(id) }).map(|(id, _)| *id);
+    ui.horizontal(|ui| {
+        for (id, label) in SHADOWS {
+            let on = current == Some(id);
+            let (r, resp) = ui.allocate_exact_size(vec2(62.0, 54.0), Sense::click());
+            let fill = if on {
+                t.checked
+            } else if resp.hovered() {
+                t.hover
+            } else {
+                t.input
+            };
+            ui.painter().rect(r, 8.0, fill, Stroke::new(1.0, if on { t.accent } else { t.input_border }), egui::StrokeKind::Inside);
+            let at = pos2(r.center().x, r.min.y + 20.0);
+            let blue = egui::Color32::from_rgb(0x0F, 0x47, 0x61);
+            if let Some(s) = Shadow::preset(id) {
+                // The shadow's direction at 2.5 px; one with no distance spreads round the letters.
+                let (dx, dy) = s.offset();
+                let len = (dx * dx + dy * dy).sqrt();
+                let off = if len > 0.01 { (dx / len * 2.5, dy / len * 2.5) } else { (0.0, 0.0) };
+                let soft = len <= 0.01;
+                let shade = egui::Color32::from_black_alpha(if soft { 60 } else { 90 });
+                let spreads: &[(f32, f32)] = if soft { &[(-1.5, 0.0), (1.5, 0.0), (0.0, -1.5), (0.0, 1.5)] } else { &[(0.0, 0.0)] };
+                for spread in spreads {
+                    ui.painter().text(
+                        pos2(at.x + off.0 + spread.0, at.y + off.1 + spread.1),
+                        egui::Align2::CENTER_CENTER,
+                        "Aa",
+                        semibold(18.0),
+                        shade,
+                    );
+                }
+            }
+            ui.painter().text(at, egui::Align2::CENTER_CENTER, "Aa", semibold(18.0), blue);
+            ui.painter().text(pos2(r.center().x, r.max.y - 7.0), egui::Align2::CENTER_BOTTOM, tl!(label), crate::theme::regular(11.0), t.text_dim);
+            resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, tl!(label)));
+            if resp.clicked() {
+                te.shadow = Shadow::preset(id);
+            }
+        }
+    });
+    if te != before {
+        let empty = te.fill.is_none() && te.outline.is_none() && te.shadow.is_none() && te.glow.is_none() && te.reflection.is_none();
+        more.chr.text_effects = (!empty).then(|| Box::new(te));
+    }
+}
+
 /// The sample's formatting: the dialog's own fields, with the pages' other changes on top.
 fn sample_props(app: &mut WordApp, d: &Dialog) -> CharProps {
     let Dialog::Font { font, size, color, bold, italic, underline, strike, small_caps, caps, hidden, spacing, sup, sub, more, .. } = d else {
@@ -711,101 +995,169 @@ fn sample_props(app: &mut WordApp, d: &Dialog) -> CharProps {
     p
 }
 
-/// The preview: the selected text (or a sample) as edited, drawn by the document's renderer,
-/// and a line on the font: the theme's, or a missing font drawn as another.
+/// One line or paragraph of the preview drawn by the document's renderer: `para` laid out
+/// `w`×`h` points, cached under `key`; with `baseline`, also the row (points from the top) its
+/// ink stands on, for a baseline drawn under it.
+fn preview_image(
+    app: &mut WordApp,
+    ui: &Ui,
+    key: &str,
+    para: warkah_doc::Paragraph,
+    (w, h): (f32, f32),
+) -> Option<(egui::TextureHandle, Option<f32>)> {
+    let ppp = ui.ctx().pixels_per_point();
+    let ctx = ui.ctx().clone();
+    let bid = egui::Id::unique(("font_preview_baseline", key));
+    let tex = app.previews.get_or(ui.ctx(), key, || {
+        let img = crate::previews::snippet(&warkah_doc::Document::new(), para, w, h, ppp, 2.0)?;
+        let [iw, ih] = img.size;
+        let inked =
+            |y: usize| img.pixels.get(y * iw..(y + 1) * iw).is_some_and(|row| row.iter().any(|p| p.a() > 0 && p.r().min(p.g()).min(p.b()) < 160));
+        if let Some(bottom) = (0..ih).rev().find(|y| inked(*y)) {
+            ctx.data_mut(|d| d.insert_temp(bid, (bottom + 1) as f32 / ppp));
+        }
+        Some(img)
+    })?;
+    let base = ui.ctx().data(|d| d.get_temp::<f32>(bid));
+    Some((tex, base))
+}
+
+/// Draws a preview image at `at` (its top left, or its top centre when `centred`), clipped to
+/// `clip`; returns the rectangle drawn.
+fn draw_image(p: &egui::Painter, tex: &egui::TextureHandle, ppp: f32, at: egui::Pos2, centred: bool, clip: Rect) -> Rect {
+    let sz = tex.size_vec2() / ppp;
+    let min = if centred { pos2(at.x - sz.x / 2.0, at.y) } else { at };
+    let r = Rect::from_min_size(min, sz);
+    p.with_clip_rect(clip).image(tex.id(), r, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), egui::Color32::WHITE);
+    r
+}
+
+/// The preview, as designed: the selected text in its sentence between grey lines, then what
+/// the page changes (the text large; letters and their baseline for Character Spacing; figures
+/// and letter pairs for OpenType), and a line on the font.
 fn preview_panel(app: &mut WordApp, ui: &mut Ui, d: &Dialog, size: Vec2, t: &Tokens) {
     let (r, _) = ui.allocate_exact_size(size, Sense::hover());
     let p = ui.painter_at(r);
     p.rect_filled(r, 6.0, t.panel);
     p.rect_stroke(r, 6.0, Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
     p.text(pos2(r.min.x + 12.0, r.min.y + 10.0), egui::Align2::LEFT_TOP, tl!("Preview").to_uppercase(), semibold(11.0), t.accent_text);
-    let page = Rect::from_min_max(pos2(r.min.x + 10.0, r.min.y + 32.0), pos2(r.max.x - 10.0, r.max.y - 10.0));
-    let paper = sample_paper(app);
-    p.rect(page, 3.0, crate::previews::preview_tint(t, false), Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
-    let inner = page.shrink(10.0);
-    if inner.width() < 40.0 || inner.height() < 60.0 {
+    p.text(pos2(r.max.x - 12.0, r.min.y + 10.0), egui::Align2::RIGHT_TOP, tl!("Your selected text"), crate::theme::regular(11.0), t.text_dim);
+    let page_r = Rect::from_min_max(pos2(r.min.x + 10.0, r.min.y + 32.0), pos2(r.max.x - 10.0, r.max.y - 10.0));
+    p.rect(page_r, 3.0, crate::previews::preview_tint(t, false), Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
+    let inner = page_r.shrink(12.0);
+    if inner.width() < 40.0 || inner.height() < 80.0 {
         return;
     }
-    let Dialog::Font { font, more, .. } = d else { return };
-    // Grey bars: the text around the selection.
-    let bar = |y: f32, w: f32| {
-        p.rect_filled(Rect::from_min_size(pos2(inner.min.x, y), vec2(inner.width() * w, 5.0)), 2.5, egui::Color32::from_gray(0xD6));
-    };
-    bar(inner.min.y + 4.0, 1.0);
-    bar(inner.min.y + 16.0, 0.72);
+    let Dialog::Font { font, more, page, .. } = d else { return };
+    let ppp = ui.ctx().pixels_per_point();
+    let w = inner.width();
     let props = sample_props(app, d);
     let text = if more.sample.is_empty() { tl!("AaBbYyZz").to_string() } else { more.sample.clone() };
-    let ppp = ui.ctx().pixels_per_point();
-    let dark = app.session.view.dark_mode;
-    let (w, h) = (inner.width(), (inner.height() * 0.45).min(130.0));
-    let big_pt = (props.size.unwrap_or(12.0) * 2.2).clamp(18.0, 56.0);
-    let big = CharProps { size: Some(big_pt), ..props.clone() };
-    // One centred line, as tall as the text: it is then centred in the area.
-    let line_h = (big_pt * 1.5 + 8.0).min(h);
-    let key = format!("fontdlg:{text}:{big:?}:{paper:?}:{dark}:{w}:{line_h}:{ppp}");
-    let tex = app.previews.get_or(ui.ctx(), &key, || {
-        let mut para = warkah_doc::Paragraph::with_text(&text, big.clone());
-        para.props.align = Some(warkah_doc::props::Align::Center);
+    let bar = |y: f32, f: f32| {
+        p.rect_filled(Rect::from_min_size(pos2(inner.min.x, y), vec2(w * f, 5.0)), 2.5, egui::Color32::from_gray(0xD6));
+    };
+    let mut y = inner.min.y;
+    bar(y, 1.0);
+    y += 12.0;
+    // The selected text in its sentence, at its own size (up to 16 pt).
+    let small = CharProps { size: Some(props.size.unwrap_or(12.0).clamp(10.0, 16.0)), ..props.clone() };
+    let lead = format!("{} ", tl!("This report covers"));
+    let tail = format!(" {}", tl!("of the periodic supervision."));
+    let key = format!("fontdlg-context:{text}:{small:?}:{w}:{ppp}");
+    let grey = CharProps { size: Some(12.0), color: Some(warkah_doc::TextColor::Rgb(Rgb(0x26, 0x26, 0x26))), ..Default::default() };
+    let mut para = warkah_doc::Paragraph::with_text(&format!("{lead}{text}{tail}"), grey);
+    let a = lead.chars().count();
+    let b = a + text.chars().count();
+    let s = small.clone();
+    let _ = para.format(a, b, &|c| *c = s.clone());
+    para.props.space_before = Some(0.0);
+    para.props.space_after = Some(0.0);
+    if let Some((tex, _)) = preview_image(app, ui, &key, para, (w, 52.0)) {
+        y = draw_image(&p, &tex, ppp, pos2(inner.min.x, y), false, inner).max.y.min(y + 52.0) + 2.0;
+    }
+    bar(y, 0.82);
+    y += 14.0;
+    p.line_segment([pos2(inner.min.x, y), pos2(inner.max.x, y)], Stroke::new(1.0, t.border));
+    y += 8.0;
+    // The font's line at the foot.
+    let note = font_note(app, font);
+    let galley = p.layout(note, crate::theme::regular(11.5), t.text_dim, w);
+    let foot = inner.max.y - galley.size().y;
+    p.line_segment([pos2(inner.min.x, foot - 8.0), pos2(inner.max.x, foot - 8.0)], Stroke::new(1.0, t.border));
+    p.galley(pos2(inner.min.x, foot), galley, t.text_dim);
+    let area = Rect::from_min_max(pos2(inner.min.x, y), pos2(inner.max.x, foot - 14.0));
+    if area.height() < 30.0 {
+        return;
+    }
+    let line = |app: &mut WordApp, key: &str, text: &str, props: &CharProps, h: f32, centre: bool| {
+        let mut para = warkah_doc::Paragraph::with_text(text, props.clone());
+        if centre {
+            para.props.align = Some(warkah_doc::props::Align::Center);
+        }
         para.props.space_before = Some(0.0);
         para.props.space_after = Some(0.0);
-        crate::previews::snippet(&warkah_doc::Document::new(), para, w, line_h, ppp, 2.0)
-    });
-    let area = Rect::from_min_size(pos2(inner.min.x, inner.min.y + 34.0), vec2(w, h));
-    p.line_segment([pos2(inner.min.x, area.min.y - 6.0), pos2(inner.max.x, area.min.y - 6.0)], Stroke::new(1.0, t.border));
-    match tex {
-        Some(tex) => {
-            let sz = tex.size_vec2() / ppp;
-            let at = pos2(area.center().x - sz.x.min(w) / 2.0, area.center().y - sz.y.min(h) / 2.0);
-            let shown = Rect::from_min_size(at, sz.min(area.size()));
-            let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2((shown.width() / sz.x).min(1.0), (shown.height() / sz.y).min(1.0)));
-            p.with_clip_rect(area).image(tex.id(), shown, uv, egui::Color32::WHITE);
+        preview_image(app, ui, key, para, (w, h))
+    };
+    match page {
+        FontPage::Spacing => {
+            // Letters whose spacing shows, on their baseline.
+            let pt = 30.0;
+            let big = CharProps { size: Some(pt), ..props.clone() };
+            let key = format!("fontdlg-ava:{big:?}:{w}:{ppp}");
+            if let Some((tex, base)) = line(app, &key, "AVA To", &big, pt * 1.6, false) {
+                let drawn = draw_image(&p, &tex, ppp, area.min, false, area);
+                if let Some(b) = base {
+                    let by = drawn.min.y + b;
+                    let mut x = area.min.x;
+                    while x < area.max.x {
+                        p.line_segment(
+                            [pos2(x, by), pos2((x + 4.0).min(area.max.x), by)],
+                            Stroke::new(1.0, egui::Color32::from_rgb(0xB5, 0x65, 0x3A)),
+                        );
+                        x += 7.0;
+                    }
+                }
+                let cap = p.layout(tl!("Dashed line: the baseline the text sits on").to_string(), crate::theme::regular(11.0), t.text_dim, w);
+                p.galley(pos2(area.min.x, drawn.max.y + 4.0), cap, t.text_dim);
+            }
         }
-        None => ui.ctx().request_repaint(),
-    }
-    // The text in a sentence of grey text, at its own size (up to 16 pt).
-    let small = CharProps { size: Some(props.size.unwrap_or(12.0).clamp(8.0, 16.0)), ..props.clone() };
-    let ch = 76.0_f32.min(inner.max.y - area.max.y - 110.0).max(0.0);
-    if ch > 30.0 {
-        let lead = format!("{} ", tl!("Text before the selection,"));
-        let tail = format!(" {}", tl!("and the text after it, as on the page."));
-        let key = format!("fontdlg-context:{text}:{small:?}:{w}:{ch}:{ppp}");
-        let tex = app.previews.get_or(ui.ctx(), &key, || {
-            let grey = CharProps { size: Some(11.0), color: Some(warkah_doc::TextColor::Rgb(Rgb(0x80, 0x80, 0x80))), ..Default::default() };
-            let mut para = warkah_doc::Paragraph::with_text(&format!("{lead}{text}{tail}"), grey);
-            let a = lead.chars().count();
-            let b = a + text.chars().count();
-            let s = small.clone();
-            let _ = para.format(a, b, &|c| *c = s.clone());
-            para.props.space_before = Some(0.0);
-            para.props.space_after = Some(0.0);
-            crate::previews::snippet(&warkah_doc::Document::new(), para, w, ch, ppp, 2.0)
-        });
-        if let Some(tex) = tex {
-            let sz = tex.size_vec2() / ppp;
-            let shown = Rect::from_min_size(pos2(inner.min.x, area.max.y + 54.0), sz.min(vec2(w, ch)));
-            let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2((shown.width() / sz.x).min(1.0), (shown.height() / sz.y).min(1.0)));
-            p.image(tex.id(), shown, uv, egui::Color32::WHITE);
+        FontPage::OpenType => {
+            let figures = CharProps { size: Some(15.0), ..props.clone() };
+            let key = format!("fontdlg-figures:{figures:?}:{w}:{ppp}");
+            let mut y = area.min.y;
+            for (i, text) in ["Rp 1.110.000", "Rp 8.865.250"].into_iter().enumerate() {
+                if let Some((tex, _)) = line(app, &format!("{key}:{i}"), text, &figures, 24.0, false) {
+                    y = draw_image(&p, &tex, ppp, pos2(area.min.x, y), false, area).max.y;
+                }
+            }
+            let pairs = CharProps { size: Some(17.0), ..props.clone() };
+            let key = format!("fontdlg-pairs:{pairs:?}:{w}:{ppp}");
+            if let Some((tex, _)) = line(app, &key, "office · fluff · Th", &pairs, 28.0, false) {
+                y = draw_image(&p, &tex, ppp, pos2(area.min.x, y + 4.0), false, area).max.y;
+            }
+            let on = more.chr.ligatures.or(more.rc.ligatures).is_none_or(|l| l.standard || l.contextual);
+            let cap = if on { tl!("Ligatures on: “ff”, “ffi” and “Th” join.") } else { tl!("Ligatures off: every letter stands alone.") };
+            let cap = p.layout(cap.to_string(), crate::theme::regular(11.0), t.text_dim, w);
+            p.galley(pos2(area.min.x, y + 4.0), cap, t.text_dim);
+        }
+        _ => {
+            // The text large, and a sample sentence, in the middle of what is left.
+            let pt = (props.size.unwrap_or(12.0) * 2.0).clamp(18.0, 40.0);
+            let big = CharProps { size: Some(pt), ..props.clone() };
+            let key = format!("fontdlg-big:{text}:{big:?}:{w}:{ppp}");
+            let sample = CharProps { size: Some(11.0), ..props.clone() };
+            let key2 = format!("fontdlg-sample:{sample:?}:{w}:{ppp}");
+            let big_h = pt * 1.5;
+            let total = big_h + 24.0;
+            let top = area.center().y - total / 2.0;
+            if let Some((tex, _)) = line(app, &key, &text, &big, big_h, true) {
+                draw_image(&p, &tex, ppp, pos2(area.center().x, top), true, area);
+            }
+            if let Some((tex, _)) = line(app, &key2, tl!("A sample sentence 0123456789"), &sample, 20.0, true) {
+                draw_image(&p, &tex, ppp, pos2(area.center().x, top + big_h + 2.0), true, area);
+            }
         }
     }
-    // The pangram in the same formatting, at its own size.
-    let line = tl!("The quick brown fox jumps over the lazy dog. 0123456789").to_string();
-    let lh = 44.0_f32.min(inner.max.y - area.max.y - 60.0).max(0.0);
-    if lh > 18.0 {
-        let key = format!("fontdlg-line:{line}:{small:?}:{paper:?}:{dark}:{w}:{lh}:{ppp}");
-        if let Some(tex) = app.previews.get_or(ui.ctx(), &key, || crate::previews::font_sample(&line, &small, None, (w, lh, ppp), paper, dark)) {
-            let sz = tex.size_vec2() / ppp;
-            let at = pos2(inner.min.x, area.max.y + 6.0);
-            let shown = Rect::from_min_size(at, sz.min(vec2(w, lh)));
-            let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2((shown.width() / sz.x).min(1.0), (shown.height() / sz.y).min(1.0)));
-            p.image(tex.id(), shown, uv, egui::Color32::WHITE);
-        }
-    }
-    let note = font_note(app, font);
-    let galley = p.layout(note, crate::theme::regular(11.5), t.text_dim, inner.width());
-    let gh = galley.size().y;
-    let y = inner.max.y - gh;
-    p.line_segment([pos2(inner.min.x, y - 8.0), pos2(inner.max.x, y - 8.0)], Stroke::new(1.0, t.border));
-    p.galley(pos2(inner.min.x, y), galley, t.text_dim);
 }
 
 /// The preview's line on the font: the theme's font it is, or the face a missing font is shown
@@ -840,7 +1192,7 @@ fn summary(app: &mut WordApp, d: &Dialog) -> String {
         HEADINGS => crate::i18n::fmt(tl!("{theme} ({font})"), &[("theme", HEADINGS), ("font", &s.major_font)]),
         f => f.to_string(),
     };
-    let mut parts = vec![crate::i18n::fmt(tl!("Font: {font}"), &[("font", &shown)])];
+    let mut parts = vec![shown];
     if !size.trim().is_empty() {
         parts.push(crate::i18n::fmt(tl!("{size} pt"), &[("size", size.trim())]));
     }
@@ -875,7 +1227,7 @@ fn summary(app: &mut WordApp, d: &Dialog) -> String {
 /// The Font dialog's Set As Default: a menu of where the font and size become the default, as
 /// Word asks. `scope` is what was picked (`document` or `all`). Greyed out, the reason on hover,
 /// while the document can't change its default (Restrict Editing).
-fn set_as_default_button(app: &WordApp, ui: &mut Ui, scope: &mut Option<&'static str>) {
+fn set_as_default_button(app: &WordApp, ui: &mut Ui, what: &str, scope: &mut Option<&'static str>) {
     let why = app.session.why_disabled("format.setDefault");
     let r = ui.add_enabled(why.is_none(), egui::Button::new(tl!("Set As Default")));
     let r = match why {
@@ -883,11 +1235,24 @@ fn set_as_default_button(app: &WordApp, ui: &mut Ui, scope: &mut Option<&'static
         None => r.on_hover_text(tl!("Make this font and size the default for Normal text")),
     };
     egui::Popup::menu(&r).show(|ui| {
-        if ui.button(tl!("This document only")).clicked() {
-            *scope = Some("document");
-        }
-        if ui.button(tl!("This document and all new documents")).clicked() {
-            *scope = Some("all");
+        let t = Tokens::get(ui.ctx());
+        ui.set_width(330.0);
+        let head = crate::i18n::fmt(tl!("Make {what} the default for Normal text in:"), &[("what", what)]);
+        ui.label(egui::RichText::new(head).small().color(t.text_dim));
+        ui.add_space(2.0);
+        for (id, title, hint) in [
+            ("document", "This document only", "Headings and text with its own font stay as they are."),
+            ("all", "This document and all new documents", "Remembered: every new blank document starts with it."),
+        ] {
+            let text = egui::RichText::new(format!("{}\n", tl!(title))).strong();
+            let mut job = egui::text::LayoutJob::default();
+            text.append_to(&mut job, ui.style(), egui::FontSelection::Default, egui::Align::LEFT);
+            egui::RichText::new(tl!(hint)).small().color(t.text_dim).append_to(&mut job, ui.style(), egui::FontSelection::Default, egui::Align::LEFT);
+            let r = ui.add(egui::Button::new(job).frame(false).min_size(vec2(320.0, 0.0)));
+            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!(title)));
+            if r.clicked() {
+                *scope = Some(id);
+            }
         }
     });
 }
