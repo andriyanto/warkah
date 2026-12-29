@@ -305,3 +305,39 @@ fn the_units_box_shows_lengths_in_centimetres() {
         h.render().unwrap().save(std::path::Path::new(&dir).join("units-cm.png")).unwrap();
     }
 }
+
+/// The Fonts page is the Font dialog's Font page (§143): its lists show the style's font, style
+/// and size (the size scrolled into sight, 20 being past the list's end), and picking in them
+/// sets the style's, +Body as the theme's font and not the family it is now.
+#[test]
+fn the_fonts_page_is_the_font_dialogs() {
+    use egui_kittest::kittest::By;
+    let mut app = app_with("Pendahuluan", "Heading 1");
+    app.dialog = Dialog::modify_style(&app, "Heading1");
+    if let Some(Dialog::ModifyStyle { form, .. }) = &mut app.dialog {
+        form.page = StylePage::Fonts;
+    }
+    let mut h = harness(app);
+    h.run_steps(3);
+    let option = |h: &egui_kittest::Harness<'_, WordApp>, label: &str| h.get(By::new().role(Role::ListBoxOption).label(label)).rect();
+    let field = h.get(By::new().role(Role::TextInput).label("Size")).rect();
+    let twenty = option(&h, "20");
+    assert!(twenty.top() > field.bottom() && twenty.bottom() < field.bottom() + 120.0, "20 is in sight: {twenty:?} under {field:?}");
+    let fonts: Vec<String> =
+        h.query_all(By::new().role(Role::TextInput).label("Font")).filter_map(|n| n.accesskit_node().value().map(|v| v.to_string())).collect();
+    assert!(fonts.iter().any(|v| v == "+Headings"), "Heading 1 is +Headings: {fonts:?}");
+
+    h.get(By::new().role(Role::ListBoxOption).label("Bold Italic")).click();
+    h.run_steps(2);
+    h.get(By::new().role(Role::ListBoxOption).label("+Body")).click();
+    h.run_steps(2);
+    let f = form(&h);
+    assert_eq!((f.chr.bold, f.chr.italic), (Some(true), Some(true)));
+    assert_eq!(f.chr.font_theme, Some(warkah_doc::props::ThemeFont::Minor), "+Body is the theme's font");
+    // Below the page's fold: brought into sight first, as a scroll would.
+    h.get(By::new().role(Role::CheckBox).label("Small caps")).scroll_to_me();
+    h.run_steps(3);
+    h.get(By::new().role(Role::CheckBox).label("Small caps")).click();
+    h.run_steps(2);
+    assert_eq!(form(&h).chr.small_caps, Some(true), "the effect tiles set the style's");
+}

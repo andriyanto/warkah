@@ -149,7 +149,7 @@ enum Shift {
     Less,
 }
 
-const SCALES: [f32; 8] = [200.0, 150.0, 100.0, 90.0, 80.0, 66.0, 50.0, 33.0];
+pub(super) const SCALES: [f32; 8] = [200.0, 150.0, 100.0, 90.0, 80.0, 66.0, 50.0, 33.0];
 
 /// The dialog's body: the design's 900 by 584 points under the title bar, smaller in a small
 /// window (the page then scrolls).
@@ -392,14 +392,14 @@ fn shown(more: &FontMore) -> ResolvedChar {
 }
 
 /// A font box with the theme's fonts first (+Body, +Headings), then the installed families.
-fn theme_and_installed(app: &mut WordApp) -> Vec<String> {
+pub(super) fn theme_and_installed(app: &mut WordApp) -> Vec<String> {
     let mut fams = vec![BODY.to_string(), HEADINGS.to_string()];
     fams.extend(app.previews.families());
     fams
 }
 
 /// Runs the font box's extra entries (Add Font…, Load System Fonts) or returns the family picked.
-fn picked_family(app: &mut WordApp, f: String) -> Option<String> {
+pub(super) fn picked_family(app: &mut WordApp, f: String) -> Option<String> {
     if f == crate::widgets::ADD_FONT {
         let _ = app.run("font.add", json!({}));
         None
@@ -414,7 +414,7 @@ fn picked_family(app: &mut WordApp, f: String) -> Option<String> {
 /// A list box as Word's Font page has them: rows in a framed box `height` points tall, the
 /// selected one filled; each row its label and, on the right, a note (a theme font's family,
 /// "not installed"). The row clicked, if any.
-fn list_box(ui: &mut Ui, id: &str, width: f32, height: f32, rows: &[(String, String, bool)], styles: &[(bool, bool)]) -> Option<usize> {
+pub(super) fn list_box(ui: &mut Ui, id: &str, width: f32, height: f32, rows: &[(String, String, bool)], styles: &[(bool, bool)]) -> Option<usize> {
     let t = Tokens::get(ui.ctx());
     let k = Look::of(ui);
     let mut picked = None;
@@ -439,11 +439,10 @@ fn list_box(ui: &mut Ui, id: &str, width: f32, height: f32, rows: &[(String, Str
                 ui.spacing_mut().item_spacing.y = 0.0;
                 for (i, (label, note, on)) in rows.iter().enumerate() {
                     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 22.0), Sense::click());
+                    // The selected row goes on even out of sight: it asks to be scrolled to below
+                    // (it used to stop here, so a selection below the list's end stayed hidden).
                     if *on {
                         ui.painter().rect_filled(r, 4.0, k.accent);
-                        if !ui.is_rect_visible(r) {
-                            continue;
-                        }
                     } else if resp.hovered() {
                         ui.painter().rect_filled(r, 4.0, t.hover);
                     }
@@ -466,7 +465,13 @@ fn list_box(ui: &mut Ui, id: &str, width: f32, height: f32, rows: &[(String, Str
                         ui.painter().text(pos2(r.max.x - 6.0, r.center().y), egui::Align2::RIGHT_CENTER, note, crate::theme::regular(11.0), dim);
                     }
                     resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::ListBoxOption, true, *on, label));
-                    if *on && ui.ctx().memory(|m| !m.data.get_temp::<bool>(ui.scope_id().with(("scrolled", id))).unwrap_or(false)) {
+                    // Once, on a frame that is drawn: a window's first frame measures it unseen, and
+                    // a scroll asked for then is lost (a size of 20 stayed below the list's end).
+                    if *on
+                        && !ui.is_sizing_pass()
+                        && ui.is_visible()
+                        && ui.ctx().memory(|m| !m.data.get_temp::<bool>(ui.scope_id().with(("scrolled", id))).unwrap_or(false))
+                    {
                         resp.scroll_to_me(Some(egui::Align::Center));
                         ui.ctx().memory_mut(|m| m.data.insert_temp(ui.scope_id().with(("scrolled", id)), true));
                     }
@@ -536,7 +541,7 @@ const STANDARD: [Rgb; 10] = [
 
 /// The compact palette: the theme colours, two tints and a shade of them, and the standard
 /// colours. The colour clicked.
-fn palette(ui: &mut Ui, app: &WordApp, current: Option<Rgb>) -> Option<Rgb> {
+pub(super) fn palette(ui: &mut Ui, app: &WordApp, current: Option<Rgb>) -> Option<Rgb> {
     let theme = theme_row(app);
     let mut picked = None;
     ui.spacing_mut().item_spacing.y = 3.0;
@@ -642,7 +647,7 @@ impl Look {
 }
 
 /// The page's fields as designed: 26 points tall, 13-point text, rounded, with a light border.
-fn form_style(ui: &mut Ui, k: &Look) {
+pub(super) fn form_style(ui: &mut Ui, k: &Look) {
     let s = ui.style_mut();
     s.spacing.interact_size.y = 26.0;
     s.spacing.button_padding = vec2(8.0, 4.0);
@@ -660,13 +665,13 @@ fn form_style(ui: &mut Ui, k: &Look) {
 }
 
 /// A field's label: 12 points, as designed, without Word's colon.
-fn label(ui: &mut Ui, text: &str) -> egui::Response {
+pub(super) fn label(ui: &mut Ui, text: &str) -> egui::Response {
     let k = Look::of(ui);
     ui.label(egui::RichText::new(text.trim_end_matches(':')).font(crate::theme::regular(12.0)).color(k.label))
 }
 
 /// A section heading as designed: small capitals in the heading green.
-fn section(ui: &mut Ui, text: &str) {
+pub(super) fn section(ui: &mut Ui, text: &str) {
     let k = Look::of(ui);
     ui.label(egui::RichText::new(text.to_uppercase()).font(semibold(11.0)).color(k.head));
 }
@@ -682,15 +687,15 @@ fn page_note(ui: &mut Ui, text: &str) {
 }
 
 /// The grid of label and box the design uses: a 128-point label column, 10 points apart.
-fn form_grid(ui: &mut Ui, id: &str, add: impl FnOnce(&mut Ui)) {
+pub(super) fn form_grid(ui: &mut Ui, id: &str, add: impl FnOnce(&mut Ui)) {
     egui::Grid::new(("font_dialog_grid", id)).num_columns(2).spacing([10.0, 6.0]).min_col_width(LABEL_W).show(ui, add);
 }
 
 /// The design's label column.
-const LABEL_W: f32 = 128.0;
+pub(super) const LABEL_W: f32 = 128.0;
 
 /// The width a box after [`form_grid`]'s label column has, to the page's right edge.
-const FIELD_INSET: f32 = LABEL_W + 10.0;
+pub(super) const FIELD_INSET: f32 = LABEL_W + 10.0;
 
 /// The design's drop-down arrow: a "V" drawn as a line, not a filled triangle.
 pub(super) fn chevron(ui: &Ui, rect: Rect, visuals: &egui::style::WidgetVisuals, _open: bool) {
@@ -704,7 +709,7 @@ pub(super) fn chevron(ui: &Ui, rect: Rect, visuals: &egui::style::WidgetVisuals,
 
 /// A drop-down of `items` (value, untranslated name) `width` wide, with the design's arrow;
 /// the value picked when it differs from `value`. `name` names it for screen readers.
-fn combo<T: PartialEq + Copy>(ui: &mut Ui, id: &str, width: f32, value: T, items: &[(T, &str)], name: &str) -> Option<T> {
+pub(super) fn combo<T: PartialEq + Copy>(ui: &mut Ui, id: &str, width: f32, value: T, items: &[(T, &str)], name: &str) -> Option<T> {
     let mut picked = None;
     let shown = items.iter().find(|(v, _)| *v == value).map(|(_, n)| tl!(n)).unwrap_or("");
     let r = craft_ui::ComboBox::from_id_salt(("font_dialog", id)).selected_text(shown).width(width).icon(chevron).show_ui(ui, |ui| {
@@ -887,7 +892,7 @@ fn font_page(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) {
 }
 
 /// A tile for an on/off effect: its sample drawn as the effect does, its name under it.
-fn effect_tile(ui: &mut Ui, label: &str, sample: egui::RichText, on: bool, width: f32) -> bool {
+pub(super) fn effect_tile(ui: &mut Ui, label: &str, sample: egui::RichText, on: bool, width: f32) -> bool {
     let k = Look::of(ui);
     let (r, resp) = ui.allocate_exact_size(vec2(width, 56.0), Sense::click());
     let fill = if on {
@@ -1052,7 +1057,7 @@ fn emphasis_label(m: EmphasisMark) -> &'static str {
 
 /// Normal, More (Expanded, Raised) or Less (Condensed, Lowered) by an amount in points: one
 /// row of the Character Spacing grid (label, kind, By, amount), `box_w` the kind's width.
-fn shift_row(ui: &mut Ui, id: &str, name: &str, names: [&str; 3], value: f32, box_w: f32) -> Option<f32> {
+pub(super) fn shift_row(ui: &mut Ui, id: &str, name: &str, names: [&str; 3], value: f32, box_w: f32) -> Option<f32> {
     let mut out = None;
     let _ = label(ui, tl!(name));
     let shift = if value > 0.0 {

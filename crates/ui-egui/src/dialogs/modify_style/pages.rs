@@ -5,7 +5,7 @@ use egui::{Rect, Sense, Stroke, Ui, pos2, vec2};
 use serde_json::json;
 use warkah_doc::effects::{Glow, SHADOW_PRESETS, Shadow};
 use warkah_doc::numbering::{Level, LevelSuffix, ListKind, levels_for};
-use warkah_doc::props::{Align, LineSpacing, TAB_POS_EPS, TabAlign, TabLeader, TabStop, TextFrame, Underline, VertAlign};
+use warkah_doc::props::{Align, LineSpacing, TAB_POS_EPS, TabAlign, TabLeader, TabStop, TextFrame, ThemeFont, Underline, VertAlign};
 use warkah_doc::section::NumFormat;
 use warkah_doc::wordart::{GradStop, Reflection, TextEffects, TextFill, TextOutline};
 use warkah_doc::{Rgb, StyleKind, TextColor};
@@ -262,128 +262,319 @@ pub(crate) const UNDERLINES: [(Underline, &str); 11] = [
     (Underline::DoubleWave, "Double wave"),
 ];
 
+/// The Fonts page, as the Font dialog's Font page (§143): the font, style and size lists side
+/// by side, the Asian and complex-script fonts, the colour and the underline; then the Font
+/// dialog's effect tiles and its character spacing.
 fn fonts(app: &mut WordApp, ui: &mut Ui, form: &mut StyleForm) {
+    use super::super::font_dialog as fd;
     let (_, rc) = form.resolve(&app.session.doc);
-    let theme = app.session.doc.settings.theme_colors.clone();
-    heading(ui, tl!("Font"));
-    font_box(app, ui, "modify_style_font_page", 260.0, form, &rc.font);
-    ui.horizontal(|ui| {
-        for (label, b, i) in [("Regular", false, false), ("Italic", false, true), ("Bold", true, false), ("Bold Italic", true, true)] {
-            if ui.selectable_label(rc.bold == b && rc.italic == i, tl!(label)).clicked() {
-                form.chr.bold = Some(b);
-                form.chr.italic = Some(i);
-            }
+    let k = fd::Look::of(ui);
+    fd::form_style(ui, &k);
+    let prev = app.previews.font_preview_fn();
+    let width = ui.available_width();
+    let (style_w, size_w, gap) = (92.0, 58.0, 8.0);
+    let font_w = (width - style_w - size_w - 2.0 * gap).max(140.0);
+    // The font as the boxes show it: the theme's (+Body, +Headings) or the family's name.
+    let shown_font = match rc.font_theme {
+        Some(ThemeFont::Minor) => fd::BODY.to_string(),
+        Some(ThemeFont::Major) => fd::HEADINGS.to_string(),
+        None => app.previews.font_shown(&rc.font),
+    };
+    let shown_size = super::trim_points(rc.size);
+    // What is typed in the font and size boxes: kept while it is typed, the style's own
+    // otherwise (egui's store, under this window's dialog: §141).
+    let typed = |ui: &Ui, name: &str, shown: &str| -> String {
+        let id = ui.scope_id().with(("modify_style_typed", name));
+        match ui.ctx().data(|d| d.get_temp::<(String, String)>(id)) {
+            Some((was, text)) if was == shown => text,
+            _ => shown.to_string(),
         }
-    });
-    ui.horizontal_wrapped(|ui| {
-        let l = ui.label(tl!("Size:"));
-        let mut size = rc.size;
-        if ui.add(egui::DragValue::new(&mut size).range(1.0..=1638.0).speed(0.5).max_decimals(1)).labelled_by(l.id).changed() {
-            form.chr.size = Some(size);
-        }
-        for s in SIZES {
-            if ui.selectable_label((rc.size - s).abs() < 0.01, trim(s)).clicked() {
-                form.chr.size = Some(s);
-            }
-        }
-    });
-    heading(ui, tl!("Font color"));
-    crate::rtl::horizontal_top(ui, |ui| {
+    };
+    let keep = |ui: &Ui, name: &str, shown: &str, text: &str| {
+        let id = ui.scope_id().with(("modify_style_typed", name));
+        ui.ctx().data_mut(|d| d.insert_temp(id, (shown.to_string(), text.to_string())));
+    };
+    let field = |ui: &mut Ui, text: &mut String, name: &str| {
+        let l = fd::label(ui, name);
+        ui.add(egui::TextEdit::singleline(text).desired_width(f32::INFINITY).margin(vec2(8.0, 4.0))).labelled_by(l.id).changed()
+    };
+    let lists = crate::rtl::horizontal_top(ui, |ui| {
+        ui.spacing_mut().item_spacing.x = gap;
         crate::rtl::vertical(ui, |ui| {
-            let current = match rc.color {
-                TextColor::Rgb(c) => Some(c.hex()),
-                TextColor::Auto => Some("auto".to_string()),
-            };
-            if ui.selectable_label(rc.color == TextColor::Auto, tl!("Automatic")).clicked() {
-                form.chr.color = Some(TextColor::Auto);
+            ui.set_width(font_w);
+            let mut text = typed(ui, "font", &shown_font);
+            if field(ui, &mut text, tl!("Font")) {
+                keep(ui, "font", &shown_font, &text);
             }
-            crate::widgets::set_current_pick(ui.ctx(), current);
-            let picked = crate::widgets::color_grid(ui, &theme);
-            crate::widgets::set_current_pick(ui.ctx(), None);
-            if let Some(c) = picked.as_deref().and_then(Rgb::parse) {
-                form.chr.color = Some(TextColor::Rgb(c));
+            let fams = fd::theme_and_installed(app);
+            let low = text.trim().to_lowercase();
+            // A whole family typed is the style's font; part of one narrows the list.
+            if let Some(f) = fams.iter().find(|f| f.to_lowercase() == low && !f.eq_ignore_ascii_case(&shown_font)) {
+                set_font(app, form, f);
             }
-            let mut hex = match rc.color {
-                TextColor::Rgb(c) => c.hex(),
-                TextColor::Auto => "auto".to_string(),
-            };
-            let before = hex.clone();
-            ui.horizontal(|ui| {
-                ui.label(egui::RichText::new(tl!("Other:")).small());
-                super::super::chrome::color_field(ui, &theme, &mut hex, "Automatic", "auto");
-            });
-            if hex != before {
-                form.chr.color = Some(Rgb::parse(&hex).map(TextColor::Rgb).unwrap_or(TextColor::Auto));
+            let narrow = !low.is_empty() && !fams.iter().any(|f| f.to_lowercase() == low) && fams.iter().any(|f| f.to_lowercase().starts_with(&low));
+            let s = &app.session.doc.settings;
+            let rows: Vec<(String, String, bool)> = fams
+                .iter()
+                .filter(|f| !narrow || f.to_lowercase().starts_with(&low))
+                .map(|f| {
+                    let note = match f.as_str() {
+                        fd::BODY => s.minor_font.clone(),
+                        fd::HEADINGS => s.major_font.clone(),
+                        _ => String::new(),
+                    };
+                    (f.clone(), note, f.eq_ignore_ascii_case(&shown_font))
+                })
+                .collect();
+            if let Some((f, ..)) = fd::list_box(ui, "ms_font", font_w, 112.0, &rows, &[]).and_then(|i| rows.get(i)) {
+                set_font(app, form, f);
+                keep(ui, "font", f, f);
             }
         });
-        ui.add_space(14.0);
         crate::rtl::vertical(ui, |ui| {
-            ui.label(tl!("Underline style:"));
-            if let Some(u) = combo(ui, "underline", 150.0, rc.underline, &UNDERLINES, tl!("Underline style:")) {
-                form.chr.underline = Some(u);
+            ui.set_width(style_w);
+            let l = fd::label(ui, tl!("Font style"));
+            let mut shown = match (rc.bold, rc.italic) {
+                (true, true) => tl!("Bold Italic"),
+                (true, false) => tl!("Bold"),
+                (false, true) => tl!("Italic"),
+                _ => tl!("Regular"),
             }
-            ui.label(tl!("Underline color:"));
-            let mut hex = rc.underline_color.map(Rgb::hex).unwrap_or_default();
-            let before = hex.clone();
-            super::super::chrome::color_field(ui, &theme, &mut hex, "Automatic", "");
-            if hex != before {
-                form.chr.underline_color = Rgb::parse(&hex);
+            .to_string();
+            ui.add(egui::TextEdit::singleline(&mut shown).interactive(false).desired_width(f32::INFINITY).margin(vec2(8.0, 4.0))).labelled_by(l.id);
+            let styles = [("Regular", false, false), ("Italic", false, true), ("Bold", true, false), ("Bold Italic", true, true)];
+            let rows: Vec<(String, String, bool)> =
+                styles.iter().map(|(l, b, i)| (tl!(l).to_string(), String::new(), rc.bold == *b && rc.italic == *i)).collect();
+            let looks: Vec<(bool, bool)> = styles.iter().map(|(_, b, i)| (*b, *i)).collect();
+            if let Some((_, b, i)) = fd::list_box(ui, "ms_style", style_w, 112.0, &rows, &looks).and_then(|i| styles.get(i)) {
+                form.chr.bold = Some(*b);
+                form.chr.italic = Some(*i);
             }
-            ui.add_space(4.0);
-            let mut checks = [
-                (rc.strike, "Strikethrough"),
-                (rc.double_strike, "Double strikethrough"),
-                (rc.vert_align == VertAlign::Superscript, "Superscript"),
-                (rc.vert_align == VertAlign::Subscript, "Subscript"),
-                (rc.small_caps, "Small caps"),
-                (rc.caps, "All caps"),
-                (rc.hidden, "Hidden"),
-            ];
-            for (i, (on, label)) in checks.iter_mut().enumerate() {
-                if ui.checkbox(on, tl!(label)).changed() {
-                    let on = *on;
-                    match i {
-                        0 => form.chr.strike = Some(on),
-                        1 => form.chr.double_strike = Some(on),
-                        2 => form.chr.vert_align = Some(if on { VertAlign::Superscript } else { VertAlign::Baseline }),
-                        3 => form.chr.vert_align = Some(if on { VertAlign::Subscript } else { VertAlign::Baseline }),
-                        4 => form.chr.small_caps = Some(on),
-                        5 => form.chr.caps = Some(on),
-                        _ => form.chr.hidden = Some(on),
-                    }
+        });
+        crate::rtl::vertical(ui, |ui| {
+            ui.set_width(size_w);
+            let mut text = typed(ui, "size", &shown_size);
+            if field(ui, &mut text, tl!("Size")) {
+                keep(ui, "size", &shown_size, &text);
+                if let Some(v) = text.trim().parse::<f32>().ok().filter(|v| v.is_finite() && (1.0..=1638.0).contains(v)) {
+                    form.chr.size = Some(v);
                 }
             }
+            let rows: Vec<(String, String, bool)> =
+                SIZES.iter().map(|s| (super::trim_points(*s), String::new(), (rc.size - s).abs() < 0.01)).collect();
+            if let Some((i, (l, ..))) = fd::list_box(ui, "ms_size", size_w, 112.0, &rows, &[]).and_then(|i| rows.get(i).map(|r| (i, r))) {
+                form.chr.size = SIZES.get(i).copied();
+                keep(ui, "size", l, l);
+            }
         });
     });
-    heading(ui, tl!("Character spacing"));
-    grid(ui, "spacing", |ui| {
-        let l = ui.label(tl!("Scale:"));
-        let mut scale = rc.scale;
-        if ui.add(egui::DragValue::new(&mut scale).range(1.0..=600.0).suffix("%")).labelled_by(l.id).changed() {
-            form.chr.scale = Some(scale);
-        }
-        ui.end_row();
-        let l = ui.label(tl!("Spacing:"));
-        if let Some(v) = points(ui, rc.spacing, -1584.0..=1584.0, &l) {
-            form.chr.spacing = Some(v);
-        }
-        ui.end_row();
-        let l = ui.label(tl!("Position:"));
-        if let Some(v) = points(ui, rc.position, -1584.0..=1584.0, &l) {
-            form.chr.position = Some(v);
-        }
-        ui.end_row();
-        let mut kern = rc.kern > 0.0;
-        if ui.checkbox(&mut kern, tl!("Kerning for fonts:")).changed() {
-            form.chr.kern = Some(if kern { 14.0 } else { 0.0 });
-        }
-        ui.horizontal(|ui| {
-            let l = ui.label(tl!("Points and above"));
-            if kern && let Some(v) = points(ui, rc.kern, 1.0..=1638.0, &l) {
-                form.chr.kern = Some(v);
+    let (left, lists_right) = (lists.response.rect.left(), lists.response.rect.right());
+    ui.add_space(5.0);
+    let box_w = (lists_right - left - fd::FIELD_INSET).max(160.0);
+    let lang = crate::i18n::current().code();
+    let asian = ["zh", "ja", "ko"].iter().any(|l| lang.starts_with(l)) || rc.font_ea.as_deref().is_some_and(|f| !f.is_empty());
+    fd::form_grid(ui, "ms_scripts", |ui| {
+        fd::label(ui, tl!("Asian text font"));
+        ui.add_enabled_ui(asian, |ui| {
+            let fams = app.previews.east_asian_families();
+            let ea = rc.font_ea.clone().unwrap_or_default();
+            let shown = if ea.trim().is_empty() { tl!("(Use Latin font)").to_string() } else { app.previews.font_shown(&ea) };
+            if let Some(f) =
+                super::super::font::font_box_sized(ui, ("ms_asian", &shown), &fams, &*prev, None, box_w).and_then(|f| fd::picked_family(app, f))
+            {
+                form.chr.font_ea = Some(app.previews.font_stored(&f));
             }
         });
         ui.end_row();
+        fd::label(ui, tl!("Complex script font"));
+        let fams = app.previews.families();
+        let cs = app.previews.font_shown(&rc.font_cs);
+        if let Some(f) = super::super::font::font_box_sized(ui, ("ms_cs", &cs), &fams, &*prev, None, box_w).and_then(|f| fd::picked_family(app, f)) {
+            form.chr.font_cs = Some(app.previews.font_stored(&f));
+        }
+        ui.end_row();
+    });
+    ui.add_space(5.0);
+    crate::rtl::horizontal_top(ui, |ui| {
+        ui.spacing_mut().item_spacing.x = 14.0;
+        crate::rtl::vertical(ui, |ui| {
+            fd::section(ui, tl!("Font color"));
+            let auto = rc.color == TextColor::Auto;
+            let (r, resp) = ui.allocate_exact_size(vec2(170.0, 24.0), Sense::click());
+            let ring = if auto { Stroke::new(1.5, k.nav_on) } else { Stroke::new(1.0, k.field_border) };
+            ui.painter().rect(r, 6.0, if resp.hovered() { k.menu_on } else { k.field }, ring, egui::StrokeKind::Inside);
+            let sq = Rect::from_min_size(pos2(r.min.x + 8.0, r.center().y - 6.0), vec2(12.0, 12.0));
+            ui.painter().rect_filled(sq, 2.0, k.text);
+            ui.painter().text(pos2(sq.max.x + 8.0, r.center().y), egui::Align2::LEFT_CENTER, tl!("Automatic"), crate::theme::regular(12.0), k.text);
+            resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, auto, tl!("Automatic")));
+            if resp.clicked() {
+                form.chr.color = Some(TextColor::Auto);
+            }
+            let current = match rc.color {
+                TextColor::Rgb(c) => Some(c),
+                TextColor::Auto => None,
+            };
+            if let Some(c) = fd::palette(ui, app, current) {
+                form.chr.color = Some(TextColor::Rgb(c));
+            }
+        });
+        crate::rtl::vertical(ui, |ui| {
+            fd::section(ui, tl!("Underline"));
+            fd::label(ui, tl!("Style"));
+            let under_w = (lists_right - ui.cursor().min.x).max(160.0);
+            if let Some(u) = fd::combo(ui, "ms_underline", under_w, rc.underline, &UNDERLINES, tl!("Underline style:")) {
+                form.chr.underline = Some(u);
+            }
+            let on = rc.underline != Underline::None;
+            let l = ui.label(egui::RichText::new(tl!("Colour")).font(crate::theme::regular(12.0)).color(if on { k.label } else { k.faint }));
+            let current = rc.underline_color;
+            let shown = current.map_or_else(|| tl!("Automatic").to_string(), Rgb::hex);
+            ui.add_enabled_ui(on, |ui| {
+                let r =
+                    craft_ui::ComboBox::from_id_salt("ms_underline_color").width(under_w).icon(fd::chevron).selected_text(shown).show_ui(ui, |ui| {
+                        if ui.selectable_label(current.is_none(), tl!("Automatic")).clicked() {
+                            form.chr.underline_color = None;
+                        }
+                        if let Some(c) = fd::palette(ui, app, current) {
+                            form.chr.underline_color = Some(c);
+                        }
+                    });
+                let _ = r.response.labelled_by(l.id);
+            });
+        });
+    });
+    ui.add_space(10.0);
+    fd::section(ui, tl!("Effects"));
+    effect_tiles(ui, form, &rc);
+    ui.add_space(10.0);
+    fd::section(ui, tl!("Character spacing"));
+    spacing(ui, form, &rc);
+}
+
+/// The style's font: a theme's (+Body, +Headings) as a reference to it, else the family named.
+fn set_font(app: &mut WordApp, form: &mut StyleForm, f: &str) {
+    use super::super::font_dialog as fd;
+    let s = &app.session.doc.settings;
+    let (font, theme) = match f {
+        fd::BODY => (s.minor_font.clone(), Some(ThemeFont::Minor)),
+        fd::HEADINGS => (s.major_font.clone(), Some(ThemeFont::Major)),
+        _ => (app.previews.font_stored(f), None),
+    };
+    form.chr.font = Some(font);
+    form.chr.font_theme = theme;
+}
+
+/// The Font dialog's effect tiles, three to a row; pairs turn each other off, as in Word.
+fn effect_tiles(ui: &mut Ui, form: &mut StyleForm, rc: &warkah_doc::resolve::ResolvedChar) {
+    use super::super::font_dialog as fd;
+    let sup = rc.vert_align == VertAlign::Superscript;
+    let sub = rc.vert_align == VertAlign::Subscript;
+    let tiles: [(&str, egui::RichText, bool); 9] = [
+        ("Strikethrough", egui::RichText::new("abc").strikethrough(), rc.strike),
+        ("Double strike", egui::RichText::new("abc").strikethrough(), rc.double_strike),
+        ("Superscript", egui::RichText::new("x²"), sup),
+        ("Subscript", egui::RichText::new("H2O").small(), sub),
+        ("Small caps", egui::RichText::new("ABC").small(), rc.small_caps),
+        ("All caps", egui::RichText::new("ABC"), rc.caps),
+        ("Hidden", egui::RichText::new("abc").underline().weak(), rc.hidden),
+        ("Outline", egui::RichText::new("Abc").strong(), rc.outline),
+        ("Emboss", egui::RichText::new("Abc").weak(), rc.emboss),
+    ];
+    let width = ((ui.available_width() - 16.0) / 3.0).max(80.0);
+    let mut clicked = None;
+    egui::Grid::new("ms_effects").num_columns(3).spacing([8.0, 8.0]).show(ui, |ui| {
+        for (i, (label, sample, on)) in tiles.into_iter().enumerate() {
+            if fd::effect_tile(ui, tl!(label), sample, on, width) {
+                clicked = Some((i, !on));
+            }
+            if i % 3 == 2 {
+                ui.end_row();
+            }
+        }
+    });
+    let Some((i, on)) = clicked else { return };
+    let c = &mut form.chr;
+    match i {
+        0 => {
+            c.strike = Some(on);
+            if on {
+                c.double_strike = Some(false);
+            }
+        }
+        1 => {
+            c.double_strike = Some(on);
+            if on {
+                c.strike = Some(false);
+            }
+        }
+        2 => c.vert_align = Some(if on { VertAlign::Superscript } else { VertAlign::Baseline }),
+        3 => c.vert_align = Some(if on { VertAlign::Subscript } else { VertAlign::Baseline }),
+        4 => {
+            c.small_caps = Some(on);
+            if on {
+                c.caps = Some(false);
+            }
+        }
+        5 => {
+            c.caps = Some(on);
+            if on {
+                c.small_caps = Some(false);
+            }
+        }
+        6 => c.hidden = Some(on),
+        7 => c.outline = Some(on),
+        _ => {
+            c.emboss = Some(on);
+            if on {
+                c.engrave = Some(false);
+            }
+        }
+    }
+}
+
+/// The Font dialog's Character Spacing grid: scale, spacing and position, and kerning.
+fn spacing(ui: &mut Ui, form: &mut StyleForm, rc: &warkah_doc::resolve::ResolvedChar) {
+    use super::super::font_dialog as fd;
+    let box_w = (ui.available_width() - 96.0 - 40.0 - 80.0 - 3.0 * 8.0 - 2.0).max(100.0);
+    egui::Grid::new("ms_spacing_grid").num_columns(4).spacing([8.0, 6.0]).min_col_width(40.0).show(ui, |ui| {
+        let _ = ui.allocate_ui(vec2(96.0, 26.0), |ui| {
+            ui.set_min_width(96.0);
+            fd::label(ui, tl!("Scale:"))
+        });
+        let scale = rc.scale.round() as i32;
+        let mut values: Vec<i32> = fd::SCALES.iter().map(|s| *s as i32).collect();
+        if !values.contains(&scale) {
+            values.push(scale);
+            values.sort_unstable_by(|a, b| b.cmp(a));
+        }
+        let items: Vec<(i32, String)> = values.iter().map(|v| (*v, format!("{v}%"))).collect();
+        let refs: Vec<(i32, &str)> = items.iter().map(|(v, n)| (*v, n.as_str())).collect();
+        if let Some(v) = fd::combo(ui, "ms_scale", box_w, scale, &refs, tl!("Scale:")) {
+            form.chr.scale = Some(v as f32);
+        }
+        ui.end_row();
+        if let Some(v) = fd::shift_row(ui, "ms_spacing_kind", "Spacing:", ["Normal", "Expanded", "Condensed"], rc.spacing, box_w) {
+            form.chr.spacing = Some(v);
+        }
+        if let Some(v) = fd::shift_row(ui, "ms_position_kind", "Position:", ["Normal", "Raised", "Lowered"], rc.position, box_w) {
+            form.chr.position = Some(v);
+        }
+    });
+    ui.add_space(6.0);
+    ui.horizontal(|ui| {
+        let mut kern = rc.kern > 0.0;
+        let name = egui::RichText::new(tl!("Kerning for fonts:").trim_end_matches(':')).font(crate::theme::regular(13.0));
+        if ui.checkbox(&mut kern, name).changed() {
+            form.chr.kern = Some(if kern { 14.0 } else { 0.0 });
+        }
+        let k = fd::Look::of(ui);
+        let mut at = if rc.kern > 0.0 { rc.kern } else { 14.0 };
+        let drag = egui::DragValue::new(&mut at).speed(0.5).range(1.0..=1638.0).max_decimals(1).suffix(format!(" {}", tl!("pt")));
+        let r = ui.add_enabled_ui(kern, |ui| ui.add_sized(vec2(56.0, 26.0), drag)).inner;
+        let l = ui.label(egui::RichText::new(tl!("and above")).font(crate::theme::regular(12.0)).color(k.dim));
+        if r.labelled_by(l.id).changed() {
+            form.chr.kern = Some(at);
+        }
     });
 }
 

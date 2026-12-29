@@ -2915,3 +2915,27 @@ preview's frames, edge to edge with no bezel, and its buttons' size. Its pages a
   left and a white page with a soft shadow, no frame round it.
 - The bottom bar (`font_dialog::bottom_bar`): the units with the design's arrow, the summary,
   and OK (filled) and Cancel, 30 points tall and at least 80 wide (`font_dialog::bar_buttons`).
+
+## 143. Modify Style's Fonts page as the Font dialog's (29 December 2026)
+
+The owner asked for Modify Style's font settings to look and work as the Font dialog's. Its
+Fonts page (`modify_style/pages.rs`, `fonts`) is now built from the Font dialog's pieces
+(`font_dialog`: `list_box`, `palette`, `form_style`, `form_grid`, `combo`, `effect_tile`,
+`shift_row`):
+
+- the font, font style and size lists side by side, each with its box above; +Body and
+  +Headings first with the theme's family beside them; picking +Body or +Headings makes the
+  style follow the theme's font (`font_theme`), not the family it is now;
+- the Asian and complex-script font boxes, to the lists' right edge;
+- Font colour (Automatic and the palette) and Underline (style and colour);
+- the Font dialog's nine effect tiles, and its Character Spacing grid and kerning row.
+
+What is typed in the font and size boxes is kept while it is typed (egui's store, under the
+window's own dialog id, §141); a whole family name or a size from 1 to 1638 points sets the
+style's.
+
+Also fixed in both dialogs' lists: a selected row out of sight stopped before asking to be
+scrolled to, so a size of 20 stayed below the size list's end; and the scroll is asked for on
+a frame that is drawn, not the window's first, unseen one.
+
+Test: `modify_style::tests::the_fonts_page_is_the_font_dialogs`.
