@@ -237,9 +237,14 @@ pub fn show(app: &mut WordApp, ctx: &egui::Context) {
     // `every_dialog_is_its_windows_own`).
     let id = dialog_id(ctx, title);
     let window = crate::window_close::window(ctx, egui::Window::new(tl!(title)).id(id).collapsible(false).resizable(false));
-    // The Font dialog is drawn edge to edge, as its approved design: its side menu, preview and
-    // bottom bar meet the window's edges, so the window adds no margin of its own.
-    let window = if matches!(d, Dialog::Font { .. }) { window.frame(egui::Frame::window(&ctx.global_style()).inner_margin(0.0)) } else { window };
+    // The Font and Modify Style dialogs are drawn edge to edge, as the Font dialog's approved
+    // design: the side menu, preview and bottom bar meet the window's edges, so the window adds
+    // no margin of its own.
+    let window = if matches!(d, Dialog::Font { .. } | Dialog::ModifyStyle { .. }) {
+        window.frame(egui::Frame::window(&ctx.global_style()).inner_margin(0.0))
+    } else {
+        window
+    };
     // A file browser or Colors dialog it opened is above it and takes the keys: Escape or Enter
     // there doesn't also cancel or OK this one.
     let held = (app.file_browser_open() || app.colors.is_some()).then(|| ctx.input_mut(|i| std::mem::take(&mut i.events)));

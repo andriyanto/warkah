@@ -4,11 +4,11 @@
 
 use std::sync::Arc;
 
-use egui::{Rect, Sense, Stroke, Ui, Vec2, pos2};
+use egui::{Rect, Sense, Ui, Vec2, pos2};
 use warkah_doc::props::{NumRef, TextColor};
 use warkah_doc::{Block, CharProps, Document, ParaProps, Paragraph, Rgb, StyleKind};
 
-use super::{StyleForm, StylePage, Tokens, WordApp, semibold};
+use super::{StyleForm, StylePage, Tokens, WordApp};
 
 /// The preview is drawn at this fraction of its size on the page, as a zoomed-out page.
 const ZOOM: f32 = 0.9;
@@ -90,15 +90,12 @@ fn preview_document(doc: &Document, form: &StyleForm) -> (Document, Vec<Block>) 
 }
 
 /// The preview panel, `size` points.
-pub(super) fn panel(app: &mut WordApp, ui: &mut Ui, form: &StyleForm, size: Vec2, t: &Tokens) {
+pub(super) fn panel(app: &mut WordApp, ui: &mut Ui, form: &StyleForm, size: Vec2, t: &Tokens, k: &super::super::font_dialog::Look) {
     let (r, _) = ui.allocate_exact_size(size, Sense::hover());
     let p = ui.painter_at(r);
-    p.rect_filled(r, 6.0, t.panel);
-    p.rect_stroke(r, 6.0, Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
-    p.text(pos2(r.min.x + 12.0, r.min.y + 10.0), egui::Align2::LEFT_TOP, tl!("Preview").to_uppercase(), semibold(11.0), t.accent_text);
-    let page = Rect::from_min_max(pos2(r.min.x + 10.0, r.min.y + 32.0), pos2(r.max.x - 10.0, r.max.y - 10.0));
-    p.rect(page, 3.0, crate::previews::preview_tint(t, false), Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
-    let inner = page.shrink(6.0);
+    // The Font dialog's preview column: no frame round it, a white page with a soft shadow.
+    let page = super::super::font_dialog::preview_column(&p, r, "", k);
+    let inner = page.shrink(10.0);
     if inner.width() < 20.0 || inner.height() < 20.0 {
         return;
     }
