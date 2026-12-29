@@ -54,7 +54,7 @@
     <UI>
       <ui:WixUI Id="WixUI_Minimal" />
       <!-- The last page is our own, in place of WiX's ExitDialog (see InstallUISequence below): the owner's words on what Warkah is and how to support it, in Indonesian
-           like About > Dukungan in the app, whose wallets and name these are
+           like About > Dukungan in the app, whose QRIS code and WhatsApp number these are
            (crates/ui-egui/src/support.rs). The QRIS code is in the picture (art/exit.svg), at
            the right from 90 to 223 units down, so the text keeps left of, above and below it. After a repair or a removal
            the page says only that setup is done, and offers no launch. The box to launch is in
@@ -73,11 +73,12 @@
              lines' room cut the last sentence off. -->
         <Control Id="About" Type="Text" X="135" Y="28" Width="220" Height="60" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeText}Terima kasih telah memasang Warkah, pengolah kata modern yang gratis dan tanpa batasan. Warkah tidak mengumpulkan data pribadi Anda. Saran dan masukan Anda sangat kami harapkan." HideCondition="Installed" />
         <Control Id="SupportTitle" Type="Text" X="135" Y="92" Width="82" Height="14" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeText}Dukung Warkah:" />
-        <Control Id="SupportWallets" Type="Text" X="135" Y="106" Width="82" Height="14" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeText}GoPay / DANA" />
-        <Control Id="SupportNumber" Type="Text" X="135" Y="120" Width="82" Height="14" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeText}085110534589" />
-        <Control Id="SupportName" Type="Text" X="135" Y="134" Width="82" Height="14" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeText}a.n. Andri Yanto" />
-        <Control Id="SupportQris" Type="Text" X="135" Y="151" Width="82" Height="30" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeText}atau pindai kode QRIS di samping." />
-        <Control Id="SupportPledge" Type="Text" X="135" Y="184" Width="82" Height="46" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeText}40% dari setiap dukungan disisihkan untuk pendidikan." />
+        <!-- Support by the QRIS code alone (29 December 2026: the e-wallet numbers were
+             taken off at the owner's request), and where suggestions go: his WhatsApp. -->
+        <Control Id="SupportQris" Type="Text" X="135" Y="106" Width="82" Height="30" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeText}Pindai kode QRIS di samping." />
+        <Control Id="SupportPledge" Type="Text" X="135" Y="138" Width="82" Height="46" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeText}40% dari setiap dukungan disisihkan untuk pendidikan." />
+        <Control Id="SupportFeedback" Type="Text" X="135" Y="186" Width="82" Height="14" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeText}Saran dan masukan:" />
+        <Control Id="SupportWhatsApp" Type="Text" X="135" Y="200" Width="82" Height="14" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeText}WA 085110534589" />
         <!-- Under the code: the name a payment app shows before the person confirms. -->
         <Control Id="QrisName" Type="Text" X="222" Y="220" Width="133" Height="13" Transparent="yes" NoPrefix="yes" Text="{\CraftScopeText}QRIS a.n. DeveloperWarkah" />
       </Dialog>

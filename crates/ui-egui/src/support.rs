@@ -1,17 +1,17 @@
 //! About › Dukungan (Help › Dukungan): how to support Warkah's development. Warkah is free; a
-//! contribution is voluntary and goes to its developer by the e-wallets he named. The text is
-//! the owner's, in Indonesian (the wallets are Indonesian ones); it is his to change.
+//! contribution is voluntary and goes to its developer by the QRIS code he supplied (since 29
+//! December 2026 the only way: the GoPay and DANA numbers were taken off at his request). The
+//! page also says where suggestions go: his WhatsApp number. The text is the owner's, in
+//! Indonesian (QRIS is Indonesian); it is his to change.
 //!
 //! The Microsoft Store's copy shows none of it (`WordApp::is_store_copy`): its policy 10.8.2
-//! takes donations only through Microsoft's payment API or a secure third-party one, and an
-//! e-wallet number to copy is neither.
+//! takes donations only through Microsoft's payment API or a secure third-party one, and a
+//! QRIS code is neither.
 
 use egui::{RichText, Ui};
 
-/// The e-wallets that take a contribution, and the number of each.
-pub const WALLETS: [(&str, &str); 2] = [("GoPay", "085110534589"), ("DANA", "085110534589")];
-/// The name the wallets are in.
-pub const ACCOUNT_NAME: &str = "Andri Yanto";
+/// The WhatsApp number suggestions and feedback go to.
+pub const FEEDBACK_WHATSAPP: &str = "085110534589";
 /// Where the owner publishes what was contributed and what was set aside for education.
 pub const REPORT_URL: &str = "https://github.com/andriyanto/warkah/blob/main/docs/laporan-dukungan.md";
 /// The owner's word of thanks on the notice that a newer version is out
@@ -114,38 +114,31 @@ fn qris_ui(ui: &mut Ui, unit: f32) {
     }
 }
 
-/// The page: what a contribution is for, the wallets with a button that copies each number, the
-/// name they are in, the QRIS code with the name it pays to, what the owner commits to do with
-/// what is given, and a link to his account of it.
+/// The page: what a contribution is for, the QRIS code with the name it pays to, what the owner
+/// commits to do with what is given, a link to his account of it, and the WhatsApp number for
+/// suggestions, with a button that copies it.
 pub(crate) fn support_ui(ui: &mut Ui) {
     ui.label(RichText::new(tl!("Dukung pengembangan Warkah")).font(crate::theme::semibold(18.0)));
     ui.add_space(4.0);
     ui.label(tl!("Warkah gratis digunakan. Jika bermanfaat, Anda dapat mendukung pengembangnya secara sukarela."));
     ui.add_space(8.0);
-    // The wallets' names are shown as they are in every language, but go through the catalog
-    // like all interface text.
-    let labels = [tl!("GoPay:"), tl!("DANA:")];
-    for ((wallet, number), label) in WALLETS.into_iter().zip(labels) {
-        ui.horizontal(|ui| {
-            ui.label(RichText::new(label).strong());
-            ui.label(RichText::new(number).monospace());
-            let copy = ui.button(tl!("Salin")).on_hover_text(crate::i18n::fmt(tl!("Salin nomor {wallet}"), &[("wallet", wallet)]));
-            copy.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{} {wallet}", tl!("Salin"))));
-            if copy.clicked() {
-                ui.ctx().copy_text(number.to_string());
-            }
-        });
-    }
-    ui.add_space(4.0);
-    ui.label(crate::i18n::fmt(tl!("a.n. {name}"), &[("name", ACCOUNT_NAME)]));
-    ui.add_space(8.0);
     // The code is drawn whole squares wide, so a camera reads sharp edges.
-    ui.label(crate::i18n::fmt(tl!("Atau pindai kode QRIS ini, a.n. {name}:"), &[("name", QRIS_NAME)]));
+    ui.label(crate::i18n::fmt(tl!("Pindai kode QRIS ini, a.n. {name}:"), &[("name", QRIS_NAME)]));
     ui.add_space(4.0);
     qris_ui(ui, 3.0);
     ui.add_space(8.0);
     ui.label(tl!("Dalam rangka memajukan pendidikan, Developer Warkah berkomitmen menyisihkan 40% dari setiap dukungan yang diterima untuk kemajuan pendidikan, berupa beasiswa, sarana pendukung pendidikan, dan lainnya. Laporan dukungan yang terkumpul dan penyalurannya diterbitkan secara berkala di halaman GitHub Warkah."));
     ui.hyperlink_to(tl!("Laporan dukungan"), REPORT_URL);
+    ui.add_space(8.0);
+    ui.horizontal_wrapped(|ui| {
+        ui.label(tl!("Saran dan masukan dapat disampaikan melalui WhatsApp ke nomor"));
+        ui.label(RichText::new(FEEDBACK_WHATSAPP).monospace().strong());
+        let copy = ui.button(tl!("Salin")).on_hover_text(tl!("Salin nomor WhatsApp"));
+        copy.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Salin nomor WhatsApp")));
+        if copy.clicked() {
+            ui.ctx().copy_text(FEEDBACK_WHATSAPP.to_string());
+        }
+    });
     ui.add_space(8.0);
     ui.label(RichText::new(tl!("Terima kasih atas dukungan Anda.")).weak());
 }
@@ -154,10 +147,10 @@ pub(crate) fn support_ui(ui: &mut Ui) {
 mod tests {
     use egui_kittest::kittest::Queryable;
 
-    /// The page says what the owner asked it to say, and Salin puts a wallet's number on the
-    /// clipboard.
+    /// The page says what the owner asked it to say: the QRIS code and no e-wallet, and the
+    /// WhatsApp number for suggestions, which Salin puts on the clipboard.
     #[test]
-    fn the_page_names_the_wallets_and_copies_a_number() {
+    fn the_page_shows_the_qris_code_and_the_feedback_number() {
         let mut h = egui_kittest::Harness::builder()
             .with_size(egui::vec2(600.0, 640.0))
             .with_context_setup(|ctx| ctx.set_fonts(crate::theme::font_definitions(false, false)))
@@ -166,18 +159,19 @@ mod tests {
         for text in [
             "Dukung pengembangan Warkah",
             "Warkah gratis digunakan. Jika bermanfaat, Anda dapat mendukung pengembangnya secara sukarela.",
-            "GoPay:",
-            "DANA:",
-            "a.n. Andri Yanto",
-            "Atau pindai kode QRIS ini, a.n. DeveloperWarkah:",
+            "Pindai kode QRIS ini, a.n. DeveloperWarkah:",
             "Kode QRIS a.n. DeveloperWarkah",
             "Dalam rangka memajukan pendidikan, Developer Warkah berkomitmen menyisihkan 40% dari setiap dukungan yang diterima untuk kemajuan pendidikan, berupa beasiswa, sarana pendukung pendidikan, dan lainnya. Laporan dukungan yang terkumpul dan penyalurannya diterbitkan secara berkala di halaman GitHub Warkah.",
             "Laporan dukungan",
+            "Saran dan masukan dapat disampaikan melalui WhatsApp ke nomor",
         ] {
             assert!(h.query_by_label(text).is_some(), "{text}");
         }
-        assert_eq!(h.query_all_by_label("085110534589").count(), 2);
-        h.get_by_label("Salin DANA").click();
+        for gone in ["GoPay:", "DANA:", "a.n. Andri Yanto"] {
+            assert!(h.query_by_label(gone).is_none(), "{gone} is no longer asked for");
+        }
+        assert_eq!(h.query_all_by_label("085110534589").count(), 1);
+        h.get_by_label("Salin nomor WhatsApp").click();
         let mut copied = false;
         for _ in 0..3 {
             h.step();
@@ -198,15 +192,14 @@ mod tests {
     }
 
     /// Where a contribution goes is the owner's alone to change. This pins every part of it: a
-    /// change to a wallet, a number, a name or one square of the QRIS code fails here, so it cannot
+    /// change to the feedback number, a name or one square of the QRIS code fails here, so it cannot
     /// pass unnoticed in a pull request. Whoever changes it on purpose (the owner, with a new
     /// number or code) changes the expected values below in the same change, and says so.
     #[test]
     fn where_a_contribution_goes_is_pinned() {
-        use super::{ACCOUNT_NAME, QRIS, QRIS_NAME, WALLETS};
+        use super::{FEEDBACK_WHATSAPP, QRIS, QRIS_NAME};
         const ASK: &str = "the support address changed: only the owner changes it, on purpose, and the pull request must say so";
-        assert_eq!(WALLETS, [("GoPay", "085110534589"), ("DANA", "085110534589")], "{ASK}");
-        assert_eq!(ACCOUNT_NAME, "Andri Yanto", "{ASK}");
+        assert_eq!(FEEDBACK_WHATSAPP, "085110534589", "{ASK}");
         assert_eq!(QRIS_NAME, "DeveloperWarkah", "{ASK}");
         // FNV-1a over the rows, eight bytes each, lowest first.
         let mut print = 0xcbf2_9ce4_8422_2325_u64;
@@ -299,7 +292,7 @@ mod tests {
             assert!(h.query_by_label("Contributors").is_some(), "About is open");
             assert_eq!(h.query_by_label("Dukung pengembangan Warkah").is_some(), !store, "the page, store: {store}");
             assert_eq!(h.query_all_by_label("Dukungan").count(), usize::from(!store), "the tab, store: {store}");
-            assert_eq!(h.query_all_by_label("085110534589").count(), if store { 0 } else { 2 });
+            assert_eq!(h.query_all_by_label("085110534589").count(), if store { 0 } else { 1 });
         }
     }
 }

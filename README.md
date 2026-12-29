@@ -179,9 +179,10 @@ Kode Warkah terbuka, jadi siapa pun bisa membuat salinan yang diubah. Yang resmi
   - Windows (PowerShell): `Get-FileHash .\warkah-<ver>-windows-x64.msi -Algorithm SHA256`
   - macOS: `shasum -a 256 warkah-<ver>-macos-universal.dmg`
   - Linux: `sha256sum -c SHA256SUMS.txt --ignore-missing`
-- **Dukungan sukarela:** hanya ke GoPay atau DANA `085110534589` a.n. **Andri Yanto**, atau kode
-  QRIS a.n. **DeveloperWarkah** yang tampil di **Help ▸ Dukungan**. Aplikasi pembayaran
-  menampilkan nama penerima sebelum Anda membayar: bila namanya lain, batalkan.
+- **Dukungan sukarela:** hanya lewat kode QRIS a.n. **DeveloperWarkah** yang tampil di
+  **Help ▸ Dukungan**. Aplikasi pembayaran menampilkan nama penerima sebelum Anda membayar: bila
+  namanya lain, batalkan.
+- **Saran dan masukan:** WhatsApp `085110534589`.
 - **Laporan dukungan:** [docs/laporan-dukungan.md](docs/laporan-dukungan.md).
 
 Menemukan salinan Warkah yang meminta dukungan ke alamat lain? Laporkan lewat
