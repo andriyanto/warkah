@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/warkah.png" alt="Warkah di Windows dengan tab Home terbuka di atas laporan berbahasa Indonesia yang memuat daftar isi. Panel AI Agent di kanan menampilkan perintah yang diizinkan dan jawaban agen." width="100%">
+  <img src="docs/images/warkah.png" alt="Jendela Warkah berwarna hijau sage dengan tab Home terbuka di atas laporan kegiatan berbahasa Indonesia: judul, ringkasan, tabel capaian, dan daftar tindak lanjut." width="100%">
 </p>
 
 > **Rilis Warkah ada di [andriyanto/warkah-release](https://github.com/andriyanto/warkah-release/releases).**
@@ -65,6 +65,10 @@ dan tugas dengan rekamannya sebelum dipakai.
 | Yang dikirim ke internet | Tidak ada | Transkripnya, saat Anda menekan tombol Claude. Rekamannya tidak |
 | Yang diunduh sekali | Mesin Ollama (sekitar 1,8 GB di Windows x64, 0,5 GB di ARM64) dan model 4,8 GB | Model Whisper yang dipilih |
 | Perlu akun | Tidak | Hanya untuk tombol Claude |
+
+<p align="center">
+  <img src="docs/images/notulen-offline.png" alt="Dialog Notulen Offline di Warkah: menu samping Upload Audio, Recording, Glossary, dan Engine and Model; di halaman Upload Audio tampak rekaman yang dipilih, pemimpin rapat, transkrip dengan penanda waktu dan angka yang ditandai, serta tombol Create Summary dan Create Minutes." width="100%">
+</p>
 
 **Notulen Offline** memeriksa dulu apakah mesinnya sudah terpasang. Bila belum, ia menampilkan
 ukuran unduhan, ruang kosong, dan memori, dan baru mengunduh setelah Anda menekan **Install**;
