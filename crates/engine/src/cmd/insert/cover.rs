@@ -8,8 +8,12 @@
 //!
 //! The cover is marked as Word marks its cover pages, a building-block content control of the
 //! "Cover Pages" gallery around its paragraphs, so it is found again in a saved file: a document
-//! that has one can't take another (the command is off), and its page takes no header or footer
-//! ([`cover_end`]).
+//! that has one gets another in its place (Change Cover, as Word replaces its cover), and its
+//! page takes no header or footer ([`cover_end`]).
+//!
+//! The caret stays where it was in the document's text: on the cover it was put at the start of
+//! the cover's first paragraph, in front of the cover's mark, where it showed in the page's top
+//! left corner and typing went nowhere useful.
 
 use warkah_doc::control::{ContentControl, ControlKind};
 use warkah_doc::section::{Columns, HeaderSet, PageVAlign, SectionProps, SectionStart};
@@ -121,14 +125,23 @@ pub(super) fn blank_page(s: &mut Session, _v: &Value) -> CmdResult {
     sel_result(s)
 }
 
-/// Why Insert › Cover Page is off: the document has its cover.
-pub(super) fn cover_page_off(s: &Session) -> Option<&'static str> {
-    cover_end(&s.doc).map(|_| "the document already has a cover page")
-}
-
+/// Insert › Cover Page, or Change Cover when the document has one: the template's cover at the
+/// top, in place of the cover there was.
 pub(super) fn cover_page(s: &mut Session, v: &Value) -> CmdResult {
     let file = p::req_str(v, "file")?;
     let template = cover_template(std::path::Path::new(file)).map_err(CmdError::Failed)?;
+    // Where the selection is in the document's text, before the blocks before it change.
+    let old = cover_end(&s.doc);
+    let removed = old.map_or(0, |end| end + 1);
+    let keep = |p: &warkah_doc::Pos| -> Option<(usize, warkah_doc::Pos)> {
+        let i = *p.path.0.first()? as usize;
+        (p.story == StoryRef::Body && i >= removed).then(|| (i - removed, p.clone()))
+    };
+    let (anchor, focus) = (keep(&s.sel.anchor), keep(&s.sel.focus));
+    // The cover there was goes: its paragraphs, from the first to the one that ends its section.
+    for _ in 0..removed {
+        s.doc.remove_block(StoryRef::Body, &Path::top(0))?;
+    }
     // The paper of the document's text (after any blank pages) with the template's margins:
     // what the template puts on its page is placed from them.
     let fronts = front_pages(&s.doc).len();
@@ -163,12 +176,30 @@ pub(super) fn cover_page(s: &mut Session, v: &Value) -> CmdResult {
         last.insert_object(end, InlineObject::ControlEnd, &CharProps::default())?;
         last.section = Some(Box::new(cover));
     }
+    let added = blocks.len();
     for block in blocks.into_iter().rev() {
         s.doc.insert_block(StoryRef::Body, &Path::top(0), block)?;
     }
     number_text_from_one(s);
     s.touch();
-    s.sel = Selection::caret(s.doc.start_of(StoryRef::Body));
+    // The selection stays on the text it was on; one that was on the cover replaced goes to the
+    // start of the document's text, after the cover and any blank pages.
+    let moved = |kept: Option<(usize, warkah_doc::Pos)>| {
+        kept.map(|(i, mut p)| {
+            if let Some(top) = p.path.0.first_mut() {
+                *top = u32::try_from(i.saturating_add(added)).unwrap_or(u32::MAX);
+            }
+            p
+        })
+    };
+    s.sel = match (moved(anchor), moved(focus)) {
+        (Some(anchor), Some(focus)) => Selection { anchor, focus },
+        _ => {
+            let text = front_end(&s.doc).map_or(0, |end| end + 1);
+            Selection::caret(warkah_doc::Pos::new(StoryRef::Body, Path::top(text), 0))
+        }
+    };
+    s.clamp_selection();
     sel_result(s)
 }
 

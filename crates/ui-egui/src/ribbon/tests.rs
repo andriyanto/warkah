@@ -1251,10 +1251,11 @@ fn hovering_a_style_in_the_gallery_previews_it() {
 }
 
 /// Insert › Cover Page is a button that opens a dialog of the cover templates in the cover
-/// folders: the one-page ones, as tiles; one is picked and Insert puts it in. The button is
-/// greyed out once the document has a cover, and on again without one.
+/// folders: the one-page ones, as tiles; one is picked and Insert puts it in. Once the document
+/// has a cover the button stays on as Change Cover, and the cover picked in its dialog (Change)
+/// takes the first one's place; without a cover it is Cover Page again.
 #[test]
-fn the_cover_page_button_opens_the_templates_and_is_off_once_there_is_a_cover() {
+fn the_cover_page_button_opens_the_templates_and_changes_the_cover() {
     use egui_kittest::kittest::Queryable;
     let dir = std::env::temp_dir().join(format!("warkah-cover-ui-{}", std::process::id()));
     let own = dir.join("own");
@@ -1316,10 +1317,31 @@ fn the_cover_page_button_opens_the_templates_and_is_off_once_there_is_a_cover() 
     assert!(h.state().dialog.is_none());
     assert!(warkah_engine::cmd::insert::cover_end(&h.state().session.doc).is_some());
     assert!(h.state().session.doc.plain_text(warkah_doc::StoryRef::Body).contains("My cover"));
-    assert!(!crate::widgets::enabled(h.state(), "ui.coverPage") && !crate::widgets::enabled(h.state(), "insert.coverPage"));
-    assert!(h.state_mut().run("ui.coverPage", json!({})).is_err(), "no dialog for a second cover");
+    // With a cover, the button stays on and says Change Cover; its dialog changes the cover.
+    assert!(crate::widgets::enabled(h.state(), "ui.coverPage") && crate::widgets::enabled(h.state(), "insert.coverPage"));
+    assert!(h.query_by_role_and_label(egui::accesskit::Role::Button, "Cover Page").is_none());
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Change Cover").click();
+    for _ in 0..500 {
+        h.run_steps(2);
+        if crate::dialogs::cover_previews_settled() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    h.run_steps(3);
+    assert_eq!(h.state().dialog.as_ref().map(|d| d.name()), Some("coverPage"));
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Formal").click();
+    h.run_steps(2);
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Change").click();
+    h.run_steps(3);
+    assert!(h.state().dialog.is_none());
+    let text = h.state().session.doc.plain_text(warkah_doc::StoryRef::Body);
+    assert!(!text.contains("My cover"), "the cover was replaced: {text:?}");
     h.state_mut().run("edit.undo", json!({})).unwrap();
-    assert!(crate::widgets::enabled(h.state(), "ui.coverPage"));
+    h.state_mut().run("edit.undo", json!({})).unwrap();
+    assert!(warkah_engine::cmd::insert::cover_end(&h.state().session.doc).is_none());
+    h.run_steps(2);
+    assert!(h.query_by_role_and_label(egui::accesskit::Role::Button, "Cover Page").is_some(), "back to Cover Page");
 }
 
 /// Cover Page › Import… picks a cover template from anywhere and copies it into the user's cover

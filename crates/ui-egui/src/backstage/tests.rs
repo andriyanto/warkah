@@ -1299,7 +1299,9 @@ fn export_offers_the_cover_page_as_a_template_in_the_users_cover_folder() {
     assert!(shown.borrow().is_empty(), "nothing is asked without a cover");
 
     h.state_mut().run("insert.coverPage", json!({"file": source.to_string_lossy()})).unwrap();
-    h.state_mut().run("text.insert", json!({"text": "My "})).unwrap();
+    // The caret stays in the text after inserting a cover; an edit on the cover goes there.
+    h.state_mut().run("select.text", json!({"text": "Cover title"})).unwrap();
+    h.state_mut().run("text.insert", json!({"text": "My Cover title"})).unwrap();
     h.state_mut().run("ui.backstage", json!({"value": true, "page": "export"})).unwrap();
     h.run_steps(4);
     h.get_by_label(LABEL).click();

@@ -574,7 +574,7 @@ fn the_cover_page_fits_one_page_without_header_or_page_number() {
 
 /// The cover takes no header or footer: going into one there is refused, one inserted with the
 /// caret on the cover goes on the text's pages, and a header made by double-clicking a later
-/// page stays off the cover. A document with a cover can't take another, also after a save.
+/// page stays off the cover. Another cover takes its place (Change Cover), also after a save.
 #[test]
 fn the_cover_page_takes_no_header_and_is_replaced() {
     let mut s = Session::new(warkah_doc::Document::from_text("Body text"));
@@ -589,10 +589,9 @@ fn the_cover_page_takes_no_header_and_is_replaced() {
     let layout = s.layout();
     assert!(layout.pages[0].header_story.is_none() && layout.pages[0].footer_story.is_none());
     assert!(layout.pages[1].header_story.is_some() && layout.pages[1].footer_story.is_some());
-    // A second cover is refused, and the document is as it was.
+    // A second cover takes the first one's place: one cover, the same text after it.
     let before = s.doc.plain_text(StoryRef::Body);
-    let err = s.run("insert.coverPage", &cover()).unwrap_err().to_string();
-    assert!(err.contains("already has a cover page"), "{err}");
+    s.run("insert.coverPage", &cover()).unwrap();
     assert_eq!((s.doc.plain_text(StoryRef::Body), s.doc.sections().len()), (before, 2));
     // Undone, the button is on again.
     let mut t = Session::new(warkah_doc::Document::from_text("Body text"));
@@ -605,8 +604,38 @@ fn the_cover_page_takes_no_header_and_is_replaced() {
     assert_eq!(cover_end(&back), Some(3));
     let mut again = Session::new(back);
     assert!(again.run("insert.editHeader", &json!({"page": 0})).is_err());
-    assert!(again.run("insert.coverPage", &cover()).is_err());
+    again.run("insert.coverPage", &cover()).unwrap();
+    assert_eq!(cover_end(&again.doc), Some(3), "replaced, not added");
     assert_eq!(again.layout().pages[1].number, 1);
+}
+
+/// After Insert › Cover Page the caret is where it was in the text, not on the cover (it was
+/// put in front of the cover's mark, in the page's top left corner, where typing went astray);
+/// typing goes on there. Change Cover puts another template's cover in the first one's place,
+/// keeps the blank pages after it and the text, and the caret on the text; one undo brings the
+/// first cover back.
+#[test]
+fn the_caret_stays_in_the_text_and_change_cover_replaces_the_cover() {
+    let mut s = Session::new(warkah_doc::Document::from_text("Pendahuluan laporan\nBab dua"));
+    s.run("select.text", &json!({"text": "laporan"})).unwrap();
+    s.run("insert.coverPage", &cover()).unwrap();
+    let end = cover_end(&s.doc).unwrap();
+    assert_eq!(s.doc.para(StoryRef::Body, &s.sel.focus.path).map(|p| p.plain_text().to_string()).as_deref(), Some("Pendahuluan laporan"));
+    assert_eq!(s.sel.focus.path, warkah_doc::Path::top(end + 1), "on the text, after the cover");
+    s.run("text.insert", &json!({"text": "kegiatan"})).unwrap();
+    assert!(s.doc.plain_text(StoryRef::Body).contains("Pendahuluan kegiatan"), "typing replaced the selected word");
+
+    s.run("insert.blankPage", &json!({})).unwrap();
+    s.run("select.text", &json!({"text": "Bab dua"})).unwrap();
+    let first = s.doc.plain_text(StoryRef::Body);
+    s.run("insert.coverPage", &json!({"file": cover_file("Other", "Judul lain\nPenulis")})).unwrap();
+    let text = s.doc.plain_text(StoryRef::Body);
+    assert!(text.contains("Judul lain") && !text.contains("Document Title"), "the new cover in the old one's place: {text:?}");
+    assert!(text.contains("Pendahuluan kegiatan") && text.contains("Bab dua"));
+    assert_eq!(front_pages(&s.doc).iter().map(|(_, c)| *c).collect::<Vec<_>>(), [true, false], "one cover, then the blank page");
+    assert_eq!(s.selected_text(), "Bab dua", "the selection stays on its text");
+    s.run("edit.undo", &json!({})).unwrap();
+    assert_eq!(s.doc.plain_text(StoryRef::Body), first, "undo brings the first cover back");
 }
 
 /// Insert › Blank Page: an empty page before the text with no header, footer or page number, at

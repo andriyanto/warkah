@@ -21,7 +21,7 @@ mod items;
 mod links;
 mod objects;
 
-use cover::{blank_page, cover_page, cover_page_off, list_cover_pages};
+use cover::{blank_page, cover_page, list_cover_pages};
 pub(crate) use header_footer::saved_copy;
 use header_footer::{create_hf, edit_hf, header_footer, new_empty_headers, strip_headers};
 pub use items::{DropCapState, drop_cap_state, format_date, format_date_at, format_date_parts};
@@ -41,8 +41,7 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("insert.blankPage", "Blank Page", "Insert › Pages", blank_page)
             .params("{} (an empty page before the text, after the cover and earlier blank pages, with no header, footer or page number)"),
         CommandSpec::new("insert.coverPage", "Cover Page", "Insert › Pages", cover_page)
-            .params(r#"{"file": string (a cover template: a one-page .docx or .dotx; see insert.listCoverPages)}; the cover is on the document's paper with the template's margins"#)
-            .when(cover_page_off),
+            .params(r#"{"file": string (a cover template: a one-page .docx or .dotx; see insert.listCoverPages)}; the cover is on the document's paper with the template's margins; one the document has is replaced (Change Cover)"#),
         CommandSpec::new("insert.listCoverPages", "Cover Page Templates", "Insert › Pages", list_cover_pages)
             .params(r#"{"dirs": [string] (cover folders, full paths)} → {"covers": [{"label", "path"}] (the one-page .docx and .dotx files in them, at most 100), "skipped": [file names left out: unreadable or not one page], "truncated": bool}"#)
             .pure(),
