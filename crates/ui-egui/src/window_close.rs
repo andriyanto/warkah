@@ -192,14 +192,14 @@ mod tests {
         for _ in 0..4 {
             h.step();
         }
-        click_close_box(&mut h, egui::Id::unique("read-aloud-player"));
+        click_close_box(&mut h, egui::Id::unique("read-aloud-player").with(egui::ViewportId::ROOT));
         assert!(!h.state().session.read_aloud.open, "the player stops and closes");
         let _ = h.state_mut().run("ui.fileBrowser", json!({"purpose": "document"}));
         for _ in 0..4 {
             h.step();
         }
         assert!(h.state().file_browser.open.is_some(), "the browser opened");
-        click_close_box(&mut h, egui::Id::unique("builtin_file_browser"));
+        click_close_box(&mut h, egui::Id::unique("builtin_file_browser").with(egui::ViewportId::ROOT));
         assert!(h.state().file_browser.open.is_none(), "the browser is cancelled");
     }
 
@@ -216,7 +216,7 @@ mod tests {
             h.step();
         }
         let t = Tokens::light();
-        let id = egui::Id::unique(("dialog", "Word Count"));
+        let id = egui::Id::unique(("dialog", "Word Count")).with(egui::ViewportId::ROOT);
         let window = h.ctx.memory(|m| m.area_rect(id)).expect("the dialog is open");
         let header = h.output().shapes.iter().any(|s| match &s.shape {
             egui::Shape::Rect(r) => {
@@ -239,7 +239,7 @@ mod tests {
         for _ in 0..4 {
             h.step();
         }
-        let hit = egui::Id::unique(("dialog", "Word Count")).with("close_box").with("hit");
+        let hit = egui::Id::unique(("dialog", "Word Count")).with(egui::ViewportId::ROOT).with("close_box").with("hit");
         let r = h.ctx.read_response(hit).expect("the close box is a widget");
         assert!(r.sense.senses_click() && !r.sense.is_focusable(), "pointer-only: {:?}", r.sense);
         for _ in 0..12 {

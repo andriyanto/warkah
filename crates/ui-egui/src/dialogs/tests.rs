@@ -62,7 +62,8 @@ fn the_bookmark_dialog_goes_to_and_deletes_bookmarks() {
     /// Clicks the labelled control inside the open Bookmark dialog and advances three frames.
     fn press(h: &mut egui_kittest::Harness<'_, WordApp>, label: &str) {
         use egui_kittest::kittest::Queryable;
-        let dialog = h.ctx.memory(|m| m.area_rect(egui::Id::unique(("dialog", "Bookmark")))).expect("the dialog is open");
+        let dialog =
+            h.ctx.memory(|m| m.area_rect(egui::Id::unique(("dialog", "Bookmark")).with(egui::ViewportId::ROOT))).expect("the dialog is open");
         h.query_all_by_label(label).find(|n| dialog.contains(n.rect().center())).expect(label).click();
         for _ in 0..3 {
             h.step();
@@ -150,7 +151,7 @@ fn find_replace_and_go_to_are_one_dialog() {
 fn the_macros_button_opens_a_dialog_that_runs_deletes_and_records() {
     fn press(h: &mut egui_kittest::Harness<'_, WordApp>, label: &str) {
         use egui_kittest::kittest::Queryable;
-        let dialog = h.ctx.memory(|m| m.area_rect(egui::Id::unique(("dialog", "Macros")))).expect("the dialog is open");
+        let dialog = h.ctx.memory(|m| m.area_rect(egui::Id::unique(("dialog", "Macros")).with(egui::ViewportId::ROOT))).expect("the dialog is open");
         h.query_all_by_label(label).find(|n| dialog.contains(n.rect().center())).expect(label).click();
         for _ in 0..3 {
             h.step();
@@ -898,7 +899,7 @@ fn dragging_a_dialog_title_bar_moves_it() {
     for _ in 0..4 {
         h.step();
     }
-    let id = egui::Id::unique(("dialog", "Paragraph"));
+    let id = egui::Id::unique(("dialog", "Paragraph")).with(egui::ViewportId::ROOT);
     let before = h.ctx.memory(|m| m.area_rect(id)).expect("dialog is open");
     let screen = h.ctx.content_rect();
     assert!((before.center().x - screen.center().x).abs() <= 1.0, "opens centred: {before:?} in {screen:?}");
@@ -948,7 +949,7 @@ fn the_title_bar_close_box_is_the_whole_corner() {
     for _ in 0..4 {
         h.step();
     }
-    let id = egui::Id::unique(("dialog", "Word Count"));
+    let id = egui::Id::unique(("dialog", "Word Count")).with(egui::ViewportId::ROOT);
     let before = h.ctx.memory(|m| m.area_rect(id)).expect("dialog is open");
     let bx = crate::window_close::close_rect(before, 1.0, crate::window_close::geometry(&h.ctx));
     let title = h.ctx.read_response(id.with("__title_click")).expect("egui's title bar").rect;
@@ -1020,8 +1021,9 @@ fn page_setup_number_fields_do_not_expand_after_paste() {
             grid.0 = 2; // Enable both document-grid number boxes.
         }
         h.run_steps(3);
-        let width =
-            |h: &egui_kittest::Harness<'_, WordApp>| h.ctx.memory(|m| m.area_rect(egui::Id::unique(("dialog", "Page Setup")))).unwrap().width();
+        let width = |h: &egui_kittest::Harness<'_, WordApp>| {
+            h.ctx.memory(|m| m.area_rect(egui::Id::unique(("dialog", "Page Setup")).with(egui::ViewportId::ROOT))).unwrap().width()
+        };
         let before = width(&h);
         h.get_by_role_and_label(Role::SpinButton, label).click();
         h.run_steps(2);
@@ -1050,8 +1052,9 @@ fn page_setup_large_numeric_margins_do_not_expand_after_leaving_field() {
         let mut h = app_harness(app_with("Page"));
         h.state_mut().run("ui.dialog", json!({"name": "pageSetup"})).unwrap();
         h.run_steps(3);
-        let width =
-            |h: &egui_kittest::Harness<'_, WordApp>| h.ctx.memory(|m| m.area_rect(egui::Id::unique(("dialog", "Page Setup")))).unwrap().width();
+        let width = |h: &egui_kittest::Harness<'_, WordApp>| {
+            h.ctx.memory(|m| m.area_rect(egui::Id::unique(("dialog", "Page Setup")).with(egui::ViewportId::ROOT))).unwrap().width()
+        };
         let before = width(&h);
         h.get_by_role_and_label(Role::SpinButton, label).click();
         h.run_steps(2);
@@ -1108,7 +1111,9 @@ fn page_setup_rtl_large_margin_can_be_edited_again_after_blur() {
     h.run_steps(4);
     let initial = h.get_by_role_and_label(Role::SpinButton, "Bottom:").rect();
     assert!(h.get_by_role_and_label(Role::SpinButton, "Top:").rect().center().x > initial.center().x, "the form is mirrored");
-    let window = |h: &egui_kittest::Harness<'_, WordApp>| h.ctx.memory(|m| m.area_rect(egui::Id::unique(("dialog", "Page Setup")))).unwrap();
+    let window = |h: &egui_kittest::Harness<'_, WordApp>| {
+        h.ctx.memory(|m| m.area_rect(egui::Id::unique(("dialog", "Page Setup")).with(egui::ViewportId::ROOT))).unwrap()
+    };
     let before = window(&h).width();
     h.get_by_role_and_label(Role::SpinButton, "Bottom:").click();
     h.run_steps(2);

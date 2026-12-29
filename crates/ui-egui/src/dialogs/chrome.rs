@@ -50,6 +50,11 @@ const DIALOG_CENTRED_FRAMES: u8 = 2;
 /// the bottom edge and the tab strip stays under the mouse (#507). It is no longer anchored after
 /// that, so dragging the title bar moves it (#732). egui keeps it on screen if it grows past the
 /// bottom.
+/// The egui id of the dialog titled `title` (untranslated) in the window being drawn.
+pub(crate) fn dialog_id(ctx: &egui::Context, title: &str) -> egui::Id {
+    egui::Id::unique(("dialog", title)).with(ctx.viewport_id())
+}
+
 fn place_dialog<'a>(ctx: &egui::Context, id: egui::Id, w: egui::Window<'a>) -> egui::Window<'a> {
     let w = w.pivot(egui::Align2::CENTER_TOP);
     // The key first: it reads the context, which must not be done while its data is held.
@@ -226,11 +231,11 @@ pub fn show(app: &mut WordApp, ctx: &egui::Context) {
         Dialog::CustomProperties { .. } => "Custom Document Properties",
         Dialog::Layout(d) => d.title(),
     };
-    let id = egui::Id::unique(("dialog", title));
-    // The Font dialog's ids are its window's own: egui keeps a list's scrolling, a box's text
-    // state and the like by id for the whole app, so with one id two windows' Font dialogs
-    // shared them (`the_font_dialog_in_two_windows_keeps_its_own_state_and_document`).
-    let id = if matches!(d, Dialog::Font { .. }) { id.with(ctx.viewport_id()) } else { id };
+    // A dialog's ids are its window's own: egui keeps a list's scrolling, a box's text state and
+    // the like by id for the whole app, so with one id two windows' dialogs of a kind shared
+    // them (`the_font_dialog_in_two_windows_keeps_its_own_state_and_document`,
+    // `every_dialog_is_its_windows_own`).
+    let id = dialog_id(ctx, title);
     let window = crate::window_close::window(ctx, egui::Window::new(tl!(title)).id(id).collapsible(false).resizable(false));
     // The Font dialog is drawn edge to edge, as its approved design: its side menu, preview and
     // bottom bar meet the window's edges, so the window adds no margin of its own.
