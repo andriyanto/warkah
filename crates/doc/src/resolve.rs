@@ -48,6 +48,17 @@ pub struct ResolvedChar {
     /// contextual).
     #[serde(default)]
     pub ligatures: Option<crate::props::Ligatures>,
+    /// OpenType number forms, spacing, stylistic sets (a mask, bit 0 = set 1) and contextual
+    /// alternates (`w14:numForm`, `w14:numSpacing`, `w14:stylisticSets`, `w14:cntxtAlts`);
+    /// `None` leaves the font's or the shaper's own.
+    #[serde(default)]
+    pub num_form: Option<crate::props::NumForm>,
+    #[serde(default)]
+    pub num_spacing: Option<crate::props::NumSpacing>,
+    #[serde(default)]
+    pub stylistic_sets: u32,
+    #[serde(default)]
+    pub contextual_alternates: Option<bool>,
     pub outline: bool,
     pub shadow: bool,
     pub emboss: bool,
@@ -102,6 +113,10 @@ impl ResolvedChar {
             kern: c.kern.filter(|k| k.is_finite()).unwrap_or(0.0).clamp(0.0, 1638.0),
             emphasis: c.emphasis.unwrap_or_default(),
             ligatures: c.ligatures,
+            num_form: c.num_form.filter(|f| *f != crate::props::NumForm::Default),
+            num_spacing: c.num_spacing.filter(|f| *f != crate::props::NumSpacing::Default),
+            stylistic_sets: c.stylistic_sets.unwrap_or(0) & ((1 << crate::props::MAX_STYLISTIC_SET) - 1),
+            contextual_alternates: c.contextual_alternates,
             outline: c.outline.unwrap_or(false),
             shadow: c.shadow.unwrap_or(false),
             emboss: c.emboss.unwrap_or(false),
