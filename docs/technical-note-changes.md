@@ -2939,3 +2939,23 @@ scrolled to, so a size of 20 stayed below the size list's end; and the scroll is
 a frame that is drawn, not the window's first, unseen one.
 
 Test: `modify_style::tests::the_fonts_page_is_the_font_dialogs`.
+
+## 145. Change Cover; the caret stays in the text (29 December 2026)
+
+The owner saw the caret stuck in the top left corner of a cover page just inserted, and asked
+that a document with a cover can change it rather than have the button greyed out.
+
+- The caret: `insert.coverPage` put it at the start of the body, in front of the cover's mark
+  and before any shape anchored there, which shows in the page's corner. It now leaves the
+  selection where it was in the document's text (moved down past the cover's paragraphs); a
+  selection on a cover being replaced goes to the start of the text after the cover and blank
+  pages (`cmd/insert/cover.rs`).
+- Change Cover: the command is no longer off when the document has a cover. The cover there
+  (its paragraphs, up to the one that ends its section) is taken out and the template's put in
+  its place, as Word replaces a cover; blank pages after it and the text stay, and one undo
+  brings the old cover back. The ribbon's button reads Change Cover while there is a cover,
+  the dialog's title too, and its Insert button reads Change (`ribbon/insert.rs`,
+  `dialogs/cover_page.rs`, `dialogs/chrome.rs`).
+
+Tests: `the_caret_stays_in_the_text_and_change_cover_replaces_the_cover` (engine), and the
+ribbon's cover test and the cover-export test updated for the new behaviour.

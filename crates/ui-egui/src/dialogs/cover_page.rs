@@ -211,6 +211,7 @@ pub(super) fn cover_page_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) 
         return false;
     };
     let t = Tokens::get(ui.ctx());
+    let changing = warkah_engine::cmd::insert::cover_end(&app.session.doc).is_some();
     let mut insert = false;
     let mut bad = 0;
     let mut waiting = false;
@@ -336,7 +337,9 @@ pub(super) fn cover_page_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) 
     ui.add_space(8.0);
     ui.horizontal(|ui| {
         ui.with_layout(crate::rtl::far_side(ui, egui::Align::Center), |ui| {
-            let insert_button = |ui: &mut Ui| ui.add_enabled(selected.is_some(), crate::widgets::primary_button(ui, tl!("Insert")));
+            // With a cover in the document, the one picked takes its place.
+            let verb = if changing { tl!("Change") } else { tl!("Insert") };
+            let insert_button = |ui: &mut Ui| ui.add_enabled(selected.is_some(), crate::widgets::primary_button(ui, verb));
             let import_button = |ui: &mut Ui| {
                 ui.add_enabled(can_import, egui::Button::new(tl!("Import…")))
                     .on_hover_text(tl!("Add a cover template from another folder to your own covers"))

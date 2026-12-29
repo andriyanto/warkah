@@ -173,6 +173,7 @@ pub fn show(app: &mut WordApp, ctx: &egui::Context) {
     };
     let mut close = false;
     let title = match &d {
+        Dialog::CoverPage { .. } if warkah_engine::cmd::insert::cover_end(&app.session.doc).is_some() => "Change Cover",
         Dialog::CoverPage { .. } => "Cover Page",
         Dialog::RenameDocument { .. } => "Rename Document",
         Dialog::Font { .. } => "Font",
