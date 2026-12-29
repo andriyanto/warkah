@@ -227,6 +227,10 @@ pub fn show(app: &mut WordApp, ctx: &egui::Context) {
         Dialog::Layout(d) => d.title(),
     };
     let id = egui::Id::unique(("dialog", title));
+    // The Font dialog's ids are its window's own: egui keeps a list's scrolling, a box's text
+    // state and the like by id for the whole app, so with one id two windows' Font dialogs
+    // shared them (`the_font_dialog_in_two_windows_keeps_its_own_state_and_document`).
+    let id = if matches!(d, Dialog::Font { .. }) { id.with(ctx.viewport_id()) } else { id };
     let window = crate::window_close::window(ctx, egui::Window::new(tl!(title)).id(id).collapsible(false).resizable(false));
     // The Font dialog is drawn edge to edge, as its approved design: its side menu, preview and
     // bottom bar meet the window's edges, so the window adds no margin of its own.

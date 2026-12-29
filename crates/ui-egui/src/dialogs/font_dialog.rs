@@ -1303,7 +1303,8 @@ fn preview_image(
 ) -> Option<(egui::TextureHandle, Option<f32>)> {
     let ppp = ui.ctx().pixels_per_point();
     let ctx = ui.ctx().clone();
-    let bid = egui::Id::unique(("font_preview_baseline", key));
+    // The window's own, as the dialog's other state: egui's data is the whole app's.
+    let bid = egui::Id::unique(("font_preview_baseline", key)).with(ui.ctx().viewport_id());
     let tex = app.previews.get_or(ui.ctx(), key, || {
         let img = crate::previews::snippet(&warkah_doc::Document::new(), para, w, h, ppp, 2.0)?;
         let [iw, ih] = img.size;

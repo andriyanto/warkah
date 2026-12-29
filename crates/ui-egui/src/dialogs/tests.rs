@@ -1925,7 +1925,7 @@ fn a_press_beside_a_modal_dialog_nudges_it() {
             a,
         );
         h.run_steps(6);
-        let id = egui::Id::unique(("dialog", "Font"));
+        let id = egui::Id::unique(("dialog", "Font")).with(egui::ViewportId::ROOT);
         let started = |h: &egui_kittest::Harness<WordApp>| {
             let key = chrome::nudge_id(&h.ctx, id);
             h.ctx.data(|d| d.get_temp::<f64>(key))
@@ -2179,11 +2179,11 @@ fn a_drag_on_a_dialog_over_the_title_bar_doesnt_move_the_window() {
     let font = Dialog::open("font", h.state_mut());
     h.state_mut().dialog = font;
     h.run_steps(4);
-    let rect = h.ctx.memory(|m| m.area_rect(egui::Id::unique(("dialog", "Font")))).expect("the dialog is open");
+    let rect = h.ctx.memory(|m| m.area_rect(egui::Id::unique(("dialog", "Font")).with(egui::ViewportId::ROOT))).expect("the dialog is open");
     let at = egui::pos2(rect.center().x, rect.top() + 8.0);
     assert!(at.y < 30.0, "the dialog reaches over the title bar: {rect:?}");
     assert_eq!(window_drags(&mut h, at), 0, "a drag on its title");
-    let rect = h.ctx.memory(|m| m.area_rect(egui::Id::unique(("dialog", "Font")))).expect("the dialog is open");
+    let rect = h.ctx.memory(|m| m.area_rect(egui::Id::unique(("dialog", "Font")).with(egui::ViewportId::ROOT))).expect("the dialog is open");
     assert_eq!(window_drags(&mut h, egui::pos2(rect.center().x, rect.top() + 1.0)), 0, "nor just inside its edge");
 }
 
