@@ -99,7 +99,7 @@ pub(super) fn minutes_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> 
                 form_style(ui, &k);
                 ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
                 match page.as_str() {
-                    "record" => record_page(ui, &k),
+                    "record" => record_page(app, ui, &k),
                     "glossary" => glossary_page(app, ui, &k),
                     "engine" => engine_page(app, ui, &shared, &k),
                     _ => upload_page(app, ui, &k),
@@ -424,13 +424,66 @@ fn progress(app: &mut WordApp, ui: &mut Ui, k: &Look) {
     }
 }
 
-fn record_page(ui: &mut Ui, k: &Look) {
+fn record_page(app: &mut WordApp, ui: &mut Ui, k: &Look) {
     ui.label(egui::RichText::new(tl!("Recording")).font(semibold(16.0)).color(k.text));
-    card(ui, k, |ui| {
-        ui.label(egui::RichText::new(tl!("Recording from the microphone is not in this version yet.")).font(semibold(13.0)).color(k.text));
-        dim(ui, k, tl!("Record the meeting with the computer's or the phone's recorder, then choose the file under Upload Audio."));
+    let running = app.agent.recorder.running();
+    ui.horizontal(|ui| {
+        let w = ui.available_width();
+        ui.vertical(|ui| {
+            ui.set_width(220.0);
+            label(ui, tl!("Sound source"));
+            ui.add_enabled(false, egui::Button::new(tl!("Default microphone")).min_size(vec2(212.0, 26.0)));
+        });
+        ui.vertical(|ui| {
+            ui.set_width((w - 228.0).max(120.0));
+            label(ui, tl!("Name of the recording"));
+            let mut name = app.agent.recorder.name.clone();
+            let edit = egui::TextEdit::singleline(&mut name).desired_width(f32::INFINITY).hint_text(tl!("The date and time, when left empty"));
+            if ui.add_enabled(!running, edit).changed() {
+                let _ = app.run("ui.agentRecordName", json!({"text": name}));
+            }
+        });
     });
-    dim(ui, k, tl!("Make sure the people in the meeting know it is being recorded."));
+    card(ui, k, |ui| {
+        ui.vertical_centered(|ui| {
+            ui.add_space(10.0);
+            let state = if !running {
+                tl!("Ready to record")
+            } else if app.agent.recorder.paused() {
+                tl!("Paused")
+            } else {
+                tl!("Recording now")
+            };
+            ui.label(egui::RichText::new(state).font(semibold(12.0)).color(k.head));
+            ui.label(egui::RichText::new(crate::agent::record::clock(app.agent.recorder.seconds())).font(semibold(34.0)).color(k.text));
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                // The buttons in the middle of the card.
+                let wide = if running { 2.0 * 80.0 + 8.0 } else { 80.0 };
+                ui.add_space(((ui.available_width() - wide) / 2.0).max(0.0));
+                if running {
+                    let pause = if app.agent.recorder.paused() { tl!("Resume") } else { tl!("Pause") };
+                    if button(ui, k, pause, false, true) {
+                        let _ = app.run("ui.agentRecordPause", json!({}));
+                    }
+                    if button(ui, k, tl!("Finish"), true, true) {
+                        let _ = app.run("ui.agentRecordFinish", json!({}));
+                    }
+                } else if button(ui, k, tl!("Record"), true, !app.agent.offline.running()) {
+                    let _ = app.run("ui.agentRecordStart", json!({}));
+                }
+            });
+            ui.add_space(10.0);
+        });
+    });
+    if let Some(e) = app.agent.recorder.error().map(str::to_string) {
+        ui.label(egui::RichText::new(e).color(ui.visuals().error_fg_color));
+    }
+    dim(ui, k, tl!("Saved as WAV in Documents › Warkah › Rekaman. Make sure the people in the meeting know it is being recorded."));
+    dim(ui, k, tl!("When it is finished, the recording goes straight into Upload Audio."));
+    if running {
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(500));
+    }
 }
 
 fn glossary_page(app: &mut WordApp, ui: &mut Ui, k: &Look) {

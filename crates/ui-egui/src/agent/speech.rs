@@ -489,6 +489,53 @@ fn save(app: &mut WordApp, path: &Path, pdf: bool) -> Result<(), String> {
     Ok(())
 }
 
+/// The request that goes to Claude with the transcript, in the recording's language.
+pub(crate) fn request(minutes: bool, english: bool, kind: warkah_minutes::notes::Kind, leader: &str) -> String {
+    use warkah_minutes::notes::Kind;
+    let leader = leader.trim();
+    if english {
+        let what = if kind == Kind::Meeting { "a meeting" } else { "a talk" };
+        let led = if leader.is_empty() { String::new() } else { format!(" It was led by {leader}.") };
+        let sections = match (minutes, kind) {
+            (false, _) => "a short summary of three sentences, then the matters discussed as a list",
+            (true, Kind::Meeting) => "these sections: Matters discussed, Decisions, Follow-up (as \"Who - what - when\"), Key figures",
+            (true, Kind::Talk) => "these sections: Matters discussed, Key figures, Questions and answers, Follow-up (as \"Who - what - when\")",
+        };
+        let title = if minutes { "Minutes (draft)" } else { "Summary (draft)" };
+        return format!(
+            "The attached file is an automatic transcript of {what}.{led} It may hold misheard words and broken sentences: leave out what cannot be understood, and add nothing that is not in the transcript. Write {sections}. Put the result into this document at the cursor, under the heading \"{title}\", and keep every figure and deadline as said."
+        );
+    }
+    let what = if kind == Kind::Meeting { "sebuah rapat" } else { "sebuah acara paparan" };
+    let led = if leader.is_empty() { String::new() } else { format!(" Acara dipimpin oleh {leader}.") };
+    let sections = match (minutes, kind) {
+        (false, _) => "ringkasan singkat tiga kalimat, lalu pokok bahasan sebagai daftar berbutir",
+        (true, Kind::Meeting) => "bagian berikut: Pokok bahasan, Keputusan, Tindak lanjut (dengan format \"Siapa - apa - kapan\"), Angka penting",
+        (true, Kind::Talk) => "bagian berikut: Pokok bahasan, Angka penting, Tanya jawab, Tindak lanjut (dengan format \"Siapa - apa - kapan\")",
+    };
+    let title = if minutes { "Notulen (draf)" } else { "Rangkuman (draf)" };
+    format!(
+        "Berkas terlampir adalah transkrip otomatis {what}.{led} Transkrip bisa mengandung salah dengar dan kalimat terpotong: abaikan yang tidak bisa dipahami, dan jangan menambahkan hal yang tidak ada di transkrip. Susun {sections}. Tulis hasilnya ke dokumen ini pada posisi kursor, dengan judul \"{title}\", dan pertahankan semua angka dan tenggat seperti yang disebut."
+    )
+}
+
+/// Attaches the transcript to the conversation as a text file and sends the request.
+fn ask(app: &mut WordApp, minutes: bool) -> Result<(), String> {
+    let heard = app.agent.speech.heard.clone().ok_or_else(|| tl!("There is no transcript yet.").to_string())?;
+    if heard.segments.is_empty() {
+        return Err(tl!("Nothing was said in the recording.").to_string());
+    }
+    let stem = Path::new(&heard.name).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let path = scratch(&format!("{stem}.txt"));
+    std::fs::write(&path, heard.lines(false).join("\n")).map_err(|e| format!("{}: {e}", path.display()))?;
+    let attached = super::attach(app, &path);
+    let _ = std::fs::remove_file(&path);
+    attached?;
+    let text = request(minutes, heard.language == "en", app.agent.offline.kind, &app.agent.offline.leader);
+    app.agent.act(super::Action::Send(text));
+    Ok(())
+}
+
 /// What the section's work said, and what the user asked for, since the last frame.
 pub(crate) fn drain(app: &mut WordApp, ctx: &egui::Context) {
     for action in std::mem::take(&mut app.agent.speech.actions) {
@@ -587,6 +634,7 @@ pub(crate) fn command(app: &mut WordApp, id: &str, p: &Value) -> Option<Result<V
                 Some("stop") => {
                     stop(app);
                     app.agent.offline.stop_all();
+                    app.agent.recorder.stop_all();
                     app.agent.speech.actions.clear();
                     return Some(app.run(&then, params));
                 }
@@ -596,6 +644,16 @@ pub(crate) fn command(app: &mut WordApp, id: &str, p: &Value) -> Option<Result<V
                     return Some(Err("`answer` must be stop or stay".into()));
                 }
             }
+        }
+        // Hands the transcript to Claude with a request for a summary, or for minutes with
+        // `minutes`: the transcript goes along as a text file, and the draft is written into
+        // the document by the agent, which asks first as for any change.
+        "ui.agentSpeechAsk" => {
+            let minutes = p.get("minutes").and_then(Value::as_bool).unwrap_or(false);
+            if let Err(e) = ask(app, minutes) {
+                return Some(Err(e));
+            }
+            Value::Null
         }
         "ui.agentSpeechModel" => {
             let model = p.get("model").and_then(Value::as_str).unwrap_or_default();
@@ -754,6 +812,25 @@ fn transcript(app: &mut WordApp, ui: &mut Ui, t: &Tokens, heard: &Heard) {
             .size(11.0)
             .color(t.text_dim),
     );
+    ui.horizontal(|ui| {
+        ui.label(egui::RichText::new(tl!("Chaired by")).size(11.5));
+        let mut leader = app.agent.offline.leader.clone();
+        if ui.add(egui::TextEdit::singleline(&mut leader).desired_width(110.0)).changed() {
+            let _ = app.run("ui.agentMinutesLeader", json!({"text": leader}));
+        }
+        let kind = app.agent.offline.kind;
+        let meeting = kind == warkah_minutes::notes::Kind::Meeting;
+        craft_ui::ComboBox::from_id_salt("speech_kind").selected_text(if meeting { tl!("Meeting") } else { tl!("Talk") }).width(84.0).show_ui(
+            ui,
+            |ui| {
+                for (id, name, on) in [("meeting", "Meeting", meeting), ("talk", "Talk", !meeting)] {
+                    if ui.selectable_label(on, tl!(name)).clicked() {
+                        let _ = app.run("ui.agentMinutesKind", json!({"kind": id}));
+                    }
+                }
+            },
+        );
+    });
     let mut with_times = times;
     if ui.checkbox(&mut with_times, tl!("With times")).changed() {
         let _ = app.run("ui.agentSpeechTimes", json!({"value": with_times}));
@@ -773,6 +850,19 @@ fn transcript(app: &mut WordApp, ui: &mut Ui, t: &Tokens, heard: &Heard) {
             .clicked()
         {
             let _ = app.run("ui.agentSpeechInsert", json!({"outline": true}));
+        }
+        // With Claude: the transcript goes to Anthropic through Claude Code, as anything sent in
+        // this pane does.
+        let hint = tl!("Sends the transcript to Claude, which drafts it into the document. Notulen Offline does this without sending anything.");
+        if ui.add_enabled(any, egui::Button::new(tl!("Summary with Claude"))).on_hover_text(hint).clicked()
+            && let Err(e) = app.run("ui.agentSpeechAsk", json!({}))
+        {
+            app.agent.speech.error = Some(e);
+        }
+        if ui.add_enabled(any, egui::Button::new(tl!("Minutes with Claude"))).on_hover_text(hint).clicked()
+            && let Err(e) = app.run("ui.agentSpeechAsk", json!({"minutes": true}))
+        {
+            app.agent.speech.error = Some(e);
         }
         ui.add_enabled_ui(any, |ui| {
             ui.menu_button(tl!("Save As…"), |ui| {
@@ -813,6 +903,24 @@ pub(crate) fn section(app: &mut WordApp, ui: &mut Ui, t: &Tokens) {
                 None => ui.label(egui::RichText::new(tl!("No file chosen")).size(12.0).color(t.text_dim)),
             };
         });
+        ui.horizontal(|ui| {
+            if app.agent.recorder.running() {
+                ui.label(egui::RichText::new(crate::agent::record::clock(app.agent.recorder.seconds())).monospace());
+                if ui.button(tl!("Finish Recording")).clicked() {
+                    let _ = app.run("ui.agentRecordFinish", json!({"to": "pane"}));
+                }
+                ui.ctx().request_repaint_after(std::time::Duration::from_millis(500));
+            } else if ui
+                .add_enabled(!busy, egui::Button::new(tl!("Record…")))
+                .on_hover_text(tl!("Record from the microphone. Make sure the people in the meeting know it is being recorded."))
+                .clicked()
+            {
+                let _ = app.run("ui.agentRecordStart", json!({}));
+            }
+        });
+        if let Some(why) = app.agent.recorder.error().map(str::to_string) {
+            ui.add(egui::Label::new(egui::RichText::new(why).color(ui.visuals().error_fg_color)).wrap());
+        }
         choices(app, ui, !busy);
         if let Some(phase) = &phase {
             let (line, fraction) = progress(phase);

@@ -1051,8 +1051,8 @@ fn discard_recovery_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bo
 /// Closing a window that is writing out a recording: the work is this window's, so closing
 /// gives it up. Stay is the safe answer and has the focus.
 fn stop_work_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
-    ui.label(egui::RichText::new(tl!("A recording is still being written out in this window.")).font(semibold(15.0)));
-    ui.label(tl!("Closing the window stops it, and what was written out so far is lost."));
+    ui.label(egui::RichText::new(tl!("A recording is still being made or written out in this window.")).font(semibold(15.0)));
+    ui.label(tl!("Closing the window stops it. A transcript under way is lost; what the microphone recorded so far is kept."));
     ui.add_space(8.0);
     let (stay, stop) = ui
         .horizontal(|ui| {

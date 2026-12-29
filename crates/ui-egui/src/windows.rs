@@ -812,7 +812,7 @@ impl WordApp {
         self.focus_window(key);
         if !self.has_document() {
             // A recording being written out is this window's work, which closing would give up.
-            if self.agent.speech.running() || self.agent.offline.running() {
+            if self.agent.speech.running() || self.agent.offline.running() || self.agent.recorder.running() {
                 self.status(tl!("A recording is still being written out. Stop it, or wait for it to finish, before closing this window."));
                 return;
             }

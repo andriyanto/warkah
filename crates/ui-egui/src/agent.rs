@@ -12,6 +12,7 @@
 //! `claude -p`; the gate ([`drain`]) holds the channel's requests; [`pane`] draws it all.
 
 pub mod offline;
+pub mod record;
 pub(crate) mod show;
 pub mod speech;
 
@@ -692,6 +693,8 @@ pub struct Agent {
     pub(crate) speech: speech::Speech,
     /// Notulen Offline: this window's recording, transcript and work.
     pub(crate) offline: offline::Offline,
+    /// The microphone's recording in this window.
+    pub(crate) recorder: record::Recorder,
     /// What it wrote on disk. Last, so that it goes once its run ([`Turn`]) has ended: Windows
     /// does not remove the folder a program runs in.
     leavings: Option<Leavings>,
@@ -920,6 +923,7 @@ impl Agent {
             model: self.model.clone(),
             speech: self.speech.beside(),
             offline: self.offline.beside(),
+            recorder: self.recorder.beside(),
             ..Agent::default()
         }
     }
@@ -2046,6 +2050,9 @@ fn file_card(app: &mut WordApp, ui: &mut Ui, t: &Tokens, file: &Made) {
 pub(crate) fn command(app: &mut WordApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
     if id.starts_with("ui.agentSpeech") {
         return speech::command(app, id, p);
+    }
+    if id.starts_with("ui.agentRecord") {
+        return record::command(app, id, p);
     }
     if id.starts_with("ui.agentMinutes") {
         return offline::command(app, id, p);

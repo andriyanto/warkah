@@ -203,11 +203,9 @@ impl WordApp {
         if self.quit_requested {
             return true;
         }
-        if self.agent.speech.running()
-            || self.agent.offline.running()
-            || self.other_windows().any(|w| w.agent.speech.running() || w.agent.offline.running())
-        {
-            self.status(tl!("A recording is still being written out. Stop it, or wait for it to finish, before closing Warkah."));
+        let works = |a: &crate::agent::Agent| a.speech.running() || a.offline.running() || a.recorder.running();
+        if works(&self.agent) || self.other_windows().any(|w| works(&w.agent)) {
+            self.status(tl!("A recording is still being made or written out. Finish or stop it before closing Warkah."));
             return false;
         }
         // Nothing to save, also with no document open in this window (#1129) and none elsewhere.

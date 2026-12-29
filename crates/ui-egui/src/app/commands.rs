@@ -47,7 +47,7 @@ impl WordApp {
         // A recording being written out is this window's work: closing the window gives it up,
         // so that is asked first, before anything about saving.
         if id == "file.close"
-            && (self.agent.speech.running() || self.agent.offline.running())
+            && (self.agent.speech.running() || self.agent.offline.running() || self.agent.recorder.running())
             && params.get("stopWork").and_then(Value::as_bool) != Some(true)
         {
             self.dialog = Some(dialogs::Dialog::StopWork { then: id.to_string(), params });

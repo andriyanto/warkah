@@ -232,3 +232,25 @@ fn names_and_times() {
         ["0:00", "0:59", "2:05", "1:02:03", "0:00", "0:00"]
     );
 }
+
+/// The request to Claude names what was recorded and who chaired, in the recording's language,
+/// and asks for nothing that is not in the transcript.
+#[test]
+fn the_request_to_claude_says_what_was_recorded() {
+    use warkah_minutes::notes::Kind;
+    let minutes = super::request(true, false, Kind::Meeting, " Bu Rina ");
+    assert!(
+        minutes.contains("sebuah rapat")
+            && minutes.contains("dipimpin oleh Bu Rina.")
+            && minutes.contains("Keputusan")
+            && minutes.contains("\"Notulen (draf)\"")
+    );
+    assert!(minutes.contains("jangan menambahkan hal yang tidak ada di transkrip"));
+    let summary = super::request(false, true, Kind::Talk, "");
+    assert!(
+        summary.contains("a talk.") && !summary.contains("led by") && summary.contains("\"Summary (draft)\"") && summary.contains("three sentences")
+    );
+    // Nothing written out yet: nothing to hand over.
+    let mut app = WordApp::new(Session::new(warkah_doc::Document::new()), crate::Services::default());
+    assert!(app.run("ui.agentSpeechAsk", serde_json::json!({"minutes": true})).is_err());
+}
