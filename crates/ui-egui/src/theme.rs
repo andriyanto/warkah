@@ -24,11 +24,13 @@ pub enum Appearance {
     Dark,
     #[default]
     System,
+    /// Muted Teal: a light theme of its own (themes roadmap, stage 2).
+    Teal,
 }
 
 impl Appearance {
     /// In menu order.
-    pub const ALL: [Appearance; 3] = [Appearance::System, Appearance::Light, Appearance::Dark];
+    pub const ALL: [Appearance; 4] = [Appearance::System, Appearance::Light, Appearance::Dark, Appearance::Teal];
 
     /// The value used in `ui.json` and by the `ui.theme` command.
     pub fn code(self) -> &'static str {
@@ -36,6 +38,7 @@ impl Appearance {
             Appearance::Light => "light",
             Appearance::Dark => "dark",
             Appearance::System => "system",
+            Appearance::Teal => "teal",
         }
     }
 
@@ -49,6 +52,7 @@ impl Appearance {
             Appearance::Light => "Light",
             Appearance::Dark => "Dark",
             Appearance::System => "Use system setting",
+            Appearance::Teal => "Muted Teal",
         }
     }
 
@@ -56,7 +60,7 @@ impl Appearance {
     /// `System` falls back to light when the OS reports none.
     pub fn is_dark(self, system: Option<egui::Theme>) -> bool {
         match self {
-            Appearance::Light => false,
+            Appearance::Light | Appearance::Teal => false,
             Appearance::Dark => true,
             Appearance::System => system == Some(egui::Theme::Dark),
         }
@@ -65,9 +69,17 @@ impl Appearance {
     /// The egui theme preference: `System` stays automatic rather than resolving to a fixed theme.
     pub fn preference(self) -> egui::ThemePreference {
         match self {
-            Appearance::Light => egui::ThemePreference::Light,
+            Appearance::Light | Appearance::Teal => egui::ThemePreference::Light,
             Appearance::Dark => egui::ThemePreference::Dark,
             Appearance::System => egui::ThemePreference::System,
+        }
+    }
+
+    /// The colours of the interface when it is light: this theme's own, or the Light theme's.
+    pub fn light_palette(self) -> Tokens {
+        match self {
+            Appearance::Teal => Tokens::teal(),
+            _ => Tokens::light(),
         }
     }
 }
@@ -309,6 +321,18 @@ impl From<Animations> for String {
     }
 }
 
+/// What is drawn straight on a light theme's window header ([`Tokens::on_header`]): the header
+/// is tinted, so greys and the accent give way to darker colours of its family there.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct HeaderInk {
+    pub text: Color32,
+    pub text_dim: Color32,
+    pub text_disabled: Color32,
+    pub hover: Color32,
+    pub border: Color32,
+    pub accent: Color32,
+}
+
 /// Every colour the UI uses; widgets never hard-code colours.
 #[derive(Clone, Copy, Debug)]
 pub struct Tokens {
@@ -399,6 +423,8 @@ pub struct Tokens {
     pub placeholder: Color32,
     /// The item under the pointer in their menus, and the first of Set As Default's.
     pub menu_hover: Color32,
+    /// See [`HeaderInk`]. A dark theme's header keeps the theme's own colours.
+    pub header_ink: HeaderInk,
 }
 
 impl Tokens {
@@ -478,6 +504,14 @@ impl Tokens {
             rule_light: Color32::from_rgb(0xEE, 0xEE, 0xEE),
             placeholder: Color32::from_rgb(0xDA, 0xDA, 0xDA),
             menu_hover: Color32::from_rgb(0xF2, 0xF5, 0xEF),
+            header_ink: HeaderInk {
+                text: ON_APP_HEADER,
+                text_dim: Color32::from_rgb(0x2B, 0x3E, 0x27),
+                text_disabled: Color32::from_rgb(0x6F, 0x86, 0x68),
+                hover: Color32::from_rgb(0xC3, 0xD2, 0xBB),
+                border: Color32::from_rgb(0x3F, 0x5A, 0x3B),
+                accent: Color32::from_rgb(0x34, 0x48, 0x2F),
+            },
         }
     }
     pub fn dark() -> Self {
@@ -559,6 +593,15 @@ impl Tokens {
             rule_light: Color32::from_rgb(0x3A, 0x3A, 0x3A),
             placeholder: Color32::from_rgb(0x55, 0x55, 0x55),
             menu_hover: Color32::from_rgb(0x3D, 0x3D, 0x3D),
+            // Not used: a dark header keeps the theme's colours. The theme's own, for a whole value.
+            header_ink: HeaderInk {
+                text: Color32::from_rgb(0xEE, 0xEE, 0xEE),
+                text_dim: Color32::from_rgb(0xC8, 0xC8, 0xC8),
+                text_disabled: Color32::from_rgb(0x6A, 0x6A, 0x6A),
+                hover: Color32::from_rgb(0x3D, 0x3D, 0x3D),
+                border: Color32::from_rgb(0x3A, 0x3A, 0x3A),
+                accent: Color32::from_rgb(0xA9, 0xBD, 0x9F),
+            },
         }
     }
     /// The colours of what is drawn straight on a window header (`header`). The light theme's
@@ -568,22 +611,82 @@ impl Tokens {
         if self.dark {
             return self;
         }
+        let ink = self.header_ink;
         Tokens {
             title_bar: self.header,
-            text: ON_APP_HEADER,
-            text_dim: Color32::from_rgb(0x2B, 0x3E, 0x27),
-            text_disabled: Color32::from_rgb(0x6F, 0x86, 0x68),
-            icon: ON_APP_HEADER,
-            hover: Color32::from_rgb(0xC3, 0xD2, 0xBB),
-            border: Color32::from_rgb(0x3F, 0x5A, 0x3B),
-            border_strong: Color32::from_rgb(0x3F, 0x5A, 0x3B),
-            input_border: Color32::from_rgb(0x3F, 0x5A, 0x3B),
-            accent: Color32::from_rgb(0x34, 0x48, 0x2F),
+            text: ink.text,
+            text_dim: ink.text_dim,
+            text_disabled: ink.text_disabled,
+            icon: ink.text,
+            hover: ink.hover,
+            border: ink.border,
+            border_strong: ink.border,
+            input_border: ink.border,
+            accent: ink.accent,
             ..self
         }
     }
+    /// Muted Teal (themes roadmap, stage 2; the owner's design of 30 December 2026): the Light
+    /// theme with a muted teal accent and its greys tinted toward it. The page stays white, and
+    /// reviewers' colours, the Find highlight and the status colours are the Light theme's.
+    pub fn teal() -> Self {
+        let rgb = Color32::from_rgb;
+        let (accent, ink) = (rgb(0x45, 0x76, 0x79), rgb(0x2C, 0x51, 0x54));
+        Tokens {
+            header: rgb(0x9D, 0xBF, 0xC1),
+            title_bar: rgb(0xE6, 0xEE, 0xEE),
+            ribbon: rgb(0xF5, 0xF9, 0xF9),
+            tab_strip: rgb(0xE6, 0xEE, 0xEE),
+            canvas: rgb(0xDC, 0xE5, 0xE5),
+            panel: rgb(0xF7, 0xFA, 0xFA),
+            border: rgb(0xCF, 0xDA, 0xDA),
+            border_strong: rgb(0xB9, 0xC8, 0xC8),
+            hover: rgb(0xDC, 0xE7, 0xE7),
+            pressed: rgb(0xCB, 0xDA, 0xDA),
+            checked: rgb(0xD8, 0xE7, 0xE7),
+            accent,
+            nav: accent,
+            accent_text: ink,
+            // Darker than Light's: the tinted title bar is a little darker too, and a box's
+            // outline has to reach 3:1 on it.
+            input_border: rgb(0x76, 0x85, 0x85),
+            ruler_margin: rgb(0xCD, 0xD8, 0xD8),
+            status_bar: rgb(0xE6, 0xEE, 0xEE),
+            // On a white page this is #C6DEDF.
+            selection: Color32::from_rgba_unmultiplied(0x67, 0xA7, 0xAA, 0x60),
+            equation_box: rgb(0x6F, 0x9A, 0x9D),
+            markup_area: rgb(0xF0, 0xF5, 0xF5),
+            markup_edge: rgb(0xD6, 0xE0, 0xE0),
+            nav_selected: ink,
+            nav_dim: rgb(0xDD, 0xEA, 0xEA),
+            heading: rgb(0x3D, 0x65, 0x67),
+            preview_bg: rgb(0xEC, 0xF2, 0xF2),
+            menu_hover: rgb(0xEE, 0xF5, 0xF5),
+            header_ink: HeaderInk {
+                text: rgb(0x1B, 0x31, 0x33),
+                text_dim: rgb(0x22, 0x3C, 0x3E),
+                text_disabled: rgb(0x5F, 0x80, 0x82),
+                hover: rgb(0xB8, 0xD2, 0xD3),
+                border: rgb(0x35, 0x5C, 0x5F),
+                accent: ink,
+            },
+            ..Tokens::light()
+        }
+    }
+
+    /// The built-in palettes, with the name of each: for tests that hold of every theme.
+    pub fn builtin() -> [(&'static str, Tokens); 3] {
+        [("light", Tokens::light()), ("dark", Tokens::dark()), ("teal", Tokens::teal())]
+    }
+
+    /// The colours in use: the dark palette when the interface is dark, else the light palette
+    /// of the theme that [`apply`] set (the Light theme's until then).
     pub fn get(ctx: &egui::Context) -> Tokens {
-        if ctx.global_style().visuals.dark_mode { Tokens::dark() } else { Tokens::light() }
+        if ctx.global_style().visuals.dark_mode {
+            Tokens::dark()
+        } else {
+            ctx.data(|d| d.get_temp::<Tokens>(light_palette_id())).unwrap_or_else(Tokens::light)
+        }
     }
 }
 
@@ -1041,6 +1144,11 @@ fn tracked_job(text: &str, font: &FontId, tracking: f32, color: Color32) -> egui
     egui::text::LayoutJob::single_section(text.to_string(), format)
 }
 
+/// Where [`apply`] keeps the light palette in use, for [`Tokens::get`].
+fn light_palette_id() -> egui::Id {
+    egui::Id::unique("warkah.theme.lightPalette")
+}
+
 /// Apply the interface theme setting to egui. Both palettes go in, our light one as egui's light
 /// style and our dark one as its dark style, and egui picks between them each frame: `System`
 /// leaves egui's theme preference on `System`, so it follows the OS appearance it reports (light
@@ -1049,7 +1157,10 @@ fn tracked_job(text: &str, font: &FontId, tracking: f32, color: Color32) -> egui
 /// Setting a concrete theme for `System` would pin the native window too, and macOS then stops
 /// reporting appearance changes (#311).
 pub fn apply(ctx: &egui::Context, appearance: Appearance) {
-    ctx.set_visuals_of(egui::Theme::Light, visuals(&Tokens::light()));
+    // The light palette is the theme's (Muted Teal has its own); `Tokens::get` reads it back.
+    let light = appearance.light_palette();
+    ctx.data_mut(|d| d.insert_temp(light_palette_id(), light));
+    ctx.set_visuals_of(egui::Theme::Light, visuals(&light));
     ctx.set_visuals_of(egui::Theme::Dark, visuals(&Tokens::dark()));
     ctx.all_styles_mut(|s| {
         s.spacing.item_spacing = egui::vec2(6.0, 4.0);
@@ -1191,6 +1302,42 @@ mod tests {
         assert_eq!(found, allowed, "an interface colour belongs in theme::Tokens (or lower the number of one taken out)");
     }
 
+    /// Muted Teal is a theme of its own: applied, the interface is light and its colours are
+    /// the teal palette's, in every part that reads the theme (the dialogs' side menu too);
+    /// Light brings the sage back. Its name in `ui.json` and in commands is `teal`.
+    #[test]
+    fn muted_teal_is_a_light_theme_of_its_own() {
+        use super::{Appearance, Tokens};
+        assert_eq!(
+            (Appearance::from_code("teal"), Appearance::Teal.code(), Appearance::Teal.label()),
+            (Some(Appearance::Teal), "teal", "Muted Teal")
+        );
+        assert_eq!(Appearance::ALL.last(), Some(&Appearance::Teal), "after the three there were, in the menus");
+        assert!(!Appearance::Teal.is_dark(Some(egui::Theme::Dark)), "light, whatever the system's appearance");
+        let ctx = egui::Context::default();
+        // A frame, so that egui takes up the theme that was set.
+        let frame = |ctx: &egui::Context| ctx.run_ui(egui::RawInput::default(), |_| {}).textures_delta.clear();
+        super::apply(&ctx, Appearance::Teal);
+        frame(&ctx);
+        let (t, teal) = (Tokens::get(&ctx), Tokens::teal());
+        assert!(!t.dark);
+        assert_eq!((t.accent, t.nav, t.nav_selected, t.title_bar, t.header), (teal.accent, teal.nav, teal.nav_selected, teal.title_bar, teal.header));
+        assert_ne!(teal.accent, Tokens::light().accent);
+        assert_eq!(t.on_header().text, teal.header_ink.text, "its header has its own ink");
+        // What is not a theme's stays the Light theme's.
+        let light = Tokens::light();
+        assert_eq!(
+            (teal.input, teal.find_highlight, teal.author_colors, teal.text),
+            (light.input, light.find_highlight, light.author_colors, light.text)
+        );
+        super::apply(&ctx, Appearance::Light);
+        frame(&ctx);
+        assert_eq!(Tokens::get(&ctx).accent, light.accent);
+        super::apply(&ctx, Appearance::Dark);
+        frame(&ctx);
+        assert!(Tokens::get(&ctx).dark);
+    }
+
     /// The Font and Modify Style dialogs took their colours from numbers written in the dialog;
     /// as tokens they are the same colours, light and dark.
     #[test]
@@ -1275,7 +1422,7 @@ mod tests {
     /// #1885: the ✕ on a window's close box reads on its hover and pressed reds in both themes.
     #[test]
     fn close_box_glyph_reads_on_its_reds() {
-        for t in [super::Tokens::light(), super::Tokens::dark()] {
+        for (_, t) in super::Tokens::builtin() {
             for (name, bg) in [("close_hover", t.close_hover), ("close_pressed", t.close_pressed)] {
                 let r = contrast(t.on_close, bg);
                 assert!(r >= 4.5, "dark={}: on_close on {name} is {r:.2}:1", t.dark);
@@ -1287,7 +1434,7 @@ mod tests {
     /// on the accent and on its hover shade, in both themes.
     #[test]
     fn on_accent_reads_on_the_accent() {
-        for t in [super::Tokens::light(), super::Tokens::dark()] {
+        for (_, t) in super::Tokens::builtin() {
             for (name, bg) in [("accent", t.accent), ("hover", t.accent_text)] {
                 let r = contrast(t.on_accent, bg);
                 assert!(r >= 4.5, "dark={}: on_accent on {name} is {r:.2}:1", t.dark);
@@ -1300,7 +1447,7 @@ mod tests {
     #[test]
     fn window_headers_read_in_both_themes() {
         assert_eq!(super::Tokens::light().header, super::APP_HEADER);
-        for t in [super::Tokens::light(), super::Tokens::dark()] {
+        for (_, t) in super::Tokens::builtin() {
             let on = t.on_header();
             for (name, bg) in [("header", t.header), ("hovered button", on.hover)] {
                 for (what, fg) in [("text", on.text), ("dim text", on.text_dim), ("icon", on.icon)] {
@@ -1318,7 +1465,7 @@ mod tests {
     /// White text and icons on the File page's side bar reach 4.5:1 in both themes.
     #[test]
     fn the_file_sidebar_reads_in_both_themes() {
-        for t in [super::Tokens::light(), super::Tokens::dark()] {
+        for (_, t) in super::Tokens::builtin() {
             let r = contrast(egui::Color32::WHITE, t.nav);
             assert!(r >= 4.5, "dark={}: white on the sidebar is {r:.2}:1", t.dark);
         }
@@ -1327,7 +1474,7 @@ mod tests {
     /// #657: text field and combo outlines reach 3:1 against the field and everything it sits on.
     #[test]
     fn input_borders_reach_three_to_one() {
-        for t in [super::Tokens::light(), super::Tokens::dark()] {
+        for (_, t) in super::Tokens::builtin() {
             for (name, bg) in [("input", t.input), ("ribbon", t.ribbon), ("panel", t.panel), ("menu", t.menu), ("title bar", t.title_bar)] {
                 let r = contrast(t.input_border, bg);
                 assert!(r >= 3.0, "dark={}: input_border on {name} is {r:.2}:1", t.dark);
@@ -1342,7 +1489,7 @@ mod tests {
     #[test]
     fn ruler_text_area_is_lighter_than_its_margins() {
         let lum = |c: egui::Color32| contrast(c, egui::Color32::BLACK);
-        for t in [super::Tokens::light(), super::Tokens::dark()] {
+        for (_, t) in super::Tokens::builtin() {
             assert!(lum(t.ruler) > lum(t.ruler_margin), "dark={}: ruler text area is darker than its margins", t.dark);
             let r = contrast(t.ruler_tick, t.ruler);
             assert!(r >= 4.5, "dark={}: ruler numbers on the text area are {r:.2}:1", t.dark);
@@ -1354,7 +1501,7 @@ mod tests {
     /// on the card, and the author stripes and borders 3:1 on the card and the markup area.
     #[test]
     fn comment_balloons_are_readable() {
-        for t in [super::Tokens::light(), super::Tokens::dark()] {
+        for (_, t) in super::Tokens::builtin() {
             for (name, card) in [("card", t.balloon), ("selected card", t.checked)] {
                 for (what, fg) in [("text", t.text), ("dim text", t.text_dim), ("resolved label", t.resolved_text)] {
                     let r = contrast(fg, card);

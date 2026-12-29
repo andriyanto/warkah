@@ -1,6 +1,6 @@
 # Interface themes: roadmap
 
-Status: stage 1 done (30 December 2026). Agreed with the owner on 30 December 2026, after the
+Status: stages 1 and 2 done (30 December 2026). Agreed with the owner on 30 December 2026, after the
 design "Warkah – Pratinjau tema Muted Teal" (main window, theme choices, Theme Editor).
 
 Warkah has three interface themes: System, Light and Dark. The owner asked for a fourth, Muted
@@ -10,8 +10,8 @@ changes applied at once to the windows that are open. Each stage is a pull reque
 | Stage | What | State |
 |---|---|---|
 | 1 | Every interface colour comes from `theme::Tokens`; a test keeps it so | done (§151) |
-| 2 | Muted Teal as a built-in theme (View › Theme, Options), light | next |
-| 3 | Custom themes and the theme file (`.warkah-theme`, JSON): kept in Warkah's settings folder, import, export, pick, delete; commands for them | |
+| 2 | Muted Teal as a built-in theme (View › Interface Theme, Options), light | done (§152) |
+| 3 | Custom themes and the theme file (`.warkah-theme`, JSON): kept in Warkah's settings folder, import, export, pick, delete; commands for them | next |
 | 4 | The Theme Editor dialog, as designed: six groups of colours, name, "Based on", starting colours, Auto for the colours that follow the accent | |
 | 5 | Live preview in every open window (Save keeps, Cancel restores), and the readability check with Fix | |
 | 6 | Translations, the theme file's documentation, a check on Windows ARM64 when the owner asks | |
