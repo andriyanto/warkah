@@ -3027,3 +3027,28 @@ where to cut, pins, stretches, the question, reading and joining notes). The rea
 not run here: no Windows machine, and the download is 1.8 GB and 4.8 GB. The Windows-only
 code of `warkah-minutes` was type-checked for `x86_64-pc-windows-msvc`. The dialog was looked
 at with `ui_shot` and a stand-in engine (`{"demoMinutes": …}`).
+
+## 147. Notulen: recording from the microphone; summary and minutes with Claude (29 December 2026)
+
+What section 146 left open, after the owner merged it and asked to go on.
+
+- **Recording** (`warkah-minutes::mic`, `agent/record.rs`): the system's default microphone is
+  recorded into a 16 kHz, one-channel WAV in Documents › Warkah › Rekaman, written as the sound
+  comes and made whole when the recording ends. It is started, paused and finished on Notulen
+  Offline's Recording page (the finished file goes straight into Upload Audio) and from the
+  pane's Transcribe Audio (it goes there). One recording at a time on the computer; a window
+  closing over one asks first, and what was recorded is kept. The microphone library is `cpal`
+  (Apache-2.0), a dependency on Windows only: on Linux it needs ALSA's headers, which the
+  builds do not have, so there the page says recording is not available yet. macOS is the same
+  until someone builds it there.
+- **With Claude** (`speech::ask`): under the pane's transcript, Summary with Claude and Minutes
+  with Claude attach the transcript as a text file and send a request in the recording's
+  language, naming the kind of event and who chaired. The agent writes the draft into the
+  document, asking first as for any change. The buttons say that this sends the transcript to
+  Claude and that Notulen Offline does not.
+
+Tests: `sound_from_a_microphone_becomes_a_16_khz_file` (minutes),
+`a_meeting_is_recorded_and_handed_on` and `names_and_the_clock` (record, with a stand-in
+microphone), `the_request_to_claude_says_what_was_recorded` (speech). The real microphone was
+not tried: the capture code is Windows-only and was type-checked for `x86_64-pc-windows-msvc`,
+not run.

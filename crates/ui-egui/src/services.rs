@@ -124,6 +124,10 @@ pub struct Services {
     /// The engine of Notulen Offline and how its installation stands; `None`: the one Warkah
     /// keeps in its data folder. Tests put a stand-in here.
     pub minutes: Option<std::sync::Arc<crate::agent::offline::Shared>>,
+    /// The microphone; `None`: the system's default one. Tests put a stand-in here.
+    pub microphone: Option<crate::agent::record::Microphone>,
+    /// The folder recordings are kept in; `None`: Warkah › Rekaman in the user's documents.
+    pub recordings: Option<std::path::PathBuf>,
     /// Desktop: open a file in the program the system opens its kind with (a presentation the
     /// AI Agent made). `None` (tests): it can only be saved.
     pub open_file: Option<OpenFileFn>,

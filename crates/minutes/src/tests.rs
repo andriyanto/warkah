@@ -71,3 +71,31 @@ fn what_the_model_wrote_is_read_under_its_headings_and_joined_by_rule() {
     assert_eq!(joined.sections[3].1, ["Rp1.050.000 total anggaran", "1.200 peserta", "9 orang"], "a figure is not an item's number");
     assert!(read("Saya tidak bisa membantu.", &headings).is_empty() && Notes::default().is_empty());
 }
+
+#[test]
+fn sound_from_a_microphone_becomes_a_16_khz_file() {
+    use crate::mic::Writer;
+    // Three seconds at 48 kHz, in pieces as a microphone gives them.
+    let mut writer = Writer::new(std::io::Cursor::new(Vec::new()), 48_000).unwrap();
+    let sound: Vec<f32> = (0..3 * 48_000).map(|i| (i as f32 * 0.01).sin() * 0.5).collect();
+    for piece in sound.chunks(4_801) {
+        writer.push(piece).unwrap();
+    }
+    writer.push(&[f32::NAN, 9.0, -9.0]).unwrap();
+    assert_eq!(writer.written(), 3 * 16_000 + 1);
+    let bytes = writer.finish().unwrap().into_inner();
+    assert_eq!(bytes.len(), 44 + 2 * (3 * 16_000 + 1));
+    let data = u32::from_le_bytes([bytes[40], bytes[41], bytes[42], bytes[43]]);
+    let riff = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);
+    assert_eq!((data as usize, riff as usize), (bytes.len() - 44, bytes.len() - 8), "the header says how long it is");
+    // Not silence, and not clipped: the tone came through.
+    let peak = bytes[44..].chunks(2).map(|b| i16::from_le_bytes([b[0], b[1]]).unsigned_abs()).max().unwrap();
+    assert!((12_000..=17_000).contains(&peak), "{peak}");
+    // 44.1 kHz does not divide evenly: the length is right to a sample.
+    let mut odd = Writer::new(std::io::Cursor::new(Vec::new()), 44_100).unwrap();
+    odd.push(&vec![0.1; 44_100]).unwrap();
+    assert!((15_999..=16_001).contains(&odd.written()));
+    assert!(Writer::new(std::io::Cursor::new(Vec::new()), 10).is_err());
+    #[cfg(not(windows))]
+    assert!(crate::mic::open(std::path::Path::new("/nowhere/x.wav")).is_err());
+}

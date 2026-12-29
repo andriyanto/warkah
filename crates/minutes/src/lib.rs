@@ -13,6 +13,7 @@ use std::sync::atomic::AtomicBool;
 
 pub mod client;
 pub mod engine;
+pub mod mic;
 pub mod notes;
 pub mod pins;
 pub mod system;
