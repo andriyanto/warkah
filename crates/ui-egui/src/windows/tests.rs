@@ -1311,3 +1311,56 @@ fn modify_style_in_two_windows_on_one_document_keeps_both_changes() {
     assert_ne!(heading(&a).chr.size, Some(40.0), "the first document's style is untouched");
     assert_eq!(heading(&a).chr.italic, Some(true));
 }
+
+/// The Font dialog is the window's own. Open in two windows at once, each keeps its own lists,
+/// boxes and scroll positions (egui keeps those by id for the whole app, so the dialog's ids
+/// are the window's own: before, the second window's dialog used the first one's), and OK in
+/// each changes only the text selected in its own window's document.
+#[test]
+fn the_font_dialog_in_two_windows_keeps_its_own_state_and_document() {
+    use crate::dialogs::Dialog;
+    let enter = |id: ViewportId| {
+        let key = egui::Event::Key { key: egui::Key::Enter, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+        EVENTS.with(|e| e.borrow_mut().entry(id).or_default().push(key));
+    };
+    let scroll_states = |ctx: &egui::Context| ctx.data(|d| d.count::<egui::scroll_area::State>());
+    let strike = |a: &mut WordApp| match &mut a.dialog {
+        Some(Dialog::Font { more, .. }) => more.chr.strike = Some(true),
+        d => panic!("Font isn't open: {d:?}"),
+    };
+    let struck = |a: &mut WordApp| a.run("format.state", json!({})).ok().and_then(|v| v["strike"].as_bool()) == Some(true);
+    let ctx = backend();
+    let mut a = app("Pendahuluan");
+    frames(&ctx, &mut a, 2);
+    a.run("select.text", json!({"text": "Pendahuluan"})).unwrap();
+    a.run("ui.dialog", json!({"name": "font"})).unwrap();
+    strike(&mut a);
+    frames(&ctx, &mut a, 3);
+    let first = a.session.document_id();
+
+    a.run("file.new", json!({})).unwrap();
+    a.run("text.insert", json!({"text": "Bab dua"})).unwrap();
+    frames(&ctx, &mut a, 3);
+    let b = a.active_viewport();
+    assert_ne!((b, a.session.document_id()), (ViewportId::ROOT, first));
+    let before = scroll_states(&ctx);
+    a.run("select.text", json!({"text": "Bab"})).unwrap();
+    a.run("ui.dialog", json!({"name": "font"})).unwrap();
+    frames(&ctx, &mut a, 3);
+    assert!(scroll_states(&ctx) >= before + 3, "B's dialog keeps its own lists' scrolling: {before} -> {}", scroll_states(&ctx));
+    enter(b);
+    frames(&ctx, &mut a, 2);
+    assert!(a.dialog.is_none() && !struck(&mut a), "B's OK sends B's dialog, with nothing changed in it");
+
+    focus(ViewportId::ROOT);
+    frames(&ctx, &mut a, 2);
+    assert_eq!((a.active_viewport(), a.session.document_id()), (ViewportId::ROOT, first));
+    assert!(matches!(a.dialog, Some(Dialog::Font { .. })), "A kept its dialog");
+    enter(ViewportId::ROOT);
+    frames(&ctx, &mut a, 2);
+    assert!(a.dialog.is_none() && struck(&mut a), "A's OK struck A's selection");
+    focus(b);
+    frames(&ctx, &mut a, 2);
+    a.run("select.text", json!({"text": "Bab"})).unwrap();
+    assert!(!struck(&mut a), "B's document is untouched");
+}

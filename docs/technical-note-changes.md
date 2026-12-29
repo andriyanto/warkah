@@ -2860,3 +2860,28 @@ The owner's review of §138:
 
 Test: `font_dialog_boxes_reach_the_pages_right_edge` now compares the right edges to within
 three points, the script font boxes included.
+
+## 140. The Font dialog is the window's own (29 December 2026)
+
+The owner asked for an audit of the Font dialog: one dialog and its settings belong to one
+window, and are not shared with another Warkah window. What was found:
+
+- The dialog itself (its fields, page, pending changes) is kept per window (`WindowUi::dialog`),
+  and OK sends only what was changed in it, to the document and selection of its own window
+  (`dialogs::font::apply_font`). Two windows on one document each keep their changes.
+- Shared: egui keeps a list's scrolling, a text box's state, the "scrolled to the selection
+  once" mark and the like by id, in one store for the whole app, and every window's Font
+  dialog had the same id. Opened in two windows, the second dialog's lists used the first's
+  scrolling and marks. The Font dialog's window id now carries its window
+  (`dialogs/chrome.rs`), and the preview's measured baseline is kept per window too.
+- What is meant to be shared: Set As Default › "This document only" changes the document, so
+  every window on that document shows it; "This document and all new documents" saves the
+  default for new blank documents, for the whole app (as Word's Normal template).
+- The preview pictures and the missing-font notes were already per window (`WindowUi`), and
+  the Colors dialog's open mark per window (`colors::open_flag_id`).
+
+Other dialogs are drawn with the same kind of id and may share their egui state the same way;
+they are not changed here.
+
+Test: `windows::tests::the_font_dialog_in_two_windows_keeps_its_own_state_and_document`
+(failed before: the second window's dialog added none of its own scroll states).
