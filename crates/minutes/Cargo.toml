@@ -1,0 +1,23 @@
+[package]
+name = "warkah-minutes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Minutes of a meeting made on the user's own computer: a speech model run by a local engine (Ollama) that Warkah fetches, checks, starts and stops, and notes put together by fixed rules"
+
+[lints]
+workspace = true
+
+[dependencies]
+serde_json = { workspace = true }
+log = "0.4"
+# The engine answers on this computer only (127.0.0.1): plain HTTP, no TLS of its own.
+ureq = { version = "3.4", default-features = false }
+zip = { workspace = true }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+# Free disk space and memory, for the note before installing.
+winsafe = { version = "0.0.29", features = ["kernel"] }
+
+[dev-dependencies]
+tempfile = "3"
