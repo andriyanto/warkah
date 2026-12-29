@@ -20,6 +20,7 @@ mod frame;
 mod input;
 mod pictures;
 mod prefs;
+mod themes;
 
 pub(crate) use commands::works_without_document;
 pub(crate) use input::control_click_as_secondary;
@@ -141,6 +142,8 @@ impl WordApp {
             recent_fonts_for: Vec::new(),
             fonts_frames: 0,
             applied_theme: None,
+            custom_themes: None,
+            theme_rev: 0,
             native_scale: 1.0,
             legacy_interface_size: None,
             // Inert until the app binary calls `watch_desktop_theme`.
@@ -300,9 +303,14 @@ impl WordApp {
             },
             other => other,
         };
-        if self.applied_theme != Some(effective) {
-            theme::apply(ctx, effective);
-            self.applied_theme = Some(effective);
+        if self.applied_theme != Some((effective, self.theme_rev)) {
+            // A theme of the user's own; one that is gone leaves the system's appearance.
+            match self.custom_palette().filter(|_| effective == theme::Appearance::Custom) {
+                Some(palette) => theme::apply_custom(ctx, &palette),
+                None if effective == theme::Appearance::Custom => theme::apply(ctx, theme::Appearance::System),
+                None => theme::apply(ctx, effective),
+            }
+            self.applied_theme = Some((effective, self.theme_rev));
         }
         // Interface size (#475, #822): egui's zoom factor multiplies the display scale the system
         // reports (native pixels per point). Auto keeps that scale; a chosen size divides it back

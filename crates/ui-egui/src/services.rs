@@ -107,6 +107,9 @@ pub struct Services {
     /// The folders Insert › Cover Page lists cover templates from, in the order shown: the ones
     /// installed with the app, then the user's own (last; the dialog names it).
     pub cover_dirs: Vec<std::path::PathBuf>,
+    /// Desktop: the folder of the user's own interface themes (`Themes` in the settings folder;
+    /// `theme_file`). `None` (tests without one): there are no custom themes and none is kept.
+    pub themes_dir: Option<std::path::PathBuf>,
     /// AI Agent: opens the control channel the agent reaches the document through (desktop).
     pub agent_channel: Option<crate::agent::OpenChannel>,
     /// AI Agent: `warkah-cli`, whose `mcp --connect` is the MCP server Claude Code is given.

@@ -111,6 +111,7 @@ pub mod table_pen;
 pub mod table_resize;
 pub mod table_ruler;
 pub mod theme;
+pub mod theme_file;
 pub mod updates_ui;
 pub mod widgets;
 pub mod window_close;
@@ -339,6 +340,10 @@ pub struct UiState {
     pub recent_fonts: Vec<String>,
     /// Interface theme: light, dark, or follow the OS appearance (#115).
     pub theme: theme::Appearance,
+    /// With `theme` on `custom`: the name of the user's theme in use (`theme_file`). A name no
+    /// theme has (its file was taken away) leaves the interface on the system's appearance.
+    #[serde(rename = "customTheme")]
+    pub custom_theme: String,
     /// Interface size (#475, #822): Auto (the display scale the system reports) or an absolute
     /// size in percent. Junk saved values read as Auto; out-of-range ones are clamped to 50–300 %.
     #[serde(rename = "uiScale")]
@@ -501,6 +506,7 @@ impl Default for UiState {
             recent_colors: Vec::new(),
             recent_fonts: Vec::new(),
             theme: theme::Appearance::default(),
+            custom_theme: String::new(),
             interface_size: theme::InterfaceSize::default(),
             legacy_interface_size: None,
             animations: theme::Animations::default(),
@@ -752,7 +758,12 @@ pub struct WordApp {
     find_fonts_for: Option<(String, usize, u64)>,
     fonts_frames: u32,
     /// The effective interface theme last installed in egui ([`theme::apply`]).
-    applied_theme: Option<theme::Appearance>,
+    applied_theme: Option<(theme::Appearance, u64)>,
+    /// The user's own themes, as last read from the themes folder; `None` until asked for and
+    /// after one was imported, saved or deleted. `theme_rev` counts those changes and every
+    /// pick of a custom theme, so the theme is applied again.
+    custom_themes: Option<Vec<theme_file::CustomTheme>>,
+    theme_rev: u64,
     /// The display scale (native pixels per point) seen in the last frame, 1.0 before the first;
     /// `ui.interfaceSize` reports the size Auto draws at with it.
     native_scale: f32,

@@ -1,4 +1,5 @@
 use super::{DEFAULT_TAB, MAX_DICTIONARY, UiState, WordApp, desktop_theme, recent_fonts_from, theme};
+use crate::theme_file;
 
 /// What the operating system says about light and dark. macOS and Windows answer through winit;
 /// winit reports nothing on Linux, where the desktop portal does ([`desktop_theme`]). `None` means
@@ -94,7 +95,47 @@ impl WordApp {
     }
 
     /// Whether the interface theme setting currently resolves to dark (`System` asks the OS).
+    /// The user's own themes (`theme_file`), read from the themes folder when first asked for
+    /// and after a change to it.
+    pub fn custom_themes(&mut self) -> &[theme_file::CustomTheme] {
+        if self.custom_themes.is_none() {
+            let themes = self.services.themes_dir.as_deref().map(theme_file::list).unwrap_or_default();
+            self.custom_themes = Some(themes);
+        }
+        self.custom_themes.as_deref().unwrap_or_default()
+    }
+
+    /// The palette of the custom theme the setting names, if there is such a theme.
+    pub(crate) fn custom_palette(&mut self) -> Option<theme::Tokens> {
+        let name = self.ui.custom_theme.clone();
+        self.custom_themes().iter().find(|t| t.name == name).map(|t| t.palette)
+    }
+
+    /// Add the theme file at `file` to the user's themes and, with `pick`, switch to it. Returns
+    /// the name it is kept under.
+    pub(crate) fn import_theme(&mut self, file: &str, pick: bool) -> Result<String, String> {
+        let dir = self.services.themes_dir.clone().ok_or("there is no themes folder to import into")?;
+        let theme = theme_file::import(&dir, std::path::Path::new(file))?;
+        self.themes_changed();
+        if pick {
+            self.ui.custom_theme = theme.name.clone();
+            self.ui.theme = theme::Appearance::Custom;
+        }
+        Ok(theme.name)
+    }
+
+    /// The themes folder changed, or another custom theme was picked: read and apply again.
+    pub(crate) fn themes_changed(&mut self) {
+        self.custom_themes = None;
+        self.theme_rev = self.theme_rev.wrapping_add(1);
+    }
+
     pub fn ui_is_dark(&self) -> bool {
+        if self.ui.theme == theme::Appearance::Custom
+            && let Some(t) = self.custom_themes.as_ref().and_then(|ts| ts.iter().find(|t| t.name == self.ui.custom_theme))
+        {
+            return t.palette.dark;
+        }
         self.ui.theme.is_dark(self.ctx.as_ref().and_then(|ctx| system_theme(ctx, self.desktop_dark)))
     }
 

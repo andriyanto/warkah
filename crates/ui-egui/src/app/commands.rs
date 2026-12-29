@@ -524,6 +524,10 @@ impl WordApp {
         if id.starts_with("ui.agent") {
             return crate::agent::command(self, id, p);
         }
+        // The interface theme and the user's own themes.
+        if id.starts_with("ui.theme") {
+            return self.theme_command(id, p);
+        }
         let s = |k: &str| p.get(k).and_then(Value::as_str);
         Some(Ok(match id {
             "ui.checkForUpdates" | "help.checkForUpdates" => {
@@ -661,16 +665,6 @@ impl WordApp {
                 let dark = p.get("value").and_then(Value::as_bool).unwrap_or(!self.ui_is_dark());
                 self.ui.theme = if dark { theme::Appearance::Dark } else { theme::Appearance::Light };
                 json!({"dark": dark, "theme": self.ui.theme.code()})
-            }
-            "ui.theme" => {
-                // `light`, `dark`, `teal` (Muted Teal) or `system` (follow the OS appearance); no value reads it.
-                if let Some(v) = s("value") {
-                    match theme::Appearance::from_code(v) {
-                        Some(a) => self.ui.theme = a,
-                        None => return Some(Err(format!("unknown theme {v:?}; use light, dark, teal or system"))),
-                    }
-                }
-                json!({"theme": self.ui.theme.code(), "dark": self.ui_is_dark()})
             }
             "ui.interfaceSize" => {
                 // `auto` (the display scale the system reports) or an absolute size in percent,
@@ -1156,6 +1150,10 @@ pub(crate) fn works_without_document(id: &str) -> bool {
             | "ui.keytips"
             | "ui.dark"
             | "ui.theme"
+            | "ui.themes"
+            | "ui.themeImport"
+            | "ui.themeExport"
+            | "ui.themeDelete"
             | "ui.interfaceSize"
             | "ui.interfaceFont"
             | "ui.animations"
