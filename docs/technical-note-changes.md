@@ -3066,11 +3066,17 @@ transcribing and drafting worked with the real engine. Four things did not.
 - **Drafting showed nothing.** The dialog closed at once. It now stays, with a spinner, which
   part is being drafted and how long it has been at it, and makes way when the draft lands in
   the document; the status line says the part too, for whoever closed the dialog.
-- **A recording that could not be found.** The page did not move on (above), and the folder
-  was the user's own `Documents`, which is not the Documents folder Windows shows when
-  OneDrive has moved it: the known folder is asked for now, and the page names the folder in
-  full. A microphone that gave no sound is said, and no empty file is kept.
+- **A recording that could not be found.** The page did not move on (above), and the file was
+  in `Documents`, which OneDrive synchronised on the owner's computer: it did not show at
+  once, and a recording of a meeting went to the cloud unasked. As the owner agreed,
+  recordings are kept in Warkah › Rekaman in the user's own folder, outside Documents; the
+  Recording page shows the folder's address, takes another (typed or pasted: the host has no
+  folder dialog; it is made and tried at once, and kept in `UiState::speech`), opens it in
+  the file manager, and lists the recordings in it, the newest first, each with Use to take
+  it to Upload Audio. A microphone that gave no sound is said, and no empty file is kept.
 
 Test: `the_dialogs_buttons_move_it_on` presses Install, Continue, Recording, Record and
 Finish as a user does (it fails with the first fix taken out); the recorder's test covers the
-silent microphone. Not seen on Windows here: the real microphone and the Documents folder.
+silent microphone, the list and Use, and `the_folder_is_the_users_to_choose` the folder. Not
+seen on Windows here: the real microphone, and Open Folder (it starts `explorer.exe` with the
+folder as its one argument).

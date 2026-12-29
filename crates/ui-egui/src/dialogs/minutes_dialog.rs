@@ -444,6 +444,67 @@ fn progress(app: &mut WordApp, ui: &mut Ui, k: &Look) {
     }
 }
 
+/// Where recordings are kept (the folder's address, to change or to open) and what is in it,
+/// the newest first. True when one of them was taken up for Upload Audio.
+fn recordings(app: &mut WordApp, ui: &mut Ui, k: &Look, running: bool) -> bool {
+    let mut used = false;
+    let folder = |app: &WordApp| crate::agent::record::folder(app).map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
+    label(ui, tl!("Recordings folder"));
+    ui.horizontal(|ui| {
+        let id = ui.scope_id().with("minutes_record_folder");
+        let shown = folder(app);
+        let mut typed = ui.data(|d| d.get_temp::<String>(id)).unwrap_or_else(|| shown.clone());
+        let w = (ui.available_width() - 2.0 * 100.0 - 16.0).max(160.0);
+        ui.add_enabled(!running, egui::TextEdit::singleline(&mut typed).desired_width(w));
+        if button(ui, k, tl!("Use Folder"), false, typed.trim() != shown && !running) {
+            match app.run("ui.agentRecordFolder", json!({"path": typed})) {
+                // Shown again as Warkah keeps it.
+                Ok(_) => typed = folder(app),
+                Err(e) => app.status(e),
+            }
+        }
+        if button(ui, k, tl!("Open Folder"), false, true)
+            && let Err(e) = app.run("ui.agentRecordOpenFolder", json!({}))
+        {
+            app.status(e);
+        }
+        ui.data_mut(|d| d.insert_temp(id, typed));
+    });
+    dim(
+        ui,
+        k,
+        tl!(
+            "Type or paste a folder's full address to keep recordings elsewhere; leave it empty for the usual folder. A folder that OneDrive or another service synchronises sends the recordings there."
+        ),
+    );
+    let kept = crate::agent::record::kept(app);
+    if kept.is_empty() {
+        return used;
+    }
+    section(ui, tl!("Recordings"));
+    let free = !running && !app.agent.offline.running();
+    egui::ScrollArea::vertical().id_salt("minutes_recordings").max_height((ui.available_height() - 4.0).max(60.0)).auto_shrink([false, true]).show(
+        ui,
+        |ui| {
+            ui.spacing_mut().item_spacing.y = 2.0;
+            for item in kept {
+                ui.horizontal(|ui| {
+                    if ui.add_enabled(free, egui::Button::new(tl!("Use")).min_size(vec2(48.0, 24.0))).clicked()
+                        && app.run("ui.agentRecordUse", json!({"name": item.name})).is_ok()
+                    {
+                        used = true;
+                    }
+                    ui.add(egui::Label::new(egui::RichText::new(&item.name).font(regular(13.0)).color(k.text)).truncate());
+                    ui.with_layout(crate::rtl::far_side(ui, egui::Align::Center), |ui| {
+                        dim(ui, k, &crate::i18n::fmt(tl!("{length} · {when}"), &[("length", &offline::stamp(item.seconds)), ("when", &item.when)]));
+                    });
+                });
+            }
+        },
+    );
+    used
+}
+
 /// The Recording page. True when a recording was finished and handed to Upload Audio.
 fn record_page(app: &mut WordApp, ui: &mut Ui, k: &Look) -> bool {
     let mut finished = false;
@@ -501,10 +562,12 @@ fn record_page(app: &mut WordApp, ui: &mut Ui, k: &Look) -> bool {
     if let Some(e) = app.agent.recorder.error().map(str::to_string) {
         ui.label(egui::RichText::new(e).color(ui.visuals().error_fg_color));
     }
-    let folder = crate::agent::record::folder(app).map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
-    let kept = tl!("Saved as WAV in {folder}. Make sure the people in the meeting know it is being recorded.");
-    dim(ui, k, &crate::i18n::fmt(kept, &[("folder", &folder)]));
-    dim(ui, k, tl!("When it is finished, the recording goes straight into Upload Audio."));
+    dim(
+        ui,
+        k,
+        tl!("Make sure the people in the meeting know it is being recorded. When it is finished, the recording goes straight into Upload Audio."),
+    );
+    finished |= recordings(app, ui, k, running);
     if running {
         ui.ctx().request_repaint_after(std::time::Duration::from_millis(500));
     }
