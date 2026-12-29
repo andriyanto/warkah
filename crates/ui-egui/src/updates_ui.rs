@@ -417,20 +417,30 @@ mod tests {
         assert_eq!(crate::RELEASES_URL, "https://github.com/andriyanto/warkah-release/releases");
     }
 
-    /// Warkah's next version is Warkah, in Warkah's own repository, its files named after it: this
-    /// copy is offered it, and Download opens that release's page. Until it is published there is
-    /// nothing newer.
+    /// A version of Warkah newer than this copy, in Warkah's own repository, its files named
+    /// after it: this copy is offered it, and Download opens that release's page. With nothing
+    /// published there is nothing newer. The newer version is this copy's next major one, so
+    /// the test holds whatever this copy's version is (it named 3.0.0 and failed when this
+    /// copy became 3.0.0 itself).
     #[test]
-    fn the_first_release_called_warkah_is_offered_to_this_copy() {
+    fn a_newer_release_of_warkah_is_offered_to_this_copy() {
         use warkah_update::{release::parse_github_release_list, version};
-        let page = "https://github.com/andriyanto/warkah-release/releases/tag/v3.0.0";
-        let list = r#"[{"tag_name":"v3.0.0","name":"Warkah v3.0.0","prerelease":false,"draft":false,
-            "html_url":"https://github.com/andriyanto/warkah-release/releases/tag/v3.0.0","assets":[{
-            "name":"warkah-3.0.0-windows-x64.msi","size":1,
-            "browser_download_url":"https://github.com/andriyanto/warkah-release/releases/download/v3.0.0/warkah-3.0.0-windows-x64.msi"}]}]"#;
-        let found = parse_github_release_list(list, crate::UPDATE_REPO, false).unwrap().unwrap();
+        let major: u64 = VERSION.split('.').next().and_then(|m| m.parse().ok()).expect("the version starts with a number");
+        let next = format!("{}.0.0", major + 1);
+        let page = format!("https://github.com/andriyanto/warkah-release/releases/tag/v{next}");
+        let list = format!(
+            r#"[{{"tag_name":"v{next}","name":"Warkah v{next}","prerelease":false,"draft":false,
+            "html_url":"{page}","assets":[{{
+            "name":"warkah-{next}-windows-x64.msi","size":1,
+            "browser_download_url":"https://github.com/andriyanto/warkah-release/releases/download/v{next}/warkah-{next}-windows-x64.msi"}}]}}]"#
+        );
+        let found = parse_github_release_list(&list, crate::UPDATE_REPO, false).unwrap().unwrap();
         assert!(version::offers_update(found.version.as_ref().unwrap(), &version::parse(VERSION).unwrap()));
         assert_eq!(page_of(&found), page);
+        // This copy's own version is not an update to itself.
+        let same = list.replace(&next, VERSION);
+        let found = parse_github_release_list(&same, crate::UPDATE_REPO, false).unwrap().unwrap();
+        assert!(!version::offers_update(found.version.as_ref().unwrap(), &version::parse(VERSION).unwrap()));
         assert!(parse_github_release_list("[]", crate::UPDATE_REPO, false).unwrap().is_none());
     }
 

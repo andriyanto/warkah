@@ -3100,3 +3100,9 @@ A single click there still puts the caret in the cover's paragraph: there is now
 for it to go without making something. Tests:
 `double_click_on_an_empty_part_of_the_cover_types_there` (canvas, with real pointer events)
 and `a_text_box_is_put_at_a_point_of_the_cover` (engine).
+
+## 150. Version 3.0.0 (29 December 2026)
+
+The version is 3.0.0 (`cargo xtask version set 3.0.0`), as the owner set for the release that
+brings Notulen (sections 146 to 148), beside Canvas, Formula and the AI Agent. Nothing else
+changes in this step. The release itself is built and drafted in andriyanto/warkah-release.
