@@ -1364,3 +1364,26 @@ fn the_font_dialog_in_two_windows_keeps_its_own_state_and_document() {
     a.run("select.text", json!({"text": "Bab"})).unwrap();
     assert!(!struck(&mut a), "B's document is untouched");
 }
+
+/// Every dialog is its window's own, as the Font dialog: open in two windows at once, Modify
+/// Style and Bookmark each keep their own boxes' and lists' state in each window (egui's
+/// store is the whole app's; with one id per dialog kind the second window's used the
+/// first's).
+#[test]
+fn every_dialog_is_its_windows_own() {
+    let states = |ctx: &egui::Context| ctx.data(|d| d.count::<egui::scroll_area::State>() + d.count::<egui::text_edit::TextEditState>());
+    for name in ["modifyStyle", "bookmark"] {
+        let ctx = backend();
+        let mut a = app("Pendahuluan");
+        frames(&ctx, &mut a, 2);
+        a.run("ui.dialog", json!({"name": name})).unwrap();
+        frames(&ctx, &mut a, 3);
+        a.run("file.new", json!({})).unwrap();
+        frames(&ctx, &mut a, 3);
+        assert_ne!(a.active_viewport(), ViewportId::ROOT);
+        let before = states(&ctx);
+        a.run("ui.dialog", json!({"name": name})).unwrap();
+        frames(&ctx, &mut a, 3);
+        assert!(states(&ctx) > before, "{name} in the second window keeps its own state: {before} -> {}", states(&ctx));
+    }
+}

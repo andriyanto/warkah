@@ -458,7 +458,8 @@ pub fn show(app: &mut WordApp, ctx: &egui::Context) {
         ctx.data_mut(|m| m.insert_temp(flag, false));
         return;
     };
-    let resp = egui::Modal::new(Id::unique("warkah.colorsDialog")).show(ctx, |ui| body(ui, &mut d));
+    // The window's own, as the dialogs' ids (`dialogs::dialog_id`).
+    let resp = egui::Modal::new(Id::unique("warkah.colorsDialog").with(ctx.viewport_id())).show(ctx, |ui| body(ui, &mut d));
     // egui's Modal blocks the window behind it, but not the document's keyboard.
     crate::dialogs::release_keyboard(app, ctx);
     crate::dialogs::drag_by_title_bar(ctx, &resp.backdrop_response, resp.response.rect);

@@ -312,7 +312,8 @@ pub(crate) fn show(app: &mut WordApp, ctx: &egui::Context) {
     let Some(mut b) = app.file_browser.open.take() else { return };
     let t = Tokens::get(ctx);
     let mut done: Option<Option<PathBuf>> = None;
-    let id = egui::Id::unique("builtin_file_browser");
+    // The window's own, as the dialogs' ids (`dialogs::dialog_id`).
+    let id = egui::Id::unique("builtin_file_browser").with(ctx.viewport_id());
     let window = egui::Window::new(tl!(b.title())).id(id).collapsible(false).resizable(false).anchor(Align2::CENTER_CENTER, vec2(0.0, -20.0));
     let shown = crate::window_close::show_window(ctx, crate::window_close::window(ctx, window), |ui| {
         ui.set_width(620.0);
@@ -614,9 +615,9 @@ mod tests {
         h.run_steps(4);
         let req = FileDialogRequest::Open { purpose: "template".into() };
         h.state_mut().file_browser.open = Some(Box::new(FileBrowser::new(req, AfterPick::OpenDocument { document: 0 }, dir.clone(), false)));
-        let browser = egui::LayerId::new(egui::Order::Middle, egui::Id::unique("builtin_file_browser"));
+        let browser = egui::LayerId::new(egui::Order::Middle, egui::Id::unique("builtin_file_browser").with(egui::ViewportId::ROOT));
         let backdrop = egui::LayerId::new(egui::Order::Middle, browser.id.with("modal_backdrop"));
-        let dialog = egui::LayerId::new(egui::Order::Middle, egui::Id::unique(("dialog", "Templates and Add-ins")));
+        let dialog = egui::LayerId::new(egui::Order::Middle, egui::Id::unique(("dialog", "Templates and Add-ins")).with(egui::ViewportId::ROOT));
         for frame in 0..6 {
             h.step();
             if frame > 0 {

@@ -2885,3 +2885,18 @@ they are not changed here.
 
 Test: `windows::tests::the_font_dialog_in_two_windows_keeps_its_own_state_and_document`
 (failed before: the second window's dialog added none of its own scroll states).
+
+## 141. Every dialog is its window's own (29 December 2026)
+
+§140 made the Font dialog's egui id its window's own. The owner asked for the rest: every
+dialog drawn by `dialogs::show` now has an id that carries its window
+(`dialogs::chrome::dialog_id`), and so do the built-in file browser, the Colors dialog and the
+Read Aloud player. Their state was already the window's (`WindowUi`); only egui's store of a
+box's or list's state by id was shared, so two windows showing the same dialog used one
+dialog's scrolling and box state.
+
+Not changed: the windows that are the app's, not a window's (Check for Updates, the Zotero
+alert, Add a language).
+
+Test: `windows::tests::every_dialog_is_its_windows_own` (Modify Style and Bookmark in two
+windows at once; it failed before for Modify Style, `11 -> 11`).
