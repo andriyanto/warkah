@@ -17,7 +17,7 @@ zip = { workspace = true }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 # Free disk space and memory, for the note before installing.
-winsafe = { version = "0.0.29", features = ["kernel"] }
+winsafe = { version = "0.0.29", features = ["advapi", "kernel", "shell"] }
 # The microphone (Apache-2.0). On Windows only for now: elsewhere it needs system libraries the
 # builds do not have.
 cpal = "0.18"

@@ -243,3 +243,66 @@ fn times_as_the_transcript_shows_them() {
         ["Rencana kita", "tiga", "[catatan] ya", "biasa"]
     );
 }
+
+/// The dialog's own buttons, pressed as a user does: Continue after installing shows the
+/// pages, and a finished recording shows Upload Audio with its file. (While the dialog is
+/// drawn it is not in `app.dialog`: what a button changes in it has to be changed where it is
+/// drawn. Both stayed where they were on the owner's computer on 29 December 2026.)
+#[test]
+fn the_dialogs_buttons_move_it_on() {
+    use egui_kittest::kittest::Queryable;
+    struct Second(std::path::PathBuf);
+    impl warkah_minutes::mic::Capture for Second {
+        fn pause(&mut self, _paused: bool) {}
+        fn seconds(&self) -> f32 {
+            1.0
+        }
+        fn finish(self: Box<Self>) -> Result<(), String> {
+            let tone: Vec<f32> = (0..warkah_transcribe::RATE).map(|i| (i as f32 * 0.05).sin() * 0.3).collect();
+            std::fs::write(&self.0, warkah_minutes::wav::encode(&tone)).map_err(|e| e.to_string())
+        }
+    }
+    let dir = std::env::temp_dir().join(format!("warkah-offline-click-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let fake = Arc::new(Fake::default());
+    let shared = Shared::new(Arc::new(FakeEngine(fake)));
+    let microphone: crate::agent::record::Microphone =
+        Arc::new(|path: &std::path::Path| Ok(Box::new(Second(path.to_path_buf())) as Box<dyn warkah_minutes::mic::Capture>));
+    let services =
+        crate::Services { minutes: Some(shared.clone()), microphone: Some(microphone), recordings: Some(dir.clone()), ..Default::default() };
+    let mut app = WordApp::new(Session::new(warkah_doc::Document::new()), services);
+    app.run("ui.agentMinutes", json!({})).unwrap();
+    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1440.0, 900.0)).build_ui_state(
+        |ui, app: &mut WordApp| {
+            let ctx = ui.ctx().clone();
+            app.logic(&ctx);
+            app.ui(ui);
+        },
+        app,
+    );
+    h.run_steps(3);
+    h.get_by_label("Install").click();
+    for _ in 0..200 {
+        h.run_steps(2);
+        if shared.setup().done {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    h.run_steps(2);
+    h.get_by_label("Continue").click();
+    h.run_steps(3);
+    assert!(matches!(&h.state().dialog, Some(Dialog::Minutes { setup: false, page }) if page == "upload"), "Continue shows the pages");
+
+    h.get_by_label("Recording").click();
+    h.run_steps(3);
+    assert!(matches!(&h.state().dialog, Some(Dialog::Minutes { page, .. }) if page == "record"));
+    h.get_by_label("Record").click();
+    h.run_steps(3);
+    assert!(h.state().agent.recorder.running());
+    h.get_by_label("Finish").click();
+    h.run_steps(3);
+    assert!(matches!(&h.state().dialog, Some(Dialog::Minutes { page, .. }) if page == "upload"), "the finished recording shows in Upload Audio");
+    assert!(h.state().agent.offline.file().is_some_and(|f| f.starts_with(&dir) && f.is_file()));
+    let _ = std::fs::remove_dir_all(&dir);
+}

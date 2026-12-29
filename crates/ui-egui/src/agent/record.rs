@@ -84,8 +84,7 @@ pub fn folder(app: &WordApp) -> Option<PathBuf> {
     if let Some(own) = &app.services.recordings {
         return Some(own.clone());
     }
-    let home = ["USERPROFILE", "HOME"].into_iter().find_map(|v| std::env::var_os(v).filter(|h| !h.is_empty()))?;
-    Some(PathBuf::from(home).join("Documents").join("Warkah").join("Rekaman"))
+    Some(warkah_minutes::system::documents()?.join("Warkah").join("Rekaman"))
 }
 
 /// A file name of `name`'s letters, or of the date and time when it has none.
@@ -139,8 +138,14 @@ fn start(app: &mut WordApp, name: Option<&str>) -> Result<Value, String> {
 /// Transcribe Audio.
 fn finish(app: &mut WordApp, to: &str) -> Result<Value, String> {
     let mut now = app.agent.recorder.now.take().ok_or_else(|| tl!("No recording is under way.").to_string())?;
+    let heard = now.capture.as_ref().is_some_and(|c| c.seconds() > 0.0);
     now.finish()?;
     let path = now.path.clone();
+    // Nothing came from the microphone: an empty file is not kept as if it were a recording.
+    if !heard {
+        let _ = std::fs::remove_file(&path);
+        return Err(tl!("The microphone gave no sound, so nothing was saved. Check that it is connected, and that Windows lets desktop apps use it (Settings › Privacy & security › Microphone).").to_string());
+    }
     if to == "pane" {
         super::speech::set_file(app, &path)?;
     } else {
@@ -209,7 +214,7 @@ mod tests {
 
     /// What stands in for the microphone: it writes a second of a tone and notes what it is
     /// told.
-    struct Fake(std::path::PathBuf, Arc<Mutex<Vec<&'static str>>>);
+    struct Fake(std::path::PathBuf, Arc<Mutex<Vec<&'static str>>>, bool);
 
     impl Capture for Fake {
         fn pause(&mut self, paused: bool) {
@@ -217,7 +222,7 @@ mod tests {
         }
 
         fn seconds(&self) -> f32 {
-            1.0
+            if self.2 { 0.0 } else { 1.0 }
         }
 
         fn finish(self: Box<Self>) -> Result<(), String> {
@@ -236,13 +241,15 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let told: Arc<Mutex<Vec<&'static str>>> = Arc::default();
         let log = told.clone();
+        let mute = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let silent = mute.clone();
         let works = Arc::new(std::sync::atomic::AtomicBool::new(true));
         let on = works.clone();
         let microphone: Microphone = Arc::new(move |path: &Path| {
             if !on.load(std::sync::atomic::Ordering::Relaxed) {
                 return Err("no microphone was found on this computer".into());
             }
-            Ok(Box::new(Fake(path.to_path_buf(), log.clone())) as Box<dyn Capture>)
+            Ok(Box::new(Fake(path.to_path_buf(), log.clone(), silent.load(std::sync::atomic::Ordering::Relaxed))) as Box<dyn Capture>)
         });
         let services = crate::Services { microphone: Some(microphone), recordings: Some(dir.clone()), ..Default::default() };
         let mut app = WordApp::new(Session::new(warkah_doc::Document::new()), services);
@@ -271,6 +278,12 @@ mod tests {
         app.run("ui.agentRecordStart", json!({"name": "buang"})).unwrap();
         app.run("ui.agentRecordCancel", json!({})).unwrap();
         assert!(!dir.join("buang.wav").exists() && !app.agent.recorder.running());
+        // A microphone that gives nothing: said, and no empty file is kept.
+        mute.store(true, std::sync::atomic::Ordering::Relaxed);
+        app.run("ui.agentRecordStart", json!({"name": "bisu"})).unwrap();
+        assert!(app.run("ui.agentRecordFinish", json!({})).is_err_and(|e| e.contains("gave no sound")));
+        assert!(!dir.join("bisu.wav").exists() && !app.agent.recorder.running());
+        mute.store(false, std::sync::atomic::Ordering::Relaxed);
         app.run("ui.agentRecordStart", json!({"name": "ditutup"})).unwrap();
         assert_eq!(app.run("file.close", json!({})).unwrap(), json!({"pending": "stopWork"}));
         app.run("ui.agentSpeechClose", json!({"answer": "stop"})).unwrap();

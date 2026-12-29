@@ -30,3 +30,16 @@ pub fn memory() -> Option<u64> {
     let kb: u64 = line.split_whitespace().nth(1)?.parse().ok()?;
     Some(kb * 1024)
 }
+
+/// The user's Documents folder as Windows knows it, which is not always the one in the user's
+/// own folder (OneDrive moves it).
+#[cfg(windows)]
+pub fn documents() -> Option<std::path::PathBuf> {
+    winsafe::SHGetKnownFolderPath(&winsafe::co::KNOWNFOLDERID::Documents, winsafe::co::KF::DEFAULT, None).ok().map(std::path::PathBuf::from)
+}
+
+#[cfg(not(windows))]
+pub fn documents() -> Option<std::path::PathBuf> {
+    let home = std::env::var_os("HOME").filter(|h| !h.is_empty())?;
+    Some(std::path::PathBuf::from(home).join("Documents"))
+}
