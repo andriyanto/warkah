@@ -84,8 +84,9 @@ mod tests {
     }
 
     /// The last page is the installer's own: it takes the place of WiX's, says how to support
-    /// Warkah with the wallets and the name About > Dukungan shows, and its picture carries
-    /// the QRIS code. Text beside the code ends before the code begins.
+    /// Warkah (the QRIS code its picture carries, as About > Dukungan, and no e-wallet) and the
+    /// WhatsApp number for suggestions the app shows. Text beside the code ends before the code
+    /// begins.
     #[test]
     fn the_installer_ends_on_the_page_about_support() {
         let wxs = include_str!("../../../packaging/windows/warkah.wxs");
@@ -94,15 +95,13 @@ mod tests {
         let page = wxs.split(r#"<Dialog Id="WarkahExitDlg""#).nth(1).and_then(|rest| rest.split("</Dialog>").next()).expect("the page");
         assert!(page.contains(r#"Type="Bitmap" X="0" Y="0" Width="370" Height="234" TabSkip="no" Text="WarkahExitBmp""#));
         assert!(wxs.contains(r#"<Binary Id="WarkahExitBmp" SourceFile="$(sys.SOURCEFILEDIR)art\exit.bmp" />"#));
-        for (_, number) in warkah_ui_egui::support::WALLETS {
-            assert!(page.contains(&format!("}}{number}\"")), "the number {number} is the app's");
-        }
-        assert!(page.contains(&format!("a.n. {}", warkah_ui_egui::support::ACCOUNT_NAME)));
+        assert!(page.contains(&format!("}}WA {}\"", warkah_ui_egui::support::FEEDBACK_WHATSAPP)), "the app's WhatsApp number");
+        assert!(!page.contains("GoPay") && !page.contains("DANA"), "no e-wallet");
         assert!(page.contains(&format!("}}QRIS a.n. {}\"", warkah_ui_egui::support::QRIS_NAME)), "the name the code pays to");
         // The code starts at 222 dialog units (296 px of 493 over 370 units); the lines beside it
         // end at 217.
         let beside = page.lines().filter(|l| l.contains(r#"Id="Support"#)).collect::<Vec<_>>();
-        assert_eq!(beside.len(), 6);
+        assert_eq!(beside.len(), 5);
         assert!(beside.iter().all(|l| l.contains(r#"X="135""#) && l.contains(r#"Width="82""#)), "{beside:?}");
         // The opening paragraph has room for four lines (a line is about 15 units on Windows 11;
         // with three lines' room its last sentence was cut off), and ends above the code, which
