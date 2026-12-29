@@ -81,7 +81,7 @@ People trust Warkah with their writing; a crash loses their work. **This outrank
 | Layer | Crate | Job |
 |---|---|---|
 | L0 | `geom` | units, rects, measurement parsing |
-| L1 | `doc`, `fonts`, `transcribe` | document model + edit primitives; font DB, shaping, Word font substitution; speech to text from an audio file, on the user's computer (Whisper models run with candle; the models are not in this repository) |
+| L1 | `doc`, `fonts`, `transcribe`, `minutes` | document model + edit primitives; font DB, shaping, Word font substitution; speech to text from an audio file, on the user's computer (Whisper models run with candle; the models are not in this repository); `minutes`: the local engine (Ollama) and model of Notulen Offline, fetched at pinned versions into Warkah's data folder, started for work and stopped after it, and the rules that put a model's notes together |
 | L2 | `layout`, `docx`, `formats` | line breaking, pagination, tables, headers/footers, hit testing; OOXML I/O; TXT/MD/HTML/RTF/ODT |
 | L3 | `render`, `pdf` | vello_cpu rasteriser; krilla PDF |
 | L4 | `engine` | Session, undo, **command registry**, Word feature catalog, samples, I/O dispatch |
