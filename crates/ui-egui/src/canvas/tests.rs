@@ -5484,3 +5484,83 @@ fn picking_a_shape_on_a_canvas_does_not_scroll_the_page_away() {
     let after = h.state().canvas.scroll_offset;
     assert!((after.x - before.x).abs() < 1.0 && (after.y - before.y).abs() < 1.0, "the page moved from {before:?} to {after:?}");
 }
+
+/// A double-click on an empty part of the cover page types where it was clicked, in a text box
+/// put there; on the cover's own text it selects the word, as anywhere. (The owner's cover took
+/// what was typed to the page's top left corner, wherever it was clicked: 29 December 2026.)
+#[test]
+fn double_click_on_an_empty_part_of_the_cover_types_there() {
+    use egui::{Event, PointerButton};
+    let dir = std::env::temp_dir().join(format!("warkah-cover-click-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let cover = dir.join("Formal.docx");
+    warkah_engine::io::save_path(&cover, &warkah_doc::Document::from_text("Formal cover")).unwrap();
+    let mut a = WordApp::new(warkah_engine::Session::new(warkah_doc::Document::from_text("Body text")), Default::default());
+    a.run("insert.coverPage", json!({"file": cover.to_string_lossy()})).unwrap();
+    a.run("view.commentsPane", json!({"value": false})).unwrap();
+    // The view starts at the cover.
+    a.session.sel = warkah_engine::Selection::caret(a.session.doc.start_of(StoryRef::Body));
+    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1440.0, 2200.0)).with_step_dt(1.0 / 60.0).build_ui_state(
+        |ui, app: &mut WordApp| {
+            let ctx = ui.ctx().clone();
+            app.logic(&ctx);
+            app.ui(ui);
+        },
+        a,
+    );
+    for _ in 0..6 {
+        h.step();
+    }
+    let double_click = |h: &mut egui_kittest::Harness<'_, WordApp>, at: Pos2| {
+        h.event(Event::PointerMoved(at));
+        for _ in 0..2 {
+            h.event(Event::PointerButton { pos: at, button: PointerButton::Primary, pressed: true, modifiers: Default::default() });
+            h.step();
+            h.event(Event::PointerButton { pos: at, button: PointerButton::Primary, pressed: false, modifiers: Default::default() });
+            h.step();
+        }
+        for _ in 0..40 {
+            h.step();
+        }
+    };
+    let boxes = |h: &egui_kittest::Harness<'_, WordApp>| h.state().session.doc.parts.values().filter(|p| p.kind == PartKind::TextBox).count();
+    let page = h.state_mut().session.layout().pages[0].clone();
+    assert_eq!(boxes(&h), 0);
+
+    // On the cover's own word: the word, and no box.
+    let word = page_to_screen(h.state_mut(), 0, page.body.x + 12.0, page.body.y + 8.0).expect("the cover's text on screen");
+    double_click(&mut h, word);
+    assert_eq!((boxes(&h), h.state().session.selected_text().trim()), (0, "Formal"));
+
+    // On the empty middle of the page: a box there, the caret in it, and typing goes into it.
+    let (x, y) = (page.body.x + 120.0, page.h * 0.55);
+    let empty = page_to_screen(h.state_mut(), 0, x, y).expect("the cover on screen");
+    double_click(&mut h, empty);
+    assert_eq!(boxes(&h), 1, "one box, not one for the press and one for the release");
+    let story = h.state().session.sel.focus.story;
+    assert_eq!(part_kind(h.state(), story), Some(PartKind::TextBox));
+    // It is where it was clicked: the caret is within a line of the click.
+    let caret = {
+        let s = &mut h.state_mut().session;
+        let pos = s.sel.focus.clone();
+        s.layout().caret_on(&pos, 0).expect("the caret is laid out")
+    };
+    assert!(caret.page == 0 && (caret.x - x).abs() < 12.0 && (caret.top - y).abs() < 20.0, "{caret:?} for a click at {x}, {y}");
+
+    h.event(Event::Text("Typed here".into()));
+    for _ in 0..3 {
+        h.step();
+    }
+    assert_eq!(h.state().session.doc.plain_text(story), "Typed here");
+    assert!(h.state().session.doc.plain_text(StoryRef::Body).starts_with("Formal cover"), "the cover's own text is as it was");
+    // The text after the cover is not a cover: its empty parts take no box.
+    let pages = h.state_mut().session.layout().pages.len();
+    assert!(pages >= 2);
+    let second = h.state_mut().session.layout().pages[1].clone();
+    if let Some(below) = page_to_screen(h.state_mut(), 1, second.body.x + 120.0, second.h * 0.55) {
+        double_click(&mut h, below);
+        assert_eq!(boxes(&h), 1);
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

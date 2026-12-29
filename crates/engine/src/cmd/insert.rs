@@ -52,7 +52,7 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("insert.shape", "Shapes", "Insert › Illustrations", shape)
             .params(r#"{"kind": "rectangle|roundedRectangle|ellipse|triangle|rightTriangle|diamond|line|arrow|arrowLeft|arrowUp|arrowDown|star|heart|straightConnector|elbowConnector|curvedConnector" | a preset shape's name (parallelogram, trapezoid, pentagon, hexagon, octagon, plus, can, cube, chevron, homePlate, leftRightArrow, star4-star32, wedgeRectCallout, flowChartDocument, flowChartTerminator and the other flowChart… boxes: the shapes of the gallery), "width"?: pt, "height"?: pt, "fill"?: "RRGGBB", "stroke"?: "RRGGBB", "arrow"?: "none"|"start"|"end"|"both" (lines and connectors; glue a connector's ends with shape.connect), "x"?: pt, "y"?: pt, "page"?: n (drawn there: floating in front of the text with its top-left at that page point, instead of in line at the caret), "x1"?: pt, "y1"?: pt (a line or connector from x, y to there; a connector's ends glue to shapes within 12 pt)}"#),
         CommandSpec::new("insert.textBox", "Text Box", "Insert › Text", text_box)
-            .params(r#"{"text"?: string, "width"?: pt, "height"?: pt}"#)
+            .params(r#"{"text"?: string, "width"?: pt, "height"?: pt, "x"?: pt, "y"?: pt, "page"?: n (there: floating in front of the text with its top-left at that page point, instead of in line at the caret), "plain"?: bool (no fill and no outline)}"#)
             .when(|s| {
                 // As in Word: no text box inside a text box.
                 matches!(s.sel.focus.story, StoryRef::Part(id) if s.doc.parts.get(&id).is_some_and(|p| p.kind == PartKind::TextBox))

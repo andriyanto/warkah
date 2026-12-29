@@ -351,6 +351,14 @@ fn handle_primary_press(
     let _ = app.run("caret.set", json!({"pos": pj, "extend": mods.shift}));
     // Double-click selects a word, triple-click a paragraph, Ctrl/⌘+click a sentence; holding
     // the button and dragging then extends by whole units (Word, #549).
+    // A double-click on an empty part of the cover page types there, in a box of its own.
+    if clicks == 2 && !mods.shift && !hf_switch && pos.story == StoryRef::Body && type_on_the_cover(app, layout, page, x, y) {
+        // The release of this double-click finds its word already dealt with.
+        let at = app.session.sel.focus.clone();
+        app.canvas.unit_drag = Some(UnitDrag { unit: "word", clicks, start: at.clone(), end: at.clone(), last: at });
+        app.session.page_hint = page;
+        return true;
+    }
     let unit = match clicks {
         _ if mods.shift => None,
         3 if !hf_switch => Some("paragraph"),
@@ -442,6 +450,11 @@ fn handle_completed_click(app: &mut WordApp, pointer: &PagePointer<'_>) -> bool 
             let _ = app.run("fields.setCode", json!({}));
             return true;
         }
+        // Where the press did not count the clicks itself: the same, once (not when the press
+        // already put a box there and the caret in it).
+        if story == StoryRef::Body && !in_text_box(app) && type_on_the_cover(app, layout, page, x, y) {
+            return true;
+        }
         let _ = app.run("select.word", json!({}));
         return true;
     }
@@ -450,6 +463,40 @@ fn handle_completed_click(app: &mut WordApp, pointer: &PagePointer<'_>) -> bool 
         return true;
     }
     false
+}
+
+/// A double-click on an empty part of the cover page: typing goes where it was clicked, in a
+/// text box of its own put there, as the rest of a cover is made of. Without it the caret went
+/// to the cover's one paragraph, which sits in the page's top left corner whatever was clicked
+/// (the cover's boxes are anchored to it), and typing showed there. False when the click is on
+/// the cover's own text, off the cover, or outside Print Layout: the usual double-click then.
+fn type_on_the_cover(app: &mut WordApp, layout: &warkah_layout::DocLayout, page: usize, x: f32, y: f32) -> bool {
+    if app.session.view.mode != warkah_layout::ViewMode::Print || app.session.view.read_mode {
+        return false;
+    }
+    let Some(end) = warkah_engine::cmd::insert::cover_end(&app.session.doc) else { return false };
+    let Some(pos) = layout.hit(page, x, y, StoryRef::Body) else { return false };
+    if pos.path.0.first().is_none_or(|block| *block as usize > end) {
+        return false;
+    }
+    // On or beside a line of the cover's own text: that word is what was meant.
+    let on_text =
+        layout.caret_on(&pos, page).is_some_and(|c| c.page == page && y >= c.top - 2.0 && y <= c.top + c.height + 2.0 && (x - c.x).abs() < 36.0);
+    if on_text {
+        return false;
+    }
+    let Some(size) = layout.pages.get(page).map(|p| (p.w, p.h)) else { return false };
+    // From the click to near the page's right edge, a line tall; the caret shows at the click.
+    let (left, top) = (x.clamp(0.0, (size.0 - 90.0).max(0.0)), (y - 12.0).clamp(0.0, (size.1 - 36.0).max(0.0)));
+    let width = (size.0 - left - 36.0).clamp(72.0, 420.0);
+    app.session.sel = warkah_engine::Selection::caret(pos);
+    match app.run("insert.textBox", json!({"page": page, "x": left, "y": top, "width": width, "height": 30.0, "plain": true})) {
+        Ok(_) => true,
+        Err(e) => {
+            app.status(e);
+            false
+        }
+    }
 }
 
 fn skip_equation_or_outline(app: &mut WordApp, pointer: &PagePointer<'_>) -> bool {

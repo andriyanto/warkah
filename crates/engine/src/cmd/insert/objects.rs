@@ -296,12 +296,14 @@ pub(super) fn text_box(s: &mut Session, v: &Value) -> CmdResult {
     let w = p::f32(v, "width").unwrap_or(144.0).clamp(18.0, 2000.0);
     let h = p::f32(v, "height").unwrap_or(72.0).clamp(18.0, 2000.0);
     let id = s.doc.try_add_part(PartKind::TextBox, vec![para_block(Paragraph::with_text(&text, CharProps::default()))])?;
+    // `plain`: text on the page with nothing drawn around it, as a cover's own boxes are.
+    let plain = p::bool(v, "plain").unwrap_or(false);
     let obj = InlineObject::Shape {
         kind: ShapeKind::TextBox,
         w,
         h,
-        fill: Some(warkah_doc::fill::Fill::solid(Rgb::WHITE)),
-        stroke: Some(Rgb::BLACK),
+        fill: (!plain).then(|| warkah_doc::fill::Fill::solid(Rgb::WHITE)),
+        stroke: (!plain).then_some(Rgb::BLACK),
         stroke_width: 0.75,
         float: Float::default(),
         story: Some(id),
@@ -309,6 +311,14 @@ pub(super) fn text_box(s: &mut Session, v: &Value) -> CmdResult {
         effects: Default::default(),
         extra: Default::default(),
     };
+    // At a point of a page: floating in front of the text with its top-left there, anchored
+    // on that page.
+    if let (Some(x), Some(y)) = (p::f32(v, "x"), p::f32(v, "y")) {
+        let page = p::u64(v, "page").map_or(s.page_hint, |n| usize::try_from(n).unwrap_or(usize::MAX));
+        crate::cmd::objects::insert_floating(s, obj, page, x, y)?;
+        s.sel = Selection::caret(s.doc.end_of(StoryRef::Part(id)));
+        return Ok(json!({"story": id}));
+    }
     // A selected Drawing Canvas takes it in; otherwise it goes at the caret.
     if crate::cmd::canvas::add_member(s, obj.clone())?.is_none() {
         let props = s.typing_props();
