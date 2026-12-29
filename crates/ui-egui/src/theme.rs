@@ -382,6 +382,23 @@ pub struct Tokens {
     pub close_hover: Color32,
     pub close_pressed: Color32,
     pub on_close: Color32,
+    /// The side menu of the Font and Modify Style dialogs (drawn on [`Tokens::nav`]): its selected
+    /// item, and its second line and notes.
+    pub nav_selected: Color32,
+    pub nav_dim: Color32,
+    /// In those dialogs' pages: a field's label, faint text, and a section's small heading.
+    pub label: Color32,
+    pub text_faint: Color32,
+    pub heading: Color32,
+    /// The border of their boxes and lists, and of their tiles.
+    pub field_border: Color32,
+    pub tile_border: Color32,
+    /// Their preview column, the light rules on a page, and the grey bars that stand for text.
+    pub preview_bg: Color32,
+    pub rule_light: Color32,
+    pub placeholder: Color32,
+    /// The item under the pointer in their menus, and the first of Set As Default's.
+    pub menu_hover: Color32,
 }
 
 impl Tokens {
@@ -450,6 +467,17 @@ impl Tokens {
             close_hover: Color32::from_rgb(0xC4, 0x2B, 0x1C),
             close_pressed: Color32::from_rgb(0xA6, 0x23, 0x16),
             on_close: Color32::WHITE,
+            nav_selected: APP_INK,
+            nav_dim: Color32::from_rgb(0xE3, 0xEB, 0xDF),
+            label: Color32::from_rgb(0x42, 0x42, 0x42),
+            text_faint: Color32::from_rgb(0x75, 0x75, 0x75),
+            heading: Color32::from_rgb(0x4A, 0x62, 0x48),
+            field_border: Color32::from_rgb(0xB5, 0xB5, 0xB5),
+            tile_border: Color32::from_rgb(0xD0, 0xD0, 0xD0),
+            preview_bg: Color32::from_rgb(0xEE, 0xF1, 0xEC),
+            rule_light: Color32::from_rgb(0xEE, 0xEE, 0xEE),
+            placeholder: Color32::from_rgb(0xDA, 0xDA, 0xDA),
+            menu_hover: Color32::from_rgb(0xF2, 0xF5, 0xEF),
         }
     }
     pub fn dark() -> Self {
@@ -519,6 +547,18 @@ impl Tokens {
             close_hover: Color32::from_rgb(0xD6, 0x3C, 0x2C),
             close_pressed: Color32::from_rgb(0xB3, 0x30, 0x23),
             on_close: Color32::WHITE,
+            // As these dialogs drew them in the dark theme before they were tokens.
+            nav_selected: Color32::from_black_alpha(90),
+            nav_dim: Color32::from_white_alpha(200),
+            label: Color32::from_rgb(0xEE, 0xEE, 0xEE),
+            text_faint: Color32::from_rgb(0x6A, 0x6A, 0x6A),
+            heading: Color32::from_rgb(0xB4, 0xC7, 0xAB),
+            field_border: Color32::from_rgb(0x7A, 0x7A, 0x7A),
+            tile_border: Color32::from_rgb(0x55, 0x55, 0x55),
+            preview_bg: Color32::from_rgb(0x26, 0x26, 0x26),
+            rule_light: Color32::from_rgb(0x3A, 0x3A, 0x3A),
+            placeholder: Color32::from_rgb(0x55, 0x55, 0x55),
+            menu_hover: Color32::from_rgb(0x3D, 0x3D, 0x3D),
         }
     }
     /// The colours of what is drawn straight on a window header (`header`). The light theme's
@@ -1093,6 +1133,86 @@ pub fn c32(c: warkah_doc::Rgb) -> Color32 {
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
+
+    /// Interface colours come from [`Tokens`], so that a theme changes all of the interface
+    /// (§151). A colour written out in another file is not changed by a theme: this counts
+    /// them, file by file, and fails when one is added. The ones counted here are not the
+    /// theme's: what is drawn on a sample of the white page, shadows and veils (black or white
+    /// with an alpha), the icons' own artwork, and the screens that are always dark (Focus, the
+    /// slide show). A new interface colour is a token; when you take one out, lower its number.
+    #[test]
+    fn interface_colours_are_tokens() {
+        const ALLOWED: [(&str, usize); 13] = [
+            ("agent/show.rs", 2),
+            ("backstage.rs", 5),
+            ("canvas.rs", 3),
+            ("chrome.rs", 3),
+            ("dialogs/dialogs_chart.rs", 3),
+            ("dialogs/dialogs_lists.rs", 3),
+            ("dialogs/dialogs_refs/common.rs", 2),
+            ("dialogs/dialogs_smart_art.rs", 1),
+            ("dialogs/font_dialog.rs", 7),
+            ("dialogs/minutes_dialog.rs", 1),
+            ("icons.rs", 17),
+            ("previews.rs", 1),
+            ("wordart_menus.rs", 1),
+        ];
+        const MAKERS: [&str; 6] =
+            ["from_rgb(", "from_rgba_unmultiplied(", "from_rgba_premultiplied(", "from_gray(", "from_black_alpha(", "from_white_alpha("];
+        // A colour written out: a maker called with a number, not with a document's colour.
+        fn literals(text: &str) -> usize {
+            let code = text.split("#[cfg(test)]\nmod tests {").next().unwrap_or(text);
+            MAKERS
+                .iter()
+                .map(|m| code.match_indices(m).filter(|(i, _)| code[i + m.len()..].trim_start().starts_with(|c: char| c.is_ascii_digit())).count())
+                .sum()
+        }
+        fn walk(dir: &std::path::Path, root: &std::path::Path, found: &mut Vec<(String, usize)>) {
+            for entry in std::fs::read_dir(dir).unwrap().flatten() {
+                let path = entry.path();
+                let rel = path.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/");
+                if path.is_dir() {
+                    if !rel.ends_with("tests") {
+                        walk(&path, root, found);
+                    }
+                } else if rel.ends_with(".rs") && rel != "theme.rs" && !rel.ends_with("tests.rs") {
+                    let n = literals(&std::fs::read_to_string(&path).unwrap());
+                    if n > 0 {
+                        found.push((rel, n));
+                    }
+                }
+            }
+        }
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut found = Vec::new();
+        walk(&root, &root, &mut found);
+        found.sort();
+        let allowed: Vec<(String, usize)> = ALLOWED.iter().map(|(f, n)| (f.to_string(), *n)).collect();
+        assert_eq!(found, allowed, "an interface colour belongs in theme::Tokens (or lower the number of one taken out)");
+    }
+
+    /// The Font and Modify Style dialogs took their colours from numbers written in the dialog;
+    /// as tokens they are the same colours, light and dark.
+    #[test]
+    fn the_dialogs_colours_are_as_they_were() {
+        use super::{APP_COLOR, APP_INK, Color32, Tokens};
+        let rgb = Color32::from_rgb;
+        let l = Tokens::light();
+        assert_eq!((l.nav, l.nav_selected, l.nav_dim), (APP_COLOR, APP_INK, rgb(0xE3, 0xEB, 0xDF)));
+        assert_eq!((l.label, l.text_faint, l.heading), (rgb(0x42, 0x42, 0x42), rgb(0x75, 0x75, 0x75), rgb(0x4A, 0x62, 0x48)));
+        assert_eq!((l.field_border, l.tile_border), (rgb(0xB5, 0xB5, 0xB5), rgb(0xD0, 0xD0, 0xD0)));
+        assert_eq!(
+            (l.preview_bg, l.rule_light, l.placeholder, l.menu_hover),
+            (rgb(0xEE, 0xF1, 0xEC), rgb(0xEE, 0xEE, 0xEE), rgb(0xDA, 0xDA, 0xDA), rgb(0xF2, 0xF5, 0xEF))
+        );
+        assert_eq!((l.text, l.text_dim, l.input, l.checked), (rgb(0x24, 0x24, 0x24), rgb(0x61, 0x61, 0x61), Color32::WHITE, rgb(0xE0, 0xE8, 0xDB)));
+        assert_eq!((l.border, l.panel, l.border_strong), (rgb(0xE1, 0xE1, 0xE1), rgb(0xFA, 0xFA, 0xFA), rgb(0xC8, 0xC8, 0xC8)));
+        let d = Tokens::dark();
+        assert_eq!((d.nav_selected, d.nav_dim), (Color32::from_black_alpha(90), Color32::from_white_alpha(200)));
+        assert_eq!((d.label, d.text_faint, d.heading), (d.text, d.text_disabled, d.accent_text));
+        assert_eq!((d.field_border, d.tile_border, d.placeholder), (d.input_border, d.border_strong, d.border_strong));
+        assert_eq!((d.preview_bg, d.rule_light, d.menu_hover), (d.panel, d.border, d.hover));
+    }
 
     /// Ink of a line of interface text at 1.45x (a 145 % desktop) in `appearance`, drawn in the
     /// palette's text colour extremes (black on white, white on black) so the two compare.

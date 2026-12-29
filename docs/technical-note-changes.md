@@ -3106,3 +3106,18 @@ and `a_text_box_is_put_at_a_point_of_the_cover` (engine).
 The version is 3.0.0 (`cargo xtask version set 3.0.0`), as the owner set for the release that
 brings Notulen (sections 146 to 148), beside Canvas, Formula and the AI Agent. Nothing else
 changes in this step. The release itself is built and drafted in andriyanto/warkah-release.
+
+## 151. Interface colours are the theme's tokens (30 December 2026)
+
+Stage 1 of the themes roadmap (`docs/theme-roadmap.md`): before a fourth theme and themes of a
+person's own, a theme has to reach all of the interface.
+
+- The Font and Modify Style dialogs took their colours from numbers written in the dialog
+  (`font_dialog::Look`), with a second set for the dark theme. They are tokens now, eleven new
+  ones in `theme::Tokens` (`nav_selected`, `nav_dim`, `label`, `text_faint`, `heading`,
+  `field_border`, `tile_border`, `preview_bg`, `rule_light`, `placeholder`, `menu_hover`), and
+  `Look::of` reads tokens only. The colours are the same, light and dark
+  (`the_dialogs_colours_are_as_they_were`).
+- `interface_colours_are_tokens` counts the colours written out in every other file of the
+  interface and fails when one is added. The 49 that remain are not a theme's: samples of the
+  white page, shadows and veils, the icons' artwork, and the always-dark screens.
