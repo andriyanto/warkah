@@ -51,17 +51,17 @@ pub(super) fn font_sample_props(
     }
 }
 
-/// One of the Font dialog's font boxes: type to find a font, with the missing-font warning
-/// `shown_as` (the families drawn instead of `current`, see [`WordApp::font_dialog_warning`]).
-pub(super) fn font_box(
+/// One of the Font dialog's font boxes, `width` wide: type to find a font, with the missing-font
+/// warning `shown_as` (the families drawn instead of `current`, see [`WordApp::font_dialog_warning`]).
+pub(super) fn font_box_sized(
     ui: &mut egui::Ui,
     (id, current): (&str, &str),
     items: &[String],
     preview: &dyn Fn(&mut egui::Ui, &str) -> egui::Response,
     shown_as: Option<&str>,
+    width: f32,
 ) -> Option<String> {
-    let options =
-        crate::widgets::FontComboOptions { id, width: 220.0, current, items, recent: &[], preview: Some(preview), tip: tl!("Font"), shown_as };
+    let options = crate::widgets::FontComboOptions { id, width, current, items, recent: &[], preview: Some(preview), tip: tl!("Font"), shown_as };
     crate::widgets::font_combo_with_recent_hint(ui, options)
 }
 

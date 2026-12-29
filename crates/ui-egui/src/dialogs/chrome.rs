@@ -228,6 +228,9 @@ pub fn show(app: &mut WordApp, ctx: &egui::Context) {
     };
     let id = egui::Id::unique(("dialog", title));
     let window = crate::window_close::window(ctx, egui::Window::new(tl!(title)).id(id).collapsible(false).resizable(false));
+    // The Font dialog is drawn edge to edge, as its approved design: its side menu, preview and
+    // bottom bar meet the window's edges, so the window adds no margin of its own.
+    let window = if matches!(d, Dialog::Font { .. }) { window.frame(egui::Frame::window(&ctx.global_style()).inner_margin(0.0)) } else { window };
     // A file browser or Colors dialog it opened is above it and takes the keys: Escape or Enter
     // there doesn't also cancel or OK this one.
     let held = (app.file_browser_open() || app.colors.is_some()).then(|| ctx.input_mut(|i| std::mem::take(&mut i.events)));
