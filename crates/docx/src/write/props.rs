@@ -31,6 +31,10 @@ pub fn rpr_inner(w: &mut W, c: &CharProps) {
     if let Some(f) = &c.font {
         fonts.extend([("w:ascii", f.as_str()), ("w:hAnsi", f.as_str())]);
     }
+    // A theme font (+Body, +Headings) is written as Word writes it, beside the name it is now.
+    if let (Some(t), Some(_)) = (c.font_theme, &c.font) {
+        fonts.extend([("w:asciiTheme", t.ooxml()), ("w:hAnsiTheme", t.ooxml())]);
+    }
     if let Some(ea) = &c.font_ea {
         fonts.push(("w:eastAsia", ea));
     }
