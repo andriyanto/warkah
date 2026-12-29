@@ -3052,3 +3052,31 @@ Tests: `sound_from_a_microphone_becomes_a_16_khz_file` (minutes),
 microphone), `the_request_to_claude_says_what_was_recorded` (speech). The real microphone was
 not tried: the capture code is Windows-only and was type-checked for `x86_64-pc-windows-msvc`,
 not run.
+
+## 148. Notulen Offline: what the owner found on Windows (29 December 2026)
+
+The owner tried the ARM64 build: installing (with the connection cut and brought back),
+transcribing and drafting worked with the real engine. Four things did not.
+
+- **Continue stayed on installing, and a finished recording stayed on Recording.** A dialog
+  being drawn is not in `app.dialog`, so the commands that changed it there changed nothing.
+  The dialog now changes its own page and stage where it is drawn (`minutes_dialog.rs`).
+- **The note over the buttons.** "The dialog may be closed…" was in the buttons' row and ran
+  under Create Summary and Create Minutes; it is a line of its own above the transcript.
+- **Drafting showed nothing.** The dialog closed at once. It now stays, with a spinner, which
+  part is being drafted and how long it has been at it, and makes way when the draft lands in
+  the document; the status line says the part too, for whoever closed the dialog.
+- **A recording that could not be found.** The page did not move on (above), and the file was
+  in `Documents`, which OneDrive synchronised on the owner's computer: it did not show at
+  once, and a recording of a meeting went to the cloud unasked. As the owner agreed,
+  recordings are kept in Warkah › Rekaman in the user's own folder, outside Documents; the
+  Recording page shows the folder's address, takes another (typed or pasted: the host has no
+  folder dialog; it is made and tried at once, and kept in `UiState::speech`), opens it in
+  the file manager, and lists the recordings in it, the newest first, each with Use to take
+  it to Upload Audio. A microphone that gave no sound is said, and no empty file is kept.
+
+Test: `the_dialogs_buttons_move_it_on` presses Install, Continue, Recording, Record and
+Finish as a user does (it fails with the first fix taken out); the recorder's test covers the
+silent microphone, the list and Use, and `the_folder_is_the_users_to_choose` the folder. Not
+seen on Windows here: the real microphone, and Open Folder (it starts `explorer.exe` with the
+folder as its one argument).

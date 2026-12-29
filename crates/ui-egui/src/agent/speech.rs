@@ -56,13 +56,16 @@ pub struct Prefs {
     /// Whisper's code; empty: the model decides.
     pub language: String,
     pub glossary: String,
+    /// The folder recordings from the microphone are kept in; empty: Warkah › Rekaman in the
+    /// user's own folder.
+    pub recordings: String,
 }
 
 impl Default for Prefs {
     fn default() -> Self {
         // Heavy hears a meeting room far better than the smaller two; Indonesian is what most
         // of Warkah's users speak.
-        Prefs { model: Tier::Heavy.id().into(), language: "id".into(), glossary: String::new() }
+        Prefs { model: Tier::Heavy.id().into(), language: "id".into(), glossary: String::new(), recordings: String::new() }
     }
 }
 
