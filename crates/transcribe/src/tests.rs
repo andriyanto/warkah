@@ -486,3 +486,93 @@ fn the_old_models_folder_is_moved_once() {
     assert!(old.join("other").is_file() && !new.join("other").exists());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+mod clean {
+    use crate::clean::{Glossary, clean, digits, numbers, strip_leaks};
+
+    #[test]
+    fn figures_in_words_become_digits() {
+        // The figure two small models both wrote as 1.500.000 when it was left in words.
+        assert_eq!(digits("Total satu juta lima puluh ribu Bu.", "id"), "Total 1.050.000 Bu.");
+        assert_eq!(digits("standar kita tiga puluh lima ribu per orang", "id"), "standar kita 35.000 per orang");
+        assert_eq!(digits("berarti satu juta empat ratus ribu.", "id"), "berarti 1.400.000.");
+        assert_eq!(digits("Kamis tanggal dua puluh satu Januari", "id"), "Kamis tanggal 21 Januari");
+        assert_eq!(digits("Rencana awal lima puluh orang, kursi empat puluh dua.", "id"), "Rencana awal 50 orang, kursi 42.");
+        assert_eq!(digits("sebelas, dua belas, sepuluh, seratus, seribu, sejuta", "id"), "11, 12, 10, 100, 1000, 1.000.000");
+        assert_eq!(digits("tahun dua ribu dua puluh enam", "id"), "tahun 2026");
+        assert_eq!(digits("Tiga Ratus Ribu per mobil", "id"), "300.000 per mobil");
+        assert_eq!(digits("dua miliar tiga ratus juta", "id"), "2.300.000.000");
+    }
+
+    #[test]
+    fn what_may_not_be_a_figure_stays_in_words() {
+        // A lone unit is as often not a figure.
+        assert_eq!(digits("salah satu dari dua lokasi, satu per satu", "id"), "salah satu dari dua lokasi, satu per satu");
+        // Endings people shorten: 1.200.000 and 1.750.000 are meant, not 1.000.200 and 1.000.750.
+        assert_eq!(digits("Hitungan lama satu juta dua ratus.", "id"), "Hitungan lama satu juta dua ratus.");
+        assert_eq!(digits("satu juta tujuh ratus lima puluh, jadi", "id"), "satu juta tujuh ratus lima puluh, jadi");
+        assert_eq!(digits("dua ribu lima", "id"), "dua ribu lima");
+        // Other words, other languages, and a clock time stay.
+        assert_eq!(digits("jam setengah delapan", "id"), "jam setengah delapan");
+        assert_eq!(digits("dua puluh orang", "en"), "dua puluh orang");
+        // A comma ends a figure: two figures, not one.
+        assert_eq!(digits("lima puluh, enam puluh", "id"), "50, 60");
+    }
+
+    #[test]
+    fn figures_too_large_or_strange_do_not_panic() {
+        let long = "sembilan ratus sembilan puluh sembilan triliun ".repeat(40);
+        let _ = digits(&long, "id");
+        assert_eq!(digits("puluh ratus ribu", "id"), "puluh ratus ribu");
+        assert_eq!(digits("ribu ribu juta belas", "id"), "ribu ribu juta belas");
+        assert_eq!(digits("", "id"), "");
+        assert_eq!(digits("dua puluh", "id"), "20");
+    }
+
+    #[test]
+    fn the_glossary_writes_one_spelling() {
+        let g = Glossary::parse("ECSA, CSA, JSA, Edesa, E-CSA => E-Cesa\nkawpatan => kabupaten\n\nnot a line\n => nothing\nheard =>\n");
+        assert_eq!(g.entries.len(), 2);
+        assert_eq!(g.apply("Apa itu CSA? Di dalam edesa ini, e-csa."), "Apa itu E-Cesa? Di dalam E-Cesa ini, E-Cesa.");
+        // A spelling inside another word, an address or a hyphenated name is left.
+        assert_eq!(g.apply("ECSAku, ecsa.id, pre-CSA, CSA-nya"), "ECSAku, ecsa.id, pre-CSA, CSA-nya");
+        assert_eq!(g.apply("beberapa kawpatan."), "beberapa kabupaten.");
+        // What was written is not replaced again.
+        let loop_ = Glossary::parse("a => b\nb => a");
+        assert_eq!(loop_.apply("a b"), "b a");
+        assert_eq!(Glossary::parse(&g.to_text()), g);
+        assert_eq!(Glossary::default().apply("unchanged"), "unchanged");
+    }
+
+    #[test]
+    fn the_glossary_is_bounded() {
+        let many: String = (0..2000).map(|i| format!("w{i} => x\n")).collect();
+        assert_eq!(Glossary::parse(&many).entries.len(), crate::clean::MAX_ENTRIES);
+        let wide = format!("{} => {}", "a".repeat(500), "b".repeat(500));
+        let g = Glossary::parse(&wide);
+        assert_eq!(g.entries[0].written.chars().count(), crate::clean::MAX_WORD);
+    }
+
+    #[test]
+    fn leaked_instructions_are_taken_out() {
+        let heard = "Lagi salat. Follow these specific instructions for formatting the answer: Yang sedang magrib? \
+                     Follow these specific instructions for formatting the answer:Only output the transcription, with no newlines.When transcribing numbers, write the digits, i.e. write 1.7 and not one point seven, and write 3 instead of three. Oke tadi.";
+        assert_eq!(strip_leaks(heard), "Lagi salat. Yang sedang magrib? Oke tadi.");
+        assert_eq!(strip_leaks("Nothing  to  take out."), "Nothing  to  take out.");
+    }
+
+    #[test]
+    fn figures_are_found() {
+        let text = "Total 1.050.000, jam 07.30, 3,65T dan 9 orang.";
+        let found: Vec<&str> = numbers(text).into_iter().map(|r| &text[r]).collect();
+        assert_eq!(found, ["1.050.000", "07.30", "3,65", "9"]);
+        assert!(numbers("tanpa angka").is_empty());
+    }
+
+    #[test]
+    fn a_transcript_is_made_ready() {
+        let g = Glossary::parse("ECSA => E-Cesa");
+        let text = "ECSA dipakai dua puluh delapan tim. Only output the transcription, with no newlines.";
+        assert_eq!(clean(text, &g, "id"), "E-Cesa dipakai 28 tim.");
+    }
+}
