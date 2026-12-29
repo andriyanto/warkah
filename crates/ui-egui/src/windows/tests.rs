@@ -1387,3 +1387,127 @@ fn every_dialog_is_its_windows_own() {
         assert!(states(&ctx) > before, "{name} in the second window keeps its own state: {before} -> {}", states(&ctx));
     }
 }
+
+/// Three windows each write out a recording of their own. The work takes turns (one at a time
+/// on the computer), each result lands in the window that asked and goes into that window's
+/// document, a window that closes while it works asks first and gives up only its own work,
+/// and Warkah does not quit over work under way.
+#[test]
+fn three_windows_write_out_recordings_of_their_own() {
+    use crate::agent::speech::{Event, Phase, Transcriber, Work, turns};
+    use std::sync::Arc;
+    use std::sync::atomic::Ordering;
+    let dir = std::env::temp_dir().join(format!("warkah-speech-windows-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    // What stands in for Whisper: it takes its turn, waits until the test lets that recording
+    // go on (a file beside it), and has heard the recording's name.
+    let fake: Transcriber = Arc::new(|work: Work, tell: &mut dyn FnMut(Event)| {
+        let Some(_turn) = turns().take(&work.cancel, &mut || tell(Event::Waiting)) else { return };
+        tell(Event::Hearing { done: 1.0, total: Some(8.0) });
+        while !work.audio.with_extension("go").exists() {
+            if work.cancel.load(Ordering::Relaxed) {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        let name = work.audio.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+        let said = warkah_transcribe::Segment { start: 0.0, end: 4.0, text: format!("Heard in {name}.") };
+        tell(Event::Done { language: "id".into(), seconds: 8.0, skipped: 0, segments: vec![said] });
+    });
+    let ctx = backend();
+    let mut a = WordApp::new(Session::new(warkah_doc::Document::from_text("One")), Services { transcriber: Some(fake), ..Default::default() });
+    frames(&ctx, &mut a, 2);
+    let audio = |name: &str| {
+        let path = dir.join(format!("{name}.wav"));
+        std::fs::write(&path, "not read by the stand-in").unwrap();
+        path
+    };
+    let begin = |a: &mut WordApp, name: &str| {
+        a.run("ui.agentSpeechFile", json!({"path": audio(name).to_string_lossy()})).unwrap();
+        a.run("ui.agentSpeechStart", json!({})).unwrap();
+    };
+    let settle = |a: &mut WordApp, done: &dyn Fn(&WordApp) -> bool| {
+        for _ in 0..600 {
+            frame(&ctx, a);
+            if done(a) {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        panic!("the windows did not get there in time");
+    };
+    let first = a.session.document_id();
+    begin(&mut a, "first");
+    settle(&mut a, &|a| matches!(a.agent.speech.phase(), Some(Phase::Hearing { .. })));
+
+    // A second and a third window: nothing of the first's recording, and their own wait.
+    a.run("file.new", json!({})).unwrap();
+    frames(&ctx, &mut a, 2);
+    let second = a.session.document_id();
+    assert!(a.agent.speech.file().is_none() && a.agent.speech.phase().is_none() && a.agent.speech.heard().is_none());
+    begin(&mut a, "second");
+    settle(&mut a, &|a| a.agent.speech.phase() == Some(&Phase::Waiting));
+    a.run("file.new", json!({})).unwrap();
+    frames(&ctx, &mut a, 2);
+    let third = a.session.document_id();
+    begin(&mut a, "third");
+    settle(&mut a, &|a| a.agent.speech.phase() == Some(&Phase::Waiting));
+    assert_eq!(a.window_count(), 3);
+    // Letting the waiting ones go on changes nothing: the first has the turn.
+    std::fs::write(dir.join("second.go"), "").unwrap();
+    frames(&ctx, &mut a, 20);
+    assert_eq!(a.agent.speech.phase(), Some(&Phase::Waiting));
+    assert!(a.other_windows().all(|w| w.agent.speech.running() && w.agent.speech.heard().is_none()));
+
+    // Warkah does not quit over work under way.
+    assert!(!a.close_requested() && !a.quit_requested);
+
+    // The first finishes while the user is in the third window: the result is the first's.
+    std::fs::write(dir.join("first.go"), "").unwrap();
+    let heard_elsewhere =
+        |a: &WordApp| a.other_windows().filter_map(|w| w.agent.speech.heard()).map(|h| h.lines(false).join(" ")).collect::<Vec<_>>();
+    settle(&mut a, &|a| heard_elsewhere(a).len() == 2);
+    assert_eq!(a.session.document_id(), third, "the user's window stayed the active one");
+    assert!(a.agent.speech.heard().is_none() && a.agent.speech.running());
+    let mut heard = heard_elsewhere(&a);
+    heard.sort();
+    assert_eq!(heard, ["Heard in first.", "Heard in second."]);
+
+    // Each goes into its own document.
+    for (doc, name) in [(first, "first"), (second, "second")] {
+        a.run("view.switchWindows", json!({"id": doc})).unwrap();
+        frames(&ctx, &mut a, 2);
+        a.run("ui.agentSpeechTimes", json!({"value": false})).unwrap();
+        a.run("select.all", json!({})).unwrap();
+        a.run("ui.agentSpeechInsert", json!({})).unwrap();
+        frames(&ctx, &mut a, 2);
+        assert_eq!(text(&a).trim(), format!("Heard in {name}."));
+    }
+
+    // The third closes while it works: it asks first. Keep Working changes nothing.
+    a.run("view.switchWindows", json!({"id": third})).unwrap();
+    frames(&ctx, &mut a, 2);
+    assert_eq!(a.run("file.close", json!({})).unwrap(), json!({"pending": "stopWork"}));
+    assert_eq!(prompt(&a), Some("stopWork"));
+    a.run("ui.agentSpeechClose", json!({"answer": "stay"})).unwrap();
+    assert!(a.dialog.is_none() && a.agent.speech.running() && a.window_count() == 3);
+    // Stop and Close gives up its work alone, and gives the turn back.
+    a.run("file.close", json!({})).unwrap();
+    a.run("ui.agentSpeechClose", json!({"answer": "stop"})).unwrap();
+    frames(&ctx, &mut a, 2);
+    assert_eq!(a.window_count(), 2);
+    for doc in [first, second] {
+        a.run("view.switchWindows", json!({"id": doc})).unwrap();
+        frames(&ctx, &mut a, 2);
+        assert!(a.agent.speech.heard().is_some() && !a.agent.speech.running(), "the others keep what they heard");
+    }
+    let (freed, free) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let never = std::sync::atomic::AtomicBool::new(false);
+        let _ = freed.send(turns().take(&never, &mut || {}).is_some());
+    });
+    assert_eq!(free.recv_timeout(std::time::Duration::from_secs(5)), Ok(true), "the closed window's turn was given back");
+    assert!(a.close_requested() || prompt(&a).is_some(), "nothing is being written out any more");
+    let _ = std::fs::remove_dir_all(&dir);
+}

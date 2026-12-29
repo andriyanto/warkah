@@ -201,7 +201,8 @@ pub fn show(app: &mut WordApp, ctx: &egui::Context) {
         Dialog::Icons { .. } => "Icons",
         Dialog::PasteSpecial { .. } => "Paste Special",
         Dialog::About { .. } => "About Warkah",
-        Dialog::SaveChanges { .. } => "Warkah",
+        Dialog::SaveChanges { .. } | Dialog::StopWork { .. } => "Warkah",
+        Dialog::Minutes { .. } => "Notulen Offline",
         Dialog::DiscardRecovery { .. } => "Discard recovery copy",
         Dialog::RecipientList { .. } => "Recipient List",
         Dialog::SelectTable { .. } => "Select Table",
@@ -241,7 +242,7 @@ pub fn show(app: &mut WordApp, ctx: &egui::Context) {
     // The Font and Modify Style dialogs are drawn edge to edge, as the Font dialog's approved
     // design: the side menu, preview and bottom bar meet the window's edges, so the window adds
     // no margin of its own.
-    let window = if matches!(d, Dialog::Font { .. } | Dialog::ModifyStyle { .. }) {
+    let window = if matches!(d, Dialog::Font { .. } | Dialog::ModifyStyle { .. } | Dialog::Minutes { .. }) {
         window.frame(egui::Frame::window(&ctx.global_style()).inner_margin(0.0))
     } else {
         window

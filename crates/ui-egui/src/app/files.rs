@@ -203,6 +203,13 @@ impl WordApp {
         if self.quit_requested {
             return true;
         }
+        if self.agent.speech.running()
+            || self.agent.offline.running()
+            || self.other_windows().any(|w| w.agent.speech.running() || w.agent.offline.running())
+        {
+            self.status(tl!("A recording is still being written out. Stop it, or wait for it to finish, before closing Warkah."));
+            return false;
+        }
         // Nothing to save, also with no document open in this window (#1129) and none elsewhere.
         if !self.has_unsaved_documents() {
             return true;

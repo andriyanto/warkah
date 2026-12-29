@@ -44,6 +44,15 @@ impl WordApp {
             self.dialog = dialogs::Dialog::open(name, self);
             return Ok(json!({"pending": name}));
         }
+        // A recording being written out is this window's work: closing the window gives it up,
+        // so that is asked first, before anything about saving.
+        if id == "file.close"
+            && (self.agent.speech.running() || self.agent.offline.running())
+            && params.get("stopWork").and_then(Value::as_bool) != Some(true)
+        {
+            self.dialog = Some(dialogs::Dialog::StopWork { then: id.to_string(), params });
+            return Ok(json!({"pending": "stopWork"}));
+        }
         // The same unsaved work the control channel's refusal covers, so the prompt and the
         // refusal can't drift apart (#3274).
         if (self.document_unsaved() || refused.is_some()) && discards_document(id, &params) && !self.closes_only_its_window(id, &params) {

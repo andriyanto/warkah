@@ -42,6 +42,8 @@ pub(super) fn body(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         Dialog::About { .. } => about_dialog(ui, d, app.is_store_copy()),
         Dialog::DiscardRecovery { .. } => discard_recovery_dialog(app, ui, d),
         Dialog::SaveChanges { .. } => save_changes_dialog(app, ui, d),
+        Dialog::StopWork { .. } => stop_work_dialog(app, ui, d),
+        Dialog::Minutes { .. } => super::minutes_dialog::minutes_dialog(app, ui, d),
         Dialog::RecipientList { fields, rows, message, filter } => recipient_list(app, ui, fields, rows, message, filter),
         Dialog::InsertMergeField { .. } => insert_merge_field_dialog(app, ui, d),
         Dialog::Password { .. } => password_dialog(app, ui, d),
@@ -1044,6 +1046,38 @@ fn discard_recovery_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bo
         return result.is_ok();
     }
     false
+}
+
+/// Closing a window that is writing out a recording: the work is this window's, so closing
+/// gives it up. Stay is the safe answer and has the focus.
+fn stop_work_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
+    ui.label(egui::RichText::new(tl!("A recording is still being written out in this window.")).font(semibold(15.0)));
+    ui.label(tl!("Closing the window stops it, and what was written out so far is lost."));
+    ui.add_space(8.0);
+    let (stay, stop) = ui
+        .horizontal(|ui| {
+            ui.with_layout(crate::rtl::far_side(ui, egui::Align::Center), |ui| {
+                let stop = ui.button(tl!("Stop and Close"));
+                let stay = ui.add(crate::widgets::primary_button(ui, tl!("Keep Working")));
+                (stay, stop)
+            })
+            .inner
+        })
+        .inner;
+    if !stay.has_focus() && !stop.has_focus() {
+        stay.request_focus();
+    }
+    let answer = if stop.clicked() {
+        "stop"
+    } else if stay.clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+        "stay"
+    } else {
+        return false;
+    };
+    // `ui.agentSpeechClose` reads the prompt from `app.dialog`, which `show` has taken out.
+    app.dialog = Some(d.clone());
+    let _ = app.run("ui.agentSpeechClose", json!({"answer": answer}));
+    true
 }
 
 fn save_changes_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {

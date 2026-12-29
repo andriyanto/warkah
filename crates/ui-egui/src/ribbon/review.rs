@@ -182,6 +182,10 @@ pub(super) fn agent(app: &mut WordApp, ui: &mut Ui) {
         big(ui, app, "newComment", "New\nConversation", "ui.agentNew", json!({}), false);
         big(ui, app, "mediaStop", "Stop", "ui.agentStop", json!({}), false);
     });
+    // Minutes drafted by a model on this computer, with nothing sent anywhere.
+    group(ui, "Offline", None, app, |ui, app| {
+        big(ui, app, "dictate", "Notulen\nOffline", "ui.agentMinutes", json!({}), false);
+    });
     group(ui, "Sign-in", None, app, |ui, app| {
         big(ui, app, "user", "Sign In…", "ui.agentSignIn", json!({}), false);
         big(ui, app, "close", "Sign Out", "ui.agentSignOut", json!({}), false);

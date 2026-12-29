@@ -11,7 +11,9 @@
 //! The pieces: [`parse_line`] reads Claude Code's `stream-json` output; [`Turn`] is one running
 //! `claude -p`; the gate ([`drain`]) holds the channel's requests; [`pane`] draws it all.
 
+pub mod offline;
 pub(crate) mod show;
+pub mod speech;
 
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Write};
@@ -532,6 +534,10 @@ pub fn attach(app: &mut WordApp, path: &Path) -> Result<Attached, String> {
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).ok_or("That is not a file.")?;
     let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
     if UNREADABLE.contains(&ext.as_str()) {
+        // A recording is not read by Claude Code, but Warkah can write out what is said in it.
+        if speech::is_audio(path) && speech::set_file(app, path).is_ok() {
+            return Err(tl!("Claude Code cannot read video or sound. The recording is ready under Transcribe Audio, at the top of this pane, to be written out as text.").to_string());
+        }
         return Err(tl!("Claude Code cannot read video or sound files. Attach pictures, PDFs, documents or text.").to_string());
     }
     if app.agent.attached.len() >= MAX_ATTACHED {
@@ -682,6 +688,10 @@ pub struct Agent {
     typing: Option<Typing>,
     /// The API key being typed into the pane, until it is saved (then it is cleared).
     key_field: String,
+    /// Transcribe Audio: the window's own recording, transcript and work under way.
+    pub(crate) speech: speech::Speech,
+    /// Notulen Offline: this window's recording, transcript and work.
+    pub(crate) offline: offline::Offline,
     /// What it wrote on disk. Last, so that it goes once its run ([`Turn`]) has ended: Windows
     /// does not remove the folder a program runs in.
     leavings: Option<Leavings>,
@@ -904,7 +914,14 @@ impl Agent {
     /// The agent of a new window: no conversation, and what is known of the program and chosen
     /// for it as in this one.
     pub(crate) fn beside(&self) -> Agent {
-        Agent { signed_in: self.signed_in, ribbon_looked: self.ribbon_looked, model: self.model.clone(), ..Agent::default() }
+        Agent {
+            signed_in: self.signed_in,
+            ribbon_looked: self.ribbon_looked,
+            model: self.model.clone(),
+            speech: self.speech.beside(),
+            offline: self.offline.beside(),
+            ..Agent::default()
+        }
     }
 
     /// Whether there is something to do for it now ([`drain`]) while its window is not the
@@ -922,6 +939,8 @@ impl Agent {
             || !self.actions.is_empty()
             || self.checking.is_some()
             || self.watching.is_some()
+            || self.speech.has_work()
+            || self.offline.has_work()
     }
 
     pub(crate) fn signed_in(&self) -> SignedIn {
@@ -1441,6 +1460,8 @@ fn run(app: &mut WordApp, ctx: &egui::Context, request: &ControlRequest) {
 /// Each frame: what Claude Code said since the last one, and the requests that came in on the
 /// agent's channel. A look at the document runs at once; anything else waits in the pane.
 pub(crate) fn drain(app: &mut WordApp, ctx: &egui::Context) {
+    speech::drain(app, ctx);
+    offline::drain(app, ctx);
     // What the user asked for.
     let actions = std::mem::take(&mut app.agent.actions);
     for action in actions {
@@ -1742,6 +1763,8 @@ pub fn pane(app: &mut WordApp, ui: &mut Ui) {
             .color(t.text_dim),
     );
     ui.add_space(4.0);
+    // Transcribe Audio comes first and needs neither Claude Code nor an account: it runs here.
+    speech::section(app, ui, &t);
     if !installed {
         ui.label(tl!("Claude Code is not installed on this computer."));
         ui.label(
@@ -2021,6 +2044,12 @@ fn file_card(app: &mut WordApp, ui: &mut Ui, t: &Tokens, file: &Made) {
 /// The pane's commands (`ui.agent…`). Each is done at the next frame, where the window is at
 /// hand ([`drain`]); `None` for an id that is none of them.
 pub(crate) fn command(app: &mut WordApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
+    if id.starts_with("ui.agentSpeech") {
+        return speech::command(app, id, p);
+    }
+    if id.starts_with("ui.agentMinutes") {
+        return offline::command(app, id, p);
+    }
     let done = match id {
         // AI Agent: each is done at the next frame, where the window is at hand
         // (`agent::drain`).
