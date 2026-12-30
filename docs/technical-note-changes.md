@@ -3287,3 +3287,11 @@ Tests: `indonesian_locales_and_saved_preference_work_without_changing_the_docume
 
 Not done: the other 27 languages have none of the themes' wording, or of the rest Warkah added,
 and show it in English.
+
+## 158. Version 3.0.1 (30 December 2026)
+
+The version is 3.0.1 (`cargo xtask version set 3.0.1`), as the owner set for the release that
+brings the interface themes (sections 151 to 156: Muted Teal, themes of the user's own, the
+theme file and the Theme Editor) and Indonesian as an interface language (section 157), with
+the zbus update of RUSTSEC-2026-0724. Nothing else changes in this step. The release itself is
+built and drafted in andriyanto/warkah-release.
