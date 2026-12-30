@@ -1,4 +1,4 @@
-use super::common::{mi, mi_text, stack};
+use super::common::{mi, mi_icon, mi_text, stack, submenu_icon};
 use super::underline::underline_menu;
 use super::{Remember, Stroke, Target, Tokens, Ui, Value, WordApp, big, group, json, menu_button, small, split, vec2};
 
@@ -31,10 +31,10 @@ pub(super) fn home(app: &mut WordApp, ui: &mut Ui) {
     let flag = |k: &str| st.get(k).and_then(Value::as_bool).unwrap_or(false);
     group(ui, "Clipboard", Some("edit.clipboardPane"), app, |ui, app| {
         menu_button(ui, app, crate::widgets::MenuButtonOptions::new("paste", Some("Paste"), "Paste (⌘V)", true, "edit.paste"), |ui, app| {
-            mi(ui, app, "Paste", "edit.paste", json!({}));
-            mi(ui, app, "Keep Text Only", "edit.pasteText", json!({}));
-            mi(ui, app, "Merge Formatting", "edit.pasteMerge", json!({}));
-            mi(ui, app, "Paste Special…", "edit.pasteSpecial", json!({}));
+            mi_icon(ui, app, "mi.paste", "Paste", "edit.paste", json!({}));
+            mi_icon(ui, app, "mi.paste.text", "Keep Text Only", "edit.pasteText", json!({}));
+            mi_icon(ui, app, "mi.paste.merge", "Merge Formatting", "edit.pasteMerge", json!({}));
+            mi_icon(ui, app, "mi.paste.special", "Paste Special…", "edit.pasteSpecial", json!({}));
         });
         stack(ui, |ui| {
             small(ui, app, "cut", Some("Cut"), "Cut", crate::widgets::ButtonAction::new("edit.cut", json!({}), false));
@@ -147,16 +147,16 @@ pub(super) fn home(app: &mut WordApp, ui: &mut Ui) {
                     let theme = app.session.doc.settings.theme_colors.clone();
                     crate::wordart_menus::style_gallery(ui, app, "format.textEffects");
                     ui.separator();
-                    ui.menu_button(tl!("Text Fill"), |ui| crate::wordart_menus::fill_menu(ui, app, &theme));
+                    submenu_icon(ui, "mi.fx.fill", "Text Fill", |ui| crate::wordart_menus::fill_menu(ui, app, &theme));
                     let outline = crate::wordart_menus::current_outline(app);
-                    ui.menu_button(tl!("Text Outline"), |ui| crate::wordart_menus::outline_menu(ui, app, &theme, outline));
+                    submenu_icon(ui, "mi.fx.outline", "Text Outline", |ui| crate::wordart_menus::outline_menu(ui, app, &theme, outline));
                     crate::wordart_menus::effects_menu(ui, app, &theme, false);
                     ui.separator();
-                    mi(ui, app, "Outline", "format.outline", json!({}));
-                    mi(ui, app, "Shadow", "format.shadow", json!({}));
-                    mi(ui, app, "Small Caps", "format.smallCaps", json!({}));
-                    mi(ui, app, "All Caps", "format.allCaps", json!({}));
-                    mi(ui, app, "Double Strikethrough", "format.doubleStrikethrough", json!({}));
+                    mi_icon(ui, app, "mi.fx.hollow", "Outline", "format.outline", json!({}));
+                    mi_icon(ui, app, "mi.fx.hardShadow", "Shadow", "format.shadow", json!({}));
+                    mi_icon(ui, app, "mi.fx.smallCaps", "Small Caps", "format.smallCaps", json!({}));
+                    mi_icon(ui, app, "mi.fx.allCaps", "All Caps", "format.allCaps", json!({}));
+                    mi_icon(ui, app, "mi.fx.doubleStrike", "Double Strikethrough", "format.doubleStrikethrough", json!({}));
                 });
                 let hl = app.canvas.last_highlight.clone();
                 let (icon, sw, color) = crate::mini_toolbar::highlight_button_appearance(&hl);
@@ -349,11 +349,11 @@ pub(super) fn home(app: &mut WordApp, ui: &mut Ui) {
                             ("Outside Borders", "outside"),
                             ("Inside Borders", "inside"),
                         ] {
-                            mi(ui, app, l, "para.borders", json!({"kind": k}));
+                            mi_icon(ui, app, &format!("mi.border.{k}"), l, "para.borders", json!({"kind": k}));
                         }
                         ui.separator();
-                        mi(ui, app, "Horizontal Line", "insert.horizontalLine", json!({}));
-                        mi(ui, app, "Borders and Shading…", "para.borders", json!({}));
+                        mi_icon(ui, app, "mi.hline", "Horizontal Line", "insert.horizontalLine", json!({}));
+                        mi_icon(ui, app, "mi.shading", "Borders and Shading…", "para.borders", json!({}));
                     },
                 );
             });
@@ -363,25 +363,25 @@ pub(super) fn home(app: &mut WordApp, ui: &mut Ui) {
     // whole document with Ctrl+A first (the commands take `scope: "all"` for that as well).
     group(ui, "Paragraph Tools", None, app, |ui, app| {
         menu_button(ui, app, crate::widgets::MenuButtonOptions::new("pilcrow", Some("Paragraph\nTools"), "Paragraph Tools", true, ""), |ui, app| {
-            mi(ui, app, "Split Lines into Paragraphs", "para.convertBreaks", json!({}));
-            mi(ui, app, "Add Blank Paragraphs Between", "para.blankBetween", json!({}));
-            mi(ui, app, "Separate Paragraphs", "para.separateParagraphs", json!({}));
+            mi_icon(ui, app, "mi.pt.split", "Split Lines into Paragraphs", "para.convertBreaks", json!({}));
+            mi_icon(ui, app, "mi.pt.blankBetween", "Add Blank Paragraphs Between", "para.blankBetween", json!({}));
+            mi_icon(ui, app, "mi.pt.separate", "Separate Paragraphs", "para.separateParagraphs", json!({}));
             ui.separator();
-            mi(ui, app, "Delete Blank Paragraphs", "para.removeBlank", json!({}));
-            mi(ui, app, "Remove Leading Spaces", "para.trimLeadingSpaces", json!({}));
-            mi(ui, app, "Remove Extra Spaces", "para.removeExtraSpaces", json!({}));
+            mi_icon(ui, app, "mi.pt.removeBlank", "Delete Blank Paragraphs", "para.removeBlank", json!({}));
+            mi_icon(ui, app, "mi.pt.trimLeading", "Remove Leading Spaces", "para.trimLeadingSpaces", json!({}));
+            mi_icon(ui, app, "mi.pt.extraSpaces", "Remove Extra Spaces", "para.removeExtraSpaces", json!({}));
             ui.separator();
-            mi(ui, app, "Indent Leading Spaces", "para.spacesToIndent", json!({}));
-            mi(ui, app, "Indents to Leading Spaces", "para.indentToSpaces", json!({}));
-            mi(ui, app, "Join Lines", "para.removeLineBreaks", json!({}));
+            mi_icon(ui, app, "mi.pt.spacesToIndent", "Indent Leading Spaces", "para.spacesToIndent", json!({}));
+            mi_icon(ui, app, "mi.pt.indentToSpaces", "Indents to Leading Spaces", "para.indentToSpaces", json!({}));
+            mi_icon(ui, app, "mi.pt.join", "Join Lines", "para.removeLineBreaks", json!({}));
             ui.separator();
             // The whole document, not just the selection.
-            for (l, id) in [
-                ("Delete Blank Paragraphs in the Whole Document", "para.removeBlank"),
-                ("Remove Leading Spaces in the Whole Document", "para.trimLeadingSpaces"),
-                ("Remove Extra Spaces in the Whole Document", "para.removeExtraSpaces"),
+            for (icon, l, id) in [
+                ("mi.pt.removeBlank.all", "Delete Blank Paragraphs in the Whole Document", "para.removeBlank"),
+                ("mi.pt.trimLeading.all", "Remove Leading Spaces in the Whole Document", "para.trimLeadingSpaces"),
+                ("mi.pt.extraSpaces.all", "Remove Extra Spaces in the Whole Document", "para.removeExtraSpaces"),
             ] {
-                mi(ui, app, l, id, json!({"scope": "all"}));
+                mi_icon(ui, app, icon, l, id, json!({"scope": "all"}));
             }
         });
     });
@@ -392,18 +392,18 @@ pub(super) fn home(app: &mut WordApp, ui: &mut Ui) {
         stack(ui, |ui| {
             menu_button(ui, app, crate::widgets::MenuButtonOptions::new("find", Some("Find"), "Find", false, "edit.find"), |ui, app| {
                 // As in Word: Find searches in the Navigation pane; Advanced Find is the dialog (#712).
-                mi(ui, app, "Find", "edit.find", json!({}));
-                mi(ui, app, "Advanced Find…", "edit.advancedFind", json!({}));
-                mi(ui, app, "Go To…", "ui.dialog", json!({"name": "goto"}));
+                mi_icon(ui, app, "mi.find", "Find", "edit.find", json!({}));
+                mi_icon(ui, app, "mi.find.advanced", "Advanced Find…", "edit.advancedFind", json!({}));
+                mi_icon(ui, app, "mi.goto", "Go To…", "ui.dialog", json!({"name": "goto"}));
             });
             small(ui, app, "replace", Some("Replace"), "Replace", crate::widgets::ButtonAction::new("ui.dialog", json!({"name": "replace"}), false));
             menu_button(ui, app, crate::widgets::MenuButtonOptions::new("select", Some("Select"), "Select", false, "select.all"), |ui, app| {
-                mi(ui, app, "Select All", "select.all", json!({}));
-                mi(ui, app, "Select Paragraph", "select.paragraph", json!({}));
-                mi(ui, app, "Select Sentence", "select.sentence", json!({}));
+                mi_icon(ui, app, "mi.select.all", "Select All", "select.all", json!({}));
+                mi_icon(ui, app, "mi.select.paragraph", "Select Paragraph", "select.paragraph", json!({}));
+                mi_icon(ui, app, "mi.select.sentence", "Select Sentence", "select.sentence", json!({}));
                 ui.separator();
                 // A box dragged on the page selects the pictures and shapes inside it.
-                mi(ui, app, "Select Objects", "ui.selectObjects", json!({}));
+                mi_icon(ui, app, "mi.select.objects", "Select Objects", "ui.selectObjects", json!({}));
             });
         });
     });

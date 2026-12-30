@@ -4,6 +4,8 @@
 
 use egui::{Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, pos2, vec2};
 
+mod menu_rows;
+
 struct Pen<'a> {
     p: &'a Painter,
     r: Rect,
@@ -83,6 +85,7 @@ pub fn paint(p: &Painter, r: Rect, name: &str, c: Color32, accent: Color32) {
         || paint_draw_to_review(&pen, name)
         || paint_view_and_tables(&pen, name)
         || paint_file_and_tools(&pen, name)
+        || menu_rows::paint(&pen, name)
     {
         return;
     }
@@ -1806,6 +1809,37 @@ mod tests {
         let found = output.shapes.iter().any(|shape| matches!(&shape.shape, Shape::Rect(rect) if rect.fill == yellow));
         output.drop_without_applying_deltas();
         found
+    }
+
+    /// The drop-down rows' icons (`mi.…`): each name the menus use is drawn by the set, not by
+    /// the fallback tile with a letter, and no two rows of a menu get the same picture (the nine
+    /// shadow directions differ, as do the three "in the Whole Document" rows).
+    #[test]
+    fn every_menu_row_icon_is_drawn_and_its_own() {
+        let ctx = egui::Context::default();
+        let mut drawn: Vec<(String, &str)> = Vec::new();
+        for name in menu_rows::NAMES {
+            let mut own = false;
+            let output = ctx.run_ui(egui::RawInput::default(), |ui| {
+                let r = Rect::from_min_size(Pos2::ZERO, egui::vec2(16.0, 16.0));
+                let pen = Pen { p: ui.painter(), r, c: Color32::BLACK, a: Color32::RED, w: 1.25 };
+                own = menu_rows::paint(&pen, name);
+            });
+            assert!(own, "{name} is not drawn");
+            let shapes = format!("{:?}", output.shapes.iter().map(|s| &s.shape).collect::<Vec<_>>());
+            assert!(!output.shapes.is_empty(), "{name} draws nothing");
+            output.drop_without_applying_deltas();
+            if let Some((_, same)) = drawn.iter().find(|(s, _)| *s == shapes) {
+                panic!("{name} and {same} are the same picture");
+            }
+            drawn.push((shapes, name));
+        }
+        let output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            let pen =
+                Pen { p: ui.painter(), r: Rect::from_min_size(Pos2::ZERO, egui::vec2(16.0, 16.0)), c: Color32::BLACK, a: Color32::RED, w: 1.25 };
+            assert!(!menu_rows::paint(&pen, "mi.noSuchRow") && !menu_rows::paint(&pen, "paste"));
+        });
+        output.drop_without_applying_deltas();
     }
 
     /// #4087: No Color uses the pen-only icon, not the ordinary icon's yellow fallback bar.

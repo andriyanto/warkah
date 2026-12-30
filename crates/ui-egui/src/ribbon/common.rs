@@ -149,8 +149,25 @@ pub(crate) fn mi(ui: &mut Ui, app: &mut WordApp, label: &str, id: &str, params: 
     mi_text(ui, app, tl!(label), id, params);
 }
 
+/// A drawn icon as the first piece of a menu row that egui lays out (a submenu's button): the
+/// 16-point icon and the gap [`crate::widgets::icon_menu_item`] leaves before the label, so the
+/// labels of both kinds of row line up.
+pub(crate) fn icon_atom<'a>(icon: &'a str) -> egui::Atom<'a> {
+    egui::Atom::paint(vec2(18.0, 16.0), move |ui, args| {
+        let t = crate::theme::Tokens::get(ui.ctx());
+        let (line, accent) = if ui.is_enabled() { (t.icon, t.accent) } else { (t.text_disabled, t.text_disabled) };
+        let r = egui::Rect::from_min_size(egui::pos2(args.rect.min.x, args.rect.center().y - 8.0), vec2(16.0, 16.0));
+        crate::icons::paint(ui.painter(), r, icon, line, accent);
+    })
+}
+
+/// A submenu's row with a drawn icon before its label.
+pub(crate) fn submenu_icon(ui: &mut Ui, icon: &str, label: &str, add: impl FnOnce(&mut Ui)) {
+    ui.menu_button((icon_atom(icon), tl!(label)), add);
+}
+
 /// [`mi`] with a drawn icon before the label.
-pub(super) fn mi_icon(ui: &mut Ui, app: &mut WordApp, icon: &str, label: &str, id: &str, params: Value) {
+pub(crate) fn mi_icon(ui: &mut Ui, app: &mut WordApp, icon: &str, label: &str, id: &str, params: Value) {
     let sc = crate::widgets::shortcut_text(app, id);
     let enabled = crate::widgets::enabled(app, id);
     let resp = ui.add_enabled_ui(enabled, |ui| crate::widgets::icon_menu_item(ui, icon, tl!(label), &sc, 200.0)).inner;

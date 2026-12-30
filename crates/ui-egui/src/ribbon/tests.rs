@@ -1977,3 +1977,98 @@ fn the_theme_editor_is_in_indonesian() {
     h.state_mut().run("ui.language", json!({"value": "en"})).unwrap();
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The Home tab's drop-downs have an icon before each row (the owner's design): Paste, Text
+/// Effects and its Shadow submenu, Borders, Paragraph Tools, Find and Select. Every row keeps
+/// its name and its command. Pictures of the open menus are kept with `WARKAH_MENU_SHOTS`.
+#[test]
+fn the_home_drop_downs_have_an_icon_on_every_row() {
+    use egui_kittest::kittest::Queryable;
+    let a = WordApp::new(Session::new(warkah_doc::Document::from_text("one two. three")), crate::Services::default());
+    let mut h = egui_kittest::Harness::builder().with_size(vec2(1500.0, 760.0)).build_ui_state(
+        |ui, app: &mut WordApp| {
+            let ctx = ui.ctx().clone();
+            app.logic(&ctx);
+            app.ui(ui);
+        },
+        a,
+    );
+    h.state_mut().run("ui.theme", json!({"value": "light"})).unwrap();
+    h.state_mut().run("ui.tab", json!({"tab": "Home"})).unwrap();
+    h.run_steps(3);
+    let shots = std::env::var("WARKAH_MENU_SHOTS").ok();
+    let menus: [(&str, &[&str]); 6] = [
+        ("Paste (⌘V)", &["Paste", "Keep Text Only", "Merge Formatting", "Paste Special…"]),
+        (
+            "Text Effects and Typography",
+            &["Text Fill", "Text Outline", "Shadow", "Glow", "Reflection", "Outline", "Small Caps", "All Caps", "Double Strikethrough"],
+        ),
+        (
+            "Borders options",
+            &[
+                "Bottom Border",
+                "Top Border",
+                "Left Border",
+                "Right Border",
+                "No Border",
+                "All Borders",
+                "Outside Borders",
+                "Inside Borders",
+                "Horizontal Line",
+                "Borders and Shading…",
+            ],
+        ),
+        ("Paragraph Tools", &["Split Lines into Paragraphs", "Join Lines", "Remove Extra Spaces in the Whole Document"]),
+        ("Find", &["Find", "Advanced Find…", "Go To…"]),
+        ("Select", &["Select All", "Select Paragraph", "Select Sentence", "Select Objects"]),
+    ];
+    for (i, (button, rows)) in menus.iter().enumerate() {
+        let Some(opener) = h.query_all_by_label(button).next() else {
+            let all: Vec<String> = h
+                .query_all_by_label_contains(button.split(' ').next().unwrap_or_default())
+                .map(|n| format!("{n:?}").chars().take(150).collect())
+                .collect();
+            panic!("no {button}: {all:#?}");
+        };
+        opener.click();
+        h.run_steps(3);
+        for row in *rows {
+            assert!(h.query_all_by_label_contains(row).next().is_some(), "{button}: {row}");
+        }
+        if *button == "Text Effects and Typography" {
+            // The submenu's row is above the command of the same name; it opens on a click
+            // once the pointer is on it.
+            let row = |h: &egui_kittest::Harness<'_, WordApp>| {
+                h.query_all_by_label("Shadow").min_by(|a, b| a.rect().min.y.total_cmp(&b.rect().min.y)).map(|n| n.rect().min.y)
+            };
+            let top = row(&h).unwrap();
+            let pick = |h: &egui_kittest::Harness<'_, WordApp>, click: bool| {
+                let node = h.query_all_by_label("Shadow").find(|n| n.rect().min.y == top).unwrap();
+                if click { node.click() } else { node.hover() }
+            };
+            pick(&h, false);
+            h.run();
+            pick(&h, true);
+            h.run();
+            if let Some(dir) = &shots {
+                h.render().unwrap().save(std::path::Path::new(dir).join("submenu.png")).unwrap();
+            }
+            for row in ["No Shadow", "Offset: Bottom Right", "Offset: Center", "Offset: Top Left"] {
+                assert!(h.query_all_by_label_contains(row).next().is_some(), "Shadow: {row}");
+            }
+        }
+        if let Some(dir) = &shots {
+            h.render().unwrap().save(std::path::Path::new(dir).join(format!("menu-{i}.png"))).unwrap();
+        }
+        h.key_press(egui::Key::Escape);
+        h.run_steps(3);
+        h.key_press(egui::Key::Escape);
+        h.run_steps(3);
+    }
+    // A row still runs its command: Select All selects the text.
+    h.get_by_label("Select").click();
+    h.run_steps(3);
+    h.get_by_label("Select All").click();
+    h.run_steps(3);
+    assert!(!h.state().session.sel.is_collapsed(), "Select All ran");
+}
