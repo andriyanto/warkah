@@ -86,6 +86,13 @@ fn icon_text_button_with(ui: &mut Ui, icon: &str, text: &str, font: egui::FontId
 
 /// A drop-down menu item with `icon` before `text`, at least `min_w` wide.
 pub fn icon_menu_item(ui: &mut Ui, icon: &str, text: &str, shortcut: &str, min_w: f32) -> Response {
+    icon_menu_item_on(ui, icon, text, shortcut, min_w, None)
+}
+
+/// [`icon_menu_item`] for a row that is one of a choice or a switch: `on` says whether it is the
+/// one in force, shown as a tile behind its icon. (A check mark would need a column of its own,
+/// and set every label of the menu further in.)
+pub fn icon_menu_item_on(ui: &mut Ui, icon: &str, text: &str, shortcut: &str, min_w: f32, on: Option<bool>) -> Response {
     let t = Tokens::get(ui.ctx());
     let font = egui::TextStyle::Button.resolve(ui.style());
     let galley = ui.painter().layout_no_wrap(text.to_string(), font.clone(), Color32::PLACEHOLDER);
@@ -98,12 +105,21 @@ pub fn icon_menu_item(ui: &mut Ui, icon: &str, text: &str, shortcut: &str, min_w
     let room = if ui.is_sizing_pass() { 0.0 } else { ui.available_width() };
     let w = (pad.x + icon_w + 6.0 + galley.size().x + sc_w + pad.x).max(min_w).max(room);
     let (r, resp) = ui.allocate_exact_size(vec2(w, galley.size().y.max(icon_w) + 2.0 * pad.y), Sense::click());
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), text));
+    resp.widget_info(|| match on {
+        Some(on) => egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), on, text),
+        None => egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), text),
+    });
     let st = drawn_state(ui, &resp, false);
     ui.painter().rect_filled(r, ui.visuals().widgets.inactive.corner_radius, st.fill);
     let (line, accent) = if ui.is_enabled() { (t.icon, t.accent) } else { (t.text_disabled, t.text_disabled) };
     let text_c = if ui.is_enabled() { st.text } else { t.text_disabled };
-    icons::paint(ui.painter(), Rect::from_center_size(pos2(r.min.x + pad.x + icon_w / 2.0, r.center().y), vec2(icon_w, icon_w)), icon, line, accent);
+    let icon_r = Rect::from_center_size(pos2(r.min.x + pad.x + icon_w / 2.0, r.center().y), vec2(icon_w, icon_w));
+    if on == Some(true) {
+        let tile = icon_r.expand(2.5);
+        ui.painter().rect_filled(tile, 4.0, t.selection);
+        ui.painter().rect_stroke(tile, 4.0, egui::Stroke::new(1.0, accent), egui::StrokeKind::Inside);
+    }
+    icons::paint(ui.painter(), icon_r, icon, line, accent);
     ui.painter().galley(pos2(r.min.x + pad.x + icon_w + 6.0, r.center().y - galley.size().y / 2.0), galley, text_c);
     if let Some(g) = sc {
         ui.painter().galley(pos2(r.max.x - pad.x - g.size().x, r.center().y - g.size().y / 2.0), g, t.text_disabled);

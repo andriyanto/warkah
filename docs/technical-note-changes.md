@@ -3365,3 +3365,35 @@ The open menus were looked at in pictures from that test.
 
 Not in this change: the Bullets library of the same design, which is its own change; the
 Glow and Reflection submenus' rows and the Table tab's Borders menu have no icons.
+
+## 162. Icons on the rows of the Insert tab's drop-downs, and the Shapes gallery's headings (30 December 2026)
+
+The owner's design, approved before this was written, continuing §161 on the Insert tab.
+
+- **The icons** (`crates/ui-egui/src/icons/menu_rows/insert.rs`, 26 more `mi.…` names): Table's
+  four rows and the three of its Quick Tables submenu, Header's and Footer's five each, Page
+  Number's five and Drop Cap's four. A header or footer row is a small page whose tinted band
+  says where it is and whose band's content says which one the row makes; a page number row
+  shows `#` where the number goes; a drop cap row shows the letter where the choice puts it.
+  The Header & Footer tab shows the same group, so it has them too.
+- **The row in force** (`icon_menu_item_on`, `mi_icon_check`): Draw Table while it is on, and
+  the paragraph's drop cap position, are marked by a tile behind the row's icon instead of a
+  check mark before the label. A check mark needs a column of its own, which set "Draw Table"
+  further in than the rows around it. The row still reports itself as toggled to assistive
+  technology.
+- **The Shapes gallery's headings** (`gallery_heading`): each group's name in the semibold face
+  and the text colour (it was small and dim), with a rule from the name to the gallery's right
+  edge. The heading is half a point larger than before, so the gallery is about five points
+  taller over its seven groups. A menu's rows are as wide as the menu, a label's too, so the
+  rule starts where the text ends, measured, not at the label's right edge.
+
+The gallery's width needed nothing: §161's change to a menu's sizing pass already made the
+Shapes menu as wide as its eight tiles (the owner's picture of a wide menu was of a build before
+it). The test below now holds it there.
+
+Tests: `every_menu_row_icon_is_drawn_and_its_own` draws the new names too, and
+`the_insert_drop_downs_have_an_icon_on_every_row` opens the six menus on the whole window:
+their rows and headings, the Shapes menu's width, None as the drop cap row in force, then
+Dropped after a click on it. The open menus were looked at in pictures from that test.
+
+Not in this change: the symbol galleries of the Canvas tabs keep their small headings.

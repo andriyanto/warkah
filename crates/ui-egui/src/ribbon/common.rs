@@ -177,6 +177,37 @@ pub(crate) fn mi_icon(ui: &mut Ui, app: &mut WordApp, icon: &str, label: &str, i
     }
 }
 
+/// [`mi_icon`] for a row that is one of a choice or a switch: its icon stands on a tile while
+/// `checked`.
+pub(crate) fn mi_icon_check(ui: &mut Ui, app: &mut WordApp, icon: &str, label: &str, checked: bool, id: &str, params: Value) {
+    let sc = crate::widgets::shortcut_text(app, id);
+    let enabled = crate::widgets::enabled(app, id);
+    let resp = ui.add_enabled_ui(enabled, |ui| crate::widgets::icon_menu_item_on(ui, icon, tl!(label), &sc, 200.0, Some(checked))).inner;
+    if resp.clicked() {
+        crate::widgets::run_from_ribbon(app, id, params);
+        ui.close();
+    }
+}
+
+/// The heading of a group in a gallery of tiles (shapes, canvas tools): the group's name, and a
+/// rule from it to the gallery's right edge, `width` points from the heading's left.
+pub(crate) fn gallery_heading(ui: &mut Ui, text: &str, width: f32) {
+    let t = crate::theme::Tokens::get(ui.ctx());
+    let left = ui.cursor().min.x;
+    // The semibold face where the interface's fonts are installed; a context without them (a
+    // widget drawn alone) has no such family, and asking it for one would panic.
+    let semibold = crate::theme::semibold(11.5);
+    let installed = ui.fonts(|f| f.definitions().families.get(&semibold.family).is_some_and(|faces| !faces.is_empty()));
+    let font = if installed { semibold } else { egui::FontId::proportional(11.5) };
+    // A menu's rows are as wide as the menu, the label's too: the rule starts where its text ends.
+    let text_w = ui.painter().layout_no_wrap(text.to_string(), font.clone(), t.text).size().x;
+    let r = ui.label(egui::RichText::new(text).font(font).color(t.text)).rect;
+    let from = left + text_w + 8.0;
+    if left + width > from + 8.0 {
+        ui.painter().hline(from..=left + width, r.center().y.round() + 0.5, egui::Stroke::new(1.0, t.border_strong));
+    }
+}
+
 /// A menu item whose text is already in the interface language.
 pub(super) fn mi_text(ui: &mut Ui, app: &mut WordApp, text: &str, id: &str, params: Value) {
     let sc = crate::widgets::shortcut_text(app, id);

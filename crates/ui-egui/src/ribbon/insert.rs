@@ -1,5 +1,4 @@
-use super::common::{mi, mi_icon, stack};
-use super::language::mi_check;
+use super::common::{gallery_heading, mi, mi_icon, mi_icon_check, stack, submenu_icon};
 use super::{Ui, WordApp, big, group, json, menu_button, small};
 
 /// Shapes per row of the shape gallery.
@@ -119,12 +118,14 @@ pub(super) fn shape_gallery_for(ui: &mut Ui, app: &mut WordApp, usage: GalleryUs
         // As tall as its shapes need, up to the room there is: no shorter with shapes scrolled away.
         egui::ScrollArea::vertical().max_height(room).min_scrolled_height(room).show(ui, |ui| {
             ui.spacing_mut().item_spacing = vec2(2.0, 2.0);
+            // The gallery's width: its tiles and the gaps between them.
+            let width = SHAPE_TILES_PER_ROW as f32 * 34.0 + (SHAPE_TILES_PER_ROW as f32 - 1.0) * 2.0;
             for group in ShapeGroup::ALL {
                 // A shape isn't made a line: lines have ends, not a frame.
                 if usage == GalleryUse::Change && group == ShapeGroup::Lines {
                     continue;
                 }
-                ui.label(egui::RichText::new(crate::tl!(group.label())).small().color(t.text_dim));
+                gallery_heading(ui, crate::tl!(group.label()), width);
                 let shapes: Vec<_> = LIBRARY.iter().filter(|s| s.group == group).collect();
                 for row in shapes.chunks(SHAPE_TILES_PER_ROW) {
                     ui.horizontal(|ui| {
@@ -172,15 +173,15 @@ pub(super) fn insert(app: &mut WordApp, ui: &mut Ui) {
         menu_button(ui, app, crate::widgets::MenuButtonOptions::new("table", Some("Table"), "Add a Table", true, "insert.table"), |ui, app| {
             crate::dialogs::table_grid_picker(ui, app);
             ui.separator();
-            mi(ui, app, "Insert Table…", "ui.dialog", json!({"name": "insertTable"}));
+            mi_icon(ui, app, "mi.table.insert", "Insert Table…", "ui.dialog", json!({"name": "insertTable"}));
             let drawing = app.canvas.table_tool == Some(crate::table_pen::TableTool::Draw);
-            mi_check(ui, app, "Draw Table", drawing, "table.draw", json!({}));
-            mi(ui, app, "Convert Text to Table…", "table.fromText", json!({}));
-            ui.menu_button(tl!("Quick Tables"), |ui| {
+            mi_icon_check(ui, app, "mi.table.draw", "Draw Table", drawing, "table.draw", json!({}));
+            mi_icon(ui, app, "mi.table.convert", "Convert Text to Table…", "table.fromText", json!({}));
+            submenu_icon(ui, "mi.table.quick", "Quick Tables", |ui| {
                 crate::rtl::root(ui, |ui| {
-                    mi(ui, app, "Tabular List", "table.quick", json!({"kind": "tabular"}));
-                    mi(ui, app, "Matrix", "table.quick", json!({"kind": "matrix"}));
-                    mi(ui, app, "Calendar", "table.quick", json!({"kind": "calendar"}));
+                    mi_icon(ui, app, "mi.table.tabular", "Tabular List", "table.quick", json!({"kind": "tabular"}));
+                    mi_icon(ui, app, "mi.table.matrix", "Matrix", "table.quick", json!({"kind": "matrix"}));
+                    mi_icon(ui, app, "mi.table.calendar", "Calendar", "table.quick", json!({"kind": "calendar"}));
                 })
             });
         });
@@ -313,10 +314,10 @@ pub(super) fn drop_cap_payload(position: &str) -> serde_json::Value {
 fn drop_cap_items(ui: &mut Ui, app: &mut WordApp) {
     let state = warkah_engine::cmd::insert::drop_cap_state(&app.session);
     for (label, v) in [("None", "none"), ("Dropped", "dropped"), ("In margin", "margin")] {
-        mi_check(ui, app, label, state.position == v, "insert.dropCap", drop_cap_payload(v));
+        mi_icon_check(ui, app, &format!("mi.dropCap.{v}"), label, state.position == v, "insert.dropCap", drop_cap_payload(v));
     }
     ui.separator();
-    mi(ui, app, "Drop Cap Options…", "ui.dialog", json!({"name": "dropCap"}));
+    mi_icon(ui, app, "mi.dropCap.options", "Drop Cap Options…", "ui.dialog", json!({"name": "dropCap"}));
 }
 
 /// The Header & Footer group (Insert, and the Header & Footer tab while one is edited): Header,
@@ -324,31 +325,31 @@ fn drop_cap_items(ui: &mut Ui, app: &mut WordApp) {
 pub(super) fn header_footer_group(app: &mut WordApp, ui: &mut Ui) {
     group(ui, "Header & Footer", None, app, |ui, app| {
         menu_button(ui, app, crate::widgets::MenuButtonOptions::new("header", Some("Header"), "Header", true, "insert.header"), |ui, app| {
-            mi(ui, app, "Blank", "insert.header", json!({"preset": "blank"}));
-            mi(ui, app, "Blank (Three Columns)", "insert.header", json!({"preset": "blankThree"}));
-            mi(ui, app, "Document Title", "insert.header", json!({"preset": "title"}));
+            mi_icon(ui, app, "mi.header.blank", "Blank", "insert.header", json!({"preset": "blank"}));
+            mi_icon(ui, app, "mi.header.blankThree", "Blank (Three Columns)", "insert.header", json!({"preset": "blankThree"}));
+            mi_icon(ui, app, "mi.header.title", "Document Title", "insert.header", json!({"preset": "title"}));
             ui.separator();
-            mi(ui, app, "Edit Header", "insert.editHeader", json!({}));
-            mi(ui, app, "Remove Header", "insert.removeHeader", json!({}));
+            mi_icon(ui, app, "mi.header.edit", "Edit Header", "insert.editHeader", json!({}));
+            mi_icon(ui, app, "mi.header.remove", "Remove Header", "insert.removeHeader", json!({}));
         });
         menu_button(ui, app, crate::widgets::MenuButtonOptions::new("footer", Some("Footer"), "Footer", true, "insert.footer"), |ui, app| {
-            mi(ui, app, "Blank", "insert.footer", json!({"preset": "blank"}));
-            mi(ui, app, "Blank (Three Columns)", "insert.footer", json!({"preset": "blankThree"}));
-            mi(ui, app, "Page Number", "insert.footer", json!({"preset": "pageNumber"}));
+            mi_icon(ui, app, "mi.footer.blank", "Blank", "insert.footer", json!({"preset": "blank"}));
+            mi_icon(ui, app, "mi.footer.blankThree", "Blank (Three Columns)", "insert.footer", json!({"preset": "blankThree"}));
+            mi_icon(ui, app, "mi.footer.pageNumber", "Page Number", "insert.footer", json!({"preset": "pageNumber"}));
             ui.separator();
-            mi(ui, app, "Edit Footer", "insert.editFooter", json!({}));
-            mi(ui, app, "Remove Footer", "insert.removeFooter", json!({}));
+            mi_icon(ui, app, "mi.footer.edit", "Edit Footer", "insert.editFooter", json!({}));
+            mi_icon(ui, app, "mi.footer.remove", "Remove Footer", "insert.removeFooter", json!({}));
         });
         menu_button(
             ui,
             app,
             crate::widgets::MenuButtonOptions::new("pageNumber", Some("Page\nNumber"), "Page Number", true, "insert.pageNumber"),
             |ui, app| {
-                mi(ui, app, "Top of Page", "insert.pageNumber", json!({"position": "top", "align": "right"}));
-                mi(ui, app, "Bottom of Page", "insert.pageNumber", json!({"position": "bottom", "align": "center"}));
-                mi(ui, app, "Page X of Y", "insert.pageNumber", json!({"position": "bottom", "format": "x of y"}));
-                mi(ui, app, "Current Position", "insert.pageNumber", json!({"position": "current"}));
-                mi(ui, app, "Format Page Numbers…", "ui.dialog", json!({"name": "pageNumbers"}));
+                mi_icon(ui, app, "mi.pageNumber.top", "Top of Page", "insert.pageNumber", json!({"position": "top", "align": "right"}));
+                mi_icon(ui, app, "mi.pageNumber.bottom", "Bottom of Page", "insert.pageNumber", json!({"position": "bottom", "align": "center"}));
+                mi_icon(ui, app, "mi.pageNumber.xOfY", "Page X of Y", "insert.pageNumber", json!({"position": "bottom", "format": "x of y"}));
+                mi_icon(ui, app, "mi.pageNumber.current", "Current Position", "insert.pageNumber", json!({"position": "current"}));
+                mi_icon(ui, app, "mi.pageNumber.format", "Format Page Numbers…", "ui.dialog", json!({"name": "pageNumbers"}));
             },
         );
     });
