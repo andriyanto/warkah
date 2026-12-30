@@ -1312,3 +1312,61 @@ fn the_autosave_option_names_the_app_as_the_catalogues_do() {
     let de = Lang::from_code("de").unwrap();
     assert!(has(de, key), "the German catalogue translates it");
 }
+
+/// Indonesian (`id`): a system set to Indonesian gets it, the setting is kept, the document is
+/// not changed by it, and Warkah's own wording is in its catalogue (the Font dialog, the Theme
+/// Editor, Notulen Offline), with every placeholder a translation's English has.
+#[test]
+fn indonesian_locales_and_saved_preference_work_without_changing_the_document() {
+    needs_catalogs!();
+    let id = lang("id");
+    for tag in ["id", "id-ID", "ID_id.UTF-8", "id_ID.UTF-8", "id-Latn-ID"] {
+        assert_eq!(lang_from_tag(tag), Some(id), "{tag}");
+    }
+    assert_eq!(first_supported([UNSUPPORTED, "id-ID", "en-US"]), Some(id));
+    assert_eq!(normalize_pref("ID"), Some("id"));
+    let mut app = crate::WordApp::new(warkah_engine::Session::new(warkah_engine::sample::sample_document()), Default::default());
+    let before = serde_json::to_value(&app.session.doc).unwrap();
+    let result = app.run("ui.language", serde_json::json!({"value": "ID"})).unwrap();
+    assert_eq!(result["effective"], "id");
+    assert_eq!(app.ui.language, "id");
+    assert!(result["available"].as_array().unwrap().iter().any(|l| l["code"] == "id" && l["name"] == "Bahasa Indonesia"));
+    assert_eq!(serde_json::to_value(&app.session.doc).unwrap(), before);
+    let saved = serde_json::to_string(&app.ui).unwrap();
+    let restored: crate::UiState = serde_json::from_str(&saved).unwrap();
+    assert_eq!(Lang::from_pref(&restored.language), id);
+    app.run("ui.language", serde_json::json!({"value": "auto"})).unwrap();
+    assert_eq!(app.ui.language, AUTO);
+    assert_eq!(id.name(), "Bahasa Indonesia");
+    for (english, indonesian) in [
+        ("Theme Editor", "Editor Tema"),
+        ("Customize Theme…", "Kustomisasi Tema…"),
+        ("Readability check", "Pemeriksaan keterbacaan"),
+        ("Set As Default Font", "Jadikan Font Bawaan"),
+        ("Notulen Offline is ready", "Notulen Offline siap"),
+        ("select a shape first", "pilih bentuk dulu"),
+    ] {
+        assert_eq!(tr(id, english), indonesian);
+    }
+    // Every colour of the Theme Editor has its label and hint.
+    for g in crate::theme_edit::GROUPS.iter() {
+        for s in [g.title, g.hint].into_iter().chain(g.entries.iter().flat_map(|e| [e.label, e.hint])) {
+            assert!(has(id, s), "not in the Indonesian catalogue: {s}");
+        }
+    }
+    // No row of the catalogue is skipped as broken (a placeholder missing, a stray column).
+    let problems: Vec<String> = I18N.check_all().into_iter().filter(|p| p.starts_with("id")).collect();
+    assert!(problems.is_empty(), "{problems:#?}");
+}
+
+/// The interface faces Warkah brings have every letter the Indonesian catalogue uses.
+#[test]
+fn bundled_interface_fonts_cover_the_indonesian_catalogue() {
+    needs_catalogs!();
+    let db = warkah_fonts::FontDb::with_font_dirs(Vec::new());
+    let face = db.face("Inter", "Regular");
+    assert_eq!(face.family, "Inter", "must use the bundled interface face");
+    let chars: std::collections::BTreeSet<char> = translations("id").concat().chars().filter(|c| !c.is_ascii() && c.is_alphabetic()).collect();
+    let lacking: Vec<char> = chars.into_iter().filter(|c| face.glyph_for(*c) == 0).collect();
+    assert!(lacking.is_empty(), "Inter lacks {lacking:?}");
+}

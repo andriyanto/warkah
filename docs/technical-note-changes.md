@@ -3259,3 +3259,31 @@ Still open in stage 6: the themes' wording is English only. Warkah offers 28 int
 languages, and Indonesian is not one of them, though a catalogue for it exists in
 warkah-support; which languages the wording is translated into, and whether Indonesian is
 offered, is the owner's choice.
+
+## 157. Indonesian is an interface language (30 December 2026)
+
+Warkah offered 28 interface languages, and Indonesian was not one of them, though a catalogue
+for it had come with the copy. It is the 29th.
+
+- `i18n::LANGUAGES` has an `id` row. A system set to Indonesian (`id`, `id-ID`,
+  `id_ID.UTF-8`) gets the Indonesian interface while the language setting follows the
+  system; File › Options › Language lists it as Bahasa Indonesia. New documents keep Warkah's
+  default language (no `editing_lang`): the Indonesian Language pack is installed apart.
+- The catalogue (`locales/id/warkah.tsv` in warkah-support) gets 975 rows: the interface
+  themes and the Theme Editor (171), and the wording Warkah added since the copy that had no
+  Indonesian (804). `warkah-support.rev` pins the commit that has them. The
+  missing-translation report (`cargo xtask i18n-report`) went from 365 strings to 21 for
+  Indonesian, and those 21 are Indonesian already (the support page) or the same in both
+  languages. The rows are AI-translated and not yet reviewed line by line by a native
+  speaker; the catalogue's 68 older rows that read as their English are left as they were.
+- Menus named inside a sentence are worded as the Indonesian interface shows them
+  ("Sisipkan › Kanvas").
+- The Theme Editor's column that says where a colour comes from (Auto, From Light, Reset) was
+  60 points wide, which cut "Otomatis" and "Atur ulang". It is now as wide as the longest of
+  its three wordings needs, between 60 and 96 points; in English it is as it was.
+
+Tests: `indonesian_locales_and_saved_preference_work_without_changing_the_document`,
+`bundled_interface_fonts_cover_the_indonesian_catalogue`, `the_theme_editor_is_in_indonesian`.
+
+Not done: the other 27 languages have none of the themes' wording, or of the rest Warkah added,
+and show it in English.

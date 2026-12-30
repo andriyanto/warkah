@@ -1931,3 +1931,49 @@ fn the_theme_editor_makes_and_changes_a_theme() {
     assert_eq!(h.state().ui.custom_theme, "Marun Dua");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The Theme Editor drawn in Indonesian (themes roadmap, stage 6): its groups, the readability
+/// check and a colour's state are worded from the catalogue. Skipped in a build without the
+/// catalogues. A picture is kept with `WARKAH_THEME_SHOTS`.
+#[test]
+fn the_theme_editor_is_in_indonesian() {
+    use crate::i18n;
+    use egui::accesskit::Role;
+    use egui_kittest::kittest::Queryable;
+    if !i18n::catalogs_embedded() {
+        return;
+    }
+    let dir = std::env::temp_dir().join(format!("warkah-theme-id-test-{}", std::process::id()));
+    let services = crate::Services { themes_dir: Some(dir.join("Themes")), ..Default::default() };
+    let a = WordApp::new(Session::new(warkah_doc::Document::from_text("Text")), services);
+    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1280.0, 800.0)).build_ui_state(
+        |ui, app: &mut WordApp| {
+            let ctx = ui.ctx().clone();
+            app.logic(&ctx);
+            app.ui(ui);
+        },
+        a,
+    );
+    h.state_mut().run("ui.language", json!({"value": "id"})).unwrap();
+    h.state_mut().run("ui.theme", json!({"value": "light"})).unwrap();
+    h.state_mut().run("ui.tab", json!({"tab": "View"})).unwrap();
+    h.run_steps(3);
+    if let Ok(shots) = std::env::var("WARKAH_THEME_SHOTS") {
+        h.render().unwrap().save(std::path::Path::new(&shots).join("view-tab-id.png")).unwrap();
+    }
+    h.state_mut().run("ui.dialog", json!({"name": "themeEditor"})).unwrap();
+    h.run_steps(4);
+    h.get_by_role_and_label(Role::Tab, "Aksen & pilihan");
+    h.get_by_role_and_label(Role::Tab, "Jendela & pita");
+    h.get_by_label("PEMERIKSAAN KETERBACAAN");
+    h.get_by_label("Semuanya terbaca");
+    h.get_by_role_and_label(Role::RadioButton, "Marun").click();
+    h.run_steps(3);
+    h.get_by_label("Teks aksen mengikuti Aksen");
+    h.get_by_role_and_label(Role::Button, "Simpan");
+    if let Ok(shots) = std::env::var("WARKAH_THEME_SHOTS") {
+        h.render().unwrap().save(std::path::Path::new(&shots).join("theme-editor-id.png")).unwrap();
+    }
+    h.state_mut().run("ui.language", json!({"value": "en"})).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+}
