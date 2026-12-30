@@ -2072,3 +2072,87 @@ fn the_home_drop_downs_have_an_icon_on_every_row() {
     h.run_steps(3);
     assert!(!h.state().session.sel.is_collapsed(), "Select All ran");
 }
+
+/// The Insert tab's drop-downs as designed: an icon before each row of Table (and Quick Tables),
+/// Header, Footer, Page Number and Drop Cap; the row in force marked on its icon; and the Shapes
+/// gallery no wider than its tiles, each group under its heading.
+#[test]
+fn the_insert_drop_downs_have_an_icon_on_every_row() {
+    use egui_kittest::kittest::{NodeT, Queryable};
+    let a = WordApp::new(Session::new(warkah_doc::Document::from_text("one two. three")), crate::Services::default());
+    let mut h = egui_kittest::Harness::builder().with_size(vec2(1500.0, 1000.0)).build_ui_state(
+        |ui, app: &mut WordApp| {
+            let ctx = ui.ctx().clone();
+            app.logic(&ctx);
+            app.ui(ui);
+        },
+        a,
+    );
+    h.state_mut().run("ui.theme", json!({"value": "light"})).unwrap();
+    h.state_mut().run("ui.tab", json!({"tab": "Insert"})).unwrap();
+    h.run_steps(3);
+    let shots = std::env::var("WARKAH_MENU_SHOTS").ok();
+    let menus: [(&[&str], &[&str]); 6] = [
+        (&["Shapes"], &["Lines", "Rectangles", "Basic Shapes", "Block Arrows", "Flowchart", "Stars", "Callouts", "New Drawing Canvas"]),
+        (&["Add a Table", "Table"], &["Insert Table…", "Draw Table", "Convert Text to Table…", "Quick Tables"]),
+        (&["Header"], &["Blank", "Blank (Three Columns)", "Document Title", "Edit Header", "Remove Header"]),
+        (&["Footer"], &["Blank", "Blank (Three Columns)", "Page Number", "Edit Footer", "Remove Footer"]),
+        (&["Page Number", "Page\nNumber"], &["Top of Page", "Bottom of Page", "Page X of Y", "Current Position", "Format Page Numbers…"]),
+        (&["Drop Cap"], &["None", "Dropped", "In margin", "Drop Cap Options…"]),
+    ];
+    let open = |h: &mut egui_kittest::Harness<'_, WordApp>, names: &[&str]| {
+        let Some(opener) = names.iter().find_map(|n| h.query_all_by_label(n).next()) else { panic!("no {names:?}") };
+        opener.click();
+        h.run_steps(4);
+    };
+    let close = |h: &mut egui_kittest::Harness<'_, WordApp>| {
+        for _ in 0..2 {
+            h.key_press(egui::Key::Escape);
+            h.run_steps(3);
+        }
+    };
+    for (i, (button, rows)) in menus.iter().enumerate() {
+        open(&mut h, button);
+        for row in *rows {
+            assert!(h.query_all_by_label(row).next().is_some(), "{button:?}: {row}");
+        }
+        match i {
+            // The menu is as wide as its eight tiles, not as wide as a menu may be.
+            0 => {
+                let row = h.get_by_label("New Drawing Canvas").rect();
+                assert!(row.width() < 330.0, "the Shapes menu is {} wide", row.width());
+            }
+            1 => {
+                h.get_by_label("Quick Tables").hover();
+                h.run();
+                h.get_by_label("Quick Tables").click();
+                h.run();
+                for row in ["Tabular List", "Matrix", "Calendar"] {
+                    assert!(h.query_all_by_label(row).next().is_some(), "Quick Tables: {row}");
+                }
+            }
+            // No drop cap yet: None is the row in force.
+            5 => {
+                let on = |h: &egui_kittest::Harness<'_, WordApp>, label: &str| {
+                    h.get_by_label(label).accesskit_node().toggled() == Some(egui::accesskit::Toggled::True)
+                };
+                assert_eq!((on(&h, "None"), on(&h, "Dropped")), (true, false));
+            }
+            _ => {}
+        }
+        if let Some(dir) = &shots {
+            h.render().unwrap().save(std::path::Path::new(dir).join(format!("insert-{i}.png"))).unwrap();
+        }
+        close(&mut h);
+    }
+    // A row still runs its command, and the menu then marks it.
+    open(&mut h, &["Drop Cap"]);
+    h.get_by_label("Dropped").click();
+    h.run_steps(3);
+    assert_eq!(warkah_engine::cmd::insert::drop_cap_state(&h.state().session).position, "dropped");
+    open(&mut h, &["Drop Cap"]);
+    assert_eq!(h.get_by_label("Dropped").accesskit_node().toggled(), Some(egui::accesskit::Toggled::True));
+    if let Some(dir) = &shots {
+        h.render().unwrap().save(std::path::Path::new(dir).join("insert-dropped.png")).unwrap();
+    }
+}
