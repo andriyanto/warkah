@@ -3397,3 +3397,18 @@ their rows and headings, the Shapes menu's width, None as the drop cap row in fo
 Dropped after a click on it. The open menus were looked at in pictures from that test.
 
 Not in this change: the symbol galleries of the Canvas tabs keep their small headings.
+
+## 163. The Canvas tab: Civil Engineering's own icon, and the symbol galleries' headings (30 December 2026)
+
+- **The icon.** Civil Engineering's Symbols button asked for the icon `support` and showed a
+  heart: `icons::paint` has two arms of that name, Help's Dukungan (a heart) and, further down,
+  the pin support under a beam, and the first arm of a name is the one that draws. The pin
+  support is now `pinSupport`. The compiler says nothing of the second arm, so
+  `the_civil_symbols_icon_is_not_the_support_heart` holds the two apart.
+- **The headings.** The groups of the two symbol galleries (Supports, Members, …; Sources,
+  Passive Components, …) are under §162's `gallery_heading`, as the Shapes gallery's are. Their
+  rule runs to the menu's right edge.
+
+Test: `the_canvas_tabs_symbol_galleries_open_under_their_own_buttons` opens both galleries on
+the whole window and finds each group's heading and first symbol; the two were looked at in
+pictures from it.
