@@ -3336,3 +3336,32 @@ the editor, where a document is open, so they did not see it.
 - A sheet that doesn't open leaves File open, with the reason in the status bar.
 
 Test: `a_problem_sheet_opens_from_the_start_screen`, which fails without the first change.
+
+## 161. Icons on the rows of the Home tab's drop-downs (30 December 2026)
+
+The owner's design, approved before this was written: a 16-point icon before each row of
+Paste, Text Effects (and its Shadow submenu), Borders, Paragraph Tools, Find and Select. The
+commands, their order and their shortcuts are as they were.
+
+- **The icons** (`crates/ui-egui/src/icons/menu_rows.rs`, names `mi.…`): 53, original, drawn
+  in code like the rest of the set, from the design's 16-unit grid. Line work is the theme's
+  icon colour and the mark that tells a row from its neighbours the accent, so they follow
+  every theme. A border row shows the lines it draws solid and the others dotted; a shadow row
+  shows the letter with its shadow towards the side it names; the three "in the Whole Document"
+  rows show a page.
+- **The rows**: `mi_icon` for a command; a submenu's row takes the icon as an `egui::Atom`
+  (`icon_atom`, `submenu_icon`), sized so both kinds of row start their label at the same
+  place. `wordart_menus::effects_menu` is shared, so the Shape Format tab's Text Effects gets
+  the Shadow, Glow and Reflection icons too.
+- **A menu's width**: `icon_menu_item` asked for all the room there was even while egui
+  measured the menu, so a menu of icon rows came out as wide as a menu may be (about 590
+  points for Paste). It now asks only for what the row needs during the sizing pass. The
+  Insert tab's Shapes and Canvas menus, which already used it, get the same.
+
+Tests: `every_menu_row_icon_is_drawn_and_its_own` (each name is drawn, and no two are the same
+picture: it found the centre shadow and Glow drawn alike), and
+`the_home_drop_downs_have_an_icon_on_every_row`, which opens each menu on the whole window.
+The open menus were looked at in pictures from that test.
+
+Not in this change: the Bullets library of the same design, which is its own change; the
+Glow and Reflection submenus' rows and the Table tab's Borders menu have no icons.

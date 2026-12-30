@@ -8,7 +8,7 @@ use warkah_doc::Rgb;
 use warkah_doc::wordart::{ART_STYLES, DRAWN_WARPS, TextFill, TextWarp, art_style};
 
 use crate::WordApp;
-use crate::ribbon::mi;
+use crate::ribbon::{mi, mi_icon, submenu_icon};
 use crate::theme::{Tokens, semibold};
 use crate::widgets::color_grid;
 
@@ -158,14 +158,14 @@ fn paint_warp(p: &egui::Painter, r: Rect, preset: &str, c: Color32) {
 
 /// Text Effects: Shadow, Glow and Reflection (and Transform, for a shape's text).
 pub fn effects_menu(ui: &mut Ui, app: &mut WordApp, theme: &[Rgb], transform: bool) {
-    ui.menu_button(crate::tl!("Shadow"), |ui| {
-        mi(ui, app, "No Shadow", "format.textEffects", json!({"shadow": null}));
+    submenu_icon(ui, "mi.fx.shadow", "Shadow", |ui| {
+        mi_icon(ui, app, "mi.shadow.none", "No Shadow", "format.textEffects", json!({"shadow": null}));
         ui.separator();
         for (id, label) in warkah_doc::effects::SHADOW_PRESETS {
-            mi(ui, app, label, "format.textEffects", json!({"shadow": id}));
+            mi_icon(ui, app, &format!("mi.shadow.{id}"), label, "format.textEffects", json!({"shadow": id}));
         }
     });
-    ui.menu_button(crate::tl!("Glow"), |ui| {
+    submenu_icon(ui, "mi.fx.glow", "Glow", |ui| {
         mi(ui, app, "No Glow", "format.textEffects", json!({"glow": null}));
         ui.separator();
         for size in [3.0, 5.0, 8.0, 11.0] {
@@ -179,7 +179,7 @@ pub fn effects_menu(ui: &mut Ui, app: &mut WordApp, theme: &[Rgb], transform: bo
             }
         });
     });
-    ui.menu_button(crate::tl!("Reflection"), |ui| {
+    submenu_icon(ui, "mi.fx.reflection", "Reflection", |ui| {
         mi(ui, app, "No Reflection", "format.textEffects", json!({"reflection": null}));
         ui.separator();
         for size in [25.0, 50.0, 90.0] {

@@ -93,7 +93,10 @@ pub fn icon_menu_item(ui: &mut Ui, icon: &str, text: &str, shortcut: &str, min_w
     let pad = ui.spacing().button_padding;
     let icon_w = 16.0;
     let sc_w = sc.as_ref().map_or(0.0, |g| g.size().x + 3.0 * pad.x);
-    let w = (pad.x + icon_w + 6.0 + galley.size().x + sc_w + pad.x).max(min_w).max(ui.available_width());
+    // As wide as the menu, once the menu knows its width: while egui measures it (the sizing
+    // pass) a row asks only for what it needs, or the menu would take all the room it may.
+    let room = if ui.is_sizing_pass() { 0.0 } else { ui.available_width() };
+    let w = (pad.x + icon_w + 6.0 + galley.size().x + sc_w + pad.x).max(min_w).max(room);
     let (r, resp) = ui.allocate_exact_size(vec2(w, galley.size().y.max(icon_w) + 2.0 * pad.y), Sense::click());
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), text));
     let st = drawn_state(ui, &resp, false);
