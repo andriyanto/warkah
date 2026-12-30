@@ -3295,3 +3295,27 @@ brings the interface themes (sections 151 to 156: Muted Teal, themes of the user
 theme file and the Theme Editor) and Indonesian as an interface language (section 157), with
 the zbus update of RUSTSEC-2026-0724. Nothing else changes in this step. The release itself is
 built and drafted in andriyanto/warkah-release.
+
+## 159. The system's caption follows the theme in use (30 December 2026)
+
+On Windows 11 the caption the system draws above a window was coloured for "light" or "dark"
+only, and always with the built-in Light theme's header (`apps/warkah/src/caption.rs`): under
+Muted Teal, a theme of the user's own or the Theme Editor's draft it stayed sage green, and it
+was recoloured only when the interface went from light to dark or back. The owner saw it with a
+theme of his own.
+
+- The colours are the palette's in use: `Tokens::caption_colors` gives the header and the
+  text drawn on it. The built-in dark theme still leaves the system's own caption; a dark
+  theme whose header was changed gets its header.
+- The caption is recoloured whenever those colours change, so it follows the Theme Editor
+  while a theme is edited, and goes back on Cancel.
+- Every window is recoloured, not only the first. A second document window kept the caption
+  it was made with (section 42), because eframe hands out only the first window. The vendored
+  eframe's `ViewportHooks` has a new call, `window_frame`, made once a frame for each
+  immediate viewport with its native window; `caption.rs` keeps what each window was last
+  given and colours those that differ.
+
+Tested here: `the_system_caption_is_the_themes_header` (the colours). The Windows code is not
+built on the Linux machine the work was done on: its logic was type-checked and linted there in
+a copy without the two winit calls, and the Windows build and tests are CI's. Not seen on
+Windows by the author; the glow renderer's call of the new hook is in no build of Warkah.

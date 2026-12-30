@@ -1,47 +1,95 @@
-//! The caption Windows draws above the window takes the theme's header colour, as the
-//! dialogs' title bars do: blue in the light theme, the system's own in the dark one. Windows 11 only;
-//! Windows 10 has no such setting and ignores the call.
+//! The caption Windows draws above a window takes the header colour of the theme in use, as the
+//! dialogs' title bars do: a built-in theme's, a theme of the user's own, or the Theme
+//! Editor's draft while it is edited. The built-in dark theme keeps the system's own caption.
+//! Windows 11 only; Windows 10 has no such setting and ignores the call.
+//!
+//! Every window is recoloured, not only the first: eframe hands out the first window each
+//! frame, and the others through [`eframe::ViewportHooks::window_frame`].
 
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::Mutex;
 
 use eframe::egui;
 use warkah_ui_egui::theme::Tokens;
 use winit::platform::windows::{Color, WindowExtWindows as _};
 
-const UNKNOWN: u8 = 0;
-const LIGHT: u8 = 1;
-const DARK: u8 = 2;
+/// A caption's background and text; `None` is the system's own.
+type Colors = Option<(egui::Color32, egui::Color32)>;
 
-/// The theme the captions were last coloured for.
-static THEME: AtomicU8 = AtomicU8::new(UNKNOWN);
+struct State {
+    /// What the theme in use asks for; unset before the first frame.
+    wanted: Option<Colors>,
+    /// What each window's caption was last given.
+    painted: Vec<(egui::ViewportId, Colors)>,
+}
 
-/// Recolours the first window's caption when the theme changed. A second document window that is
-/// already open keeps the caption it was made with: eframe hands out only the first window.
-pub fn follow_theme(ctx: &egui::Context, frame: &eframe::Frame) {
-    let now = if Tokens::get(ctx).dark { DARK } else { LIGHT };
-    let Some(window) = frame.winit_window() else { return };
-    if THEME.swap(now, Ordering::Relaxed) != now {
-        paint(window, now);
+static STATE: Mutex<State> = Mutex::new(State { wanted: None, painted: Vec::new() });
+
+/// Whether `viewport`'s caption has to be coloured, and with what: when the theme's colours are
+/// known and are not what the window was last given. Notes them as given.
+fn due(viewport: egui::ViewportId, wanted: Option<Colors>) -> Option<Colors> {
+    let mut state = STATE.lock().ok()?;
+    if let Some(wanted) = wanted {
+        state.wanted = Some(wanted);
+    }
+    let wanted = state.wanted?;
+    match state.painted.iter_mut().find(|(id, _)| *id == viewport) {
+        Some((_, given)) if *given == wanted => None,
+        Some((_, given)) => {
+            *given = wanted;
+            Some(wanted)
+        }
+        None => {
+            state.painted.push((viewport, wanted));
+            Some(wanted)
+        }
     }
 }
 
-/// Colours the caption of every window made after the first frame (more document windows).
+/// Recolours the first window's caption when the theme's header changed, and notes the colours
+/// for the other windows.
+pub fn follow_theme(ctx: &egui::Context, frame: &eframe::Frame) {
+    let wanted = Tokens::get(ctx).caption_colors();
+    let Some(window) = frame.winit_window() else { return };
+    if let Some(colors) = due(egui::ViewportId::ROOT, Some(wanted)) {
+        paint(window, colors);
+    }
+}
+
+/// Colours the caption of every other window: when it is made, and again when the theme's
+/// header changed while it is open.
 pub struct NewWindows;
 
 impl eframe::ViewportHooks for NewWindows {
-    fn window_created(&self, _viewport: egui::ViewportId, window: &winit::window::Window) {
-        paint(window, THEME.load(Ordering::Relaxed));
+    fn window_created(&self, viewport: egui::ViewportId, window: &winit::window::Window) {
+        if viewport == egui::ViewportId::ROOT {
+            return;
+        }
+        // A window made anew has the system's caption, whatever one of its id had before.
+        if let Ok(mut state) = STATE.lock() {
+            state.painted.retain(|(id, _)| *id != viewport);
+        }
+        if let Some(colors) = due(viewport, None) {
+            paint(window, colors);
+        }
+    }
+
+    fn window_frame(&self, viewport: egui::ViewportId, window: &winit::window::Window) {
+        if let Some(colors) = due(viewport, None) {
+            paint(window, colors);
+        }
+    }
+
+    fn window_destroyed(&self, viewport: egui::ViewportId) {
+        if let Ok(mut state) = STATE.lock() {
+            state.painted.retain(|(id, _)| *id != viewport);
+        }
     }
 }
 
-fn paint(window: &winit::window::Window, theme: u8) {
-    let (background, text) = match theme {
-        LIGHT => {
-            let t = Tokens::light();
-            (color(t.header), color(t.on_header().text))
-        }
-        DARK => (Color::SYSTEM_DEFAULT, Color::SYSTEM_DEFAULT),
-        _ => return,
+fn paint(window: &winit::window::Window, colors: Colors) {
+    let (background, text) = match colors {
+        Some((background, text)) => (color(background), color(text)),
+        None => (Color::SYSTEM_DEFAULT, Color::SYSTEM_DEFAULT),
     };
     window.set_title_background_color(Some(background));
     window.set_title_text_color(text);

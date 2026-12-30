@@ -18,6 +18,12 @@ pub trait ViewportHooks: Send + Sync {
     /// eframe created the native window of `viewport` (root, deferred or immediate).
     fn window_created(&self, _viewport: egui::ViewportId, _window: &winit::window::Window) {}
 
+    /// An immediate viewport (a window drawn inside its parent's frame) is about to be drawn:
+    /// its native window, once a frame. The root window's is `Frame::winit_window`. For what a
+    /// window must be told again when something app-wide changes (Warkah: the caption's colour
+    /// when the theme changes), since `window_created` runs only once.
+    fn window_frame(&self, _viewport: egui::ViewportId, _window: &winit::window::Window) {}
+
     /// eframe dropped `viewport`; its window is about to be (or has been) destroyed.
     fn window_destroyed(&self, _viewport: egui::ViewportId) {}
 

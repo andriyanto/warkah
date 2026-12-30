@@ -1266,6 +1266,7 @@ fn render_immediate_viewport(
             return;
         };
         egui_winit::update_viewport_info(&mut viewport.info, egui_ctx, window, false);
+        super::viewport_hooks::with(|hooks| hooks.window_frame(ids.this, window));
 
         let mut input = egui_winit.take_egui_input(window);
         input.viewports = viewports
