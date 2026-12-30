@@ -405,7 +405,8 @@ fn with_alpha_of(rgb: &str, old: Color32) -> Option<Color32> {
 /// where it comes from (Auto, the base, or picked, with Reset).
 fn color_row(ui: &mut Ui, form: &mut ThemeForm, entry: &crate::theme_edit::Entry, theme: &[warkah_doc::Rgb], w: f32, k: &Look) {
     let Some(color) = form.draft.color(entry.name) else { return };
-    let (label_w, swatch_w, hex_w, state_w) = (100.0, 26.0, 92.0, 60.0);
+    let (label_w, swatch_w, hex_w) = (100.0, 26.0, 92.0);
+    let state_w = state_width(ui, form.draft.dark);
     let hint_w = (w - label_w - swatch_w - hex_w - state_w - 4.0 * 6.0).max(0.0);
     let label = tl!(entry.label);
     ui.horizontal(|ui| {
@@ -461,12 +462,29 @@ fn color_row(ui: &mut Ui, form: &mut ThemeForm, entry: &crate::theme_edit::Entry
     });
 }
 
+fn text_width(ui: &Ui, text: &str, font: egui::FontId) -> f32 {
+    ui.painter().layout_no_wrap(text.to_string(), font, Color32::PLACEHOLDER).size().x
+}
+
+/// The Auto pill's width: 44 points, or what its word needs in a language where it is longer.
+fn auto_width(ui: &Ui) -> f32 {
+    (text_width(ui, tl!("Auto"), semibold(11.0)) + 16.0).max(44.0)
+}
+
+/// The width of the column that says where a colour comes from: 60 points as designed, or
+/// what the longest of its three wordings needs in a language where they are longer.
+fn state_width(ui: &Ui, dark: bool) -> f32 {
+    let from = crate::i18n::fmt(tl!("From {base}"), &[("base", tl!(base_name(dark)))]);
+    let reset = text_width(ui, tl!("Reset"), regular(11.0)) + 26.0;
+    auto_width(ui).max(text_width(ui, &from, regular(12.0))).max(reset).clamp(60.0, 96.0)
+}
+
 /// Where a colour comes from: the Auto pill, "From Light", or Reset for a picked one (which
 /// gives it back to the accent or the base).
 fn source_cell(ui: &mut Ui, form: &mut ThemeForm, entry: &crate::theme_edit::Entry, label: &str, k: &Look) {
     match form.draft.source(entry.name) {
         Source::Auto => {
-            let (r, resp) = ui.allocate_exact_size(vec2(44.0, 22.0), Sense::hover());
+            let (r, resp) = ui.allocate_exact_size(vec2(auto_width(ui), 22.0), Sense::hover());
             ui.painter().rect_filled(r, 11.0, k.tile_on);
             ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, tl!("Auto"), semibold(11.0), k.head);
             let named = crate::i18n::fmt(tl!("{name} follows the Accent"), &[("name", label)]);
