@@ -370,6 +370,9 @@ fn hear(
         at += n;
         stream.consume(n);
     }
+    // The engine is let go before the work is said to be done: what the user starts next (the
+    // notes, another recording) must not find it still in use, nor wait behind its going.
+    drop(session);
     tell(Event::Heard);
     Ok(())
 }
@@ -396,6 +399,8 @@ fn draft(shared: &Shared, text: &str, brief: &Brief, cancel: &AtomicBool, tell: 
     if joined.is_empty() {
         return Err(tl!("The model wrote nothing that could be used as notes. Check the transcript, then try again.").to_string());
     }
+    // Let go before the notes are handed over, as in `hear`.
+    drop(session);
     tell(Event::Notes(joined));
     Ok(())
 }

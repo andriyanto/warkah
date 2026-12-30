@@ -20,6 +20,9 @@ struct FakeSession(Arc<Fake>);
 
 impl Drop for FakeSession {
     fn drop(&mut self) {
+        // Letting a real engine go takes a moment (its process is stopped). The work is said to
+        // be done only after that, or what follows it could find the engine still in use.
+        std::thread::sleep(std::time::Duration::from_millis(40));
         self.0.sessions.fetch_sub(1, Ordering::Relaxed);
     }
 }
