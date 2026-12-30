@@ -518,6 +518,37 @@ mod tests {
         }
     }
 
+    /// `docs/theme-file.md` is the format as it is: its example reads, and its tables name
+    /// every colour of a theme with the editor's label and what follows the Accent.
+    #[test]
+    fn the_theme_file_page_matches_the_format() {
+        let page = include_str!("../../../docs/theme-file.md");
+        let example = page.split("```json").nth(1).and_then(|s| s.split("```").next()).unwrap();
+        let theme = theme_file::parse(example).unwrap();
+        assert_eq!(
+            (theme.name.as_str(), theme.palette.dark, theme_file::color_text(theme.palette.accent)),
+            ("Marun Kantor", false, "#8A4A4F".to_string())
+        );
+        assert_eq!(theme_file::color_text(theme.palette.selection), "#B5555D60");
+        let mut rows = 0;
+        for g in &GROUPS {
+            assert!(page.contains(&format!("### {}\n\n{}.", g.title, g.hint)), "{}", g.title);
+            for e in g.entries {
+                let follows = [("L", follows(e.name, false)), ("D", follows(e.name, true))]
+                    .iter()
+                    .filter(|(_, f)| *f)
+                    .map(|(m, _)| *m)
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                let row = format!("| `{}` | {} | {} | {follows} |", e.name, e.label, e.hint);
+                assert!(page.contains(&row), "missing or out of date: {row}");
+                rows += 1;
+            }
+        }
+        assert_eq!(rows, COLOR_FIELDS.len());
+        assert!(page.contains(&format!("all {}", COLOR_FIELDS.len())) && page.contains(&format!("\"warkahTheme\": {}", theme_file::FORMAT)));
+    }
+
     /// Every built-in theme passes the readability check, so a warning in the editor is about
     /// what its user changed.
     #[test]

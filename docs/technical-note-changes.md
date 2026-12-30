@@ -3241,3 +3241,21 @@ Stage 5 of the themes roadmap (`docs/theme-roadmap.md`).
 Tests: `the_built_in_themes_are_readable`, `a_faint_pair_is_found_and_fixed`,
 `the_theme_editors_draft_is_every_windows_until_it_closes`, and
 `the_theme_editor_makes_and_changes_a_theme` (the draft live, Fix, Cancel and closing).
+
+## 156. The theme file's page (30 December 2026)
+
+Stage 6 of the themes roadmap, its documentation part: `docs/theme-file.md` describes the
+`.warkah-theme` format for someone who writes or shares a theme: the file's four keys, how a
+colour is written, what a missing or unknown colour means, where themes are kept on each
+system, import, export and delete, and a table of all 63 colours by group, with the name in the
+file, the Theme Editor's label, where the colour is seen, and whether it follows the Accent in
+the editor.
+
+The page can't drift from the code: `the_theme_file_page_matches_the_format` reads its example
+as a theme file and checks every row of its tables against `theme_edit::GROUPS` and
+`followers`.
+
+Still open in stage 6: the themes' wording is English only. Warkah offers 28 interface
+languages, and Indonesian is not one of them, though a catalogue for it exists in
+warkah-support; which languages the wording is translated into, and whether Indonesian is
+offered, is the owner's choice.
