@@ -751,6 +751,10 @@ fn theme_picker(app: &mut WordApp, ui: &mut Ui) {
             }
         });
         combo.response.labelled_by(label.id);
+        // The Theme Editor: make a theme of your own, or change the one in use.
+        if app.services.themes_dir.is_some() && ui.button(tl!("Customize…")).on_hover_text(tl!("Make a theme of your own")).clicked() {
+            let _ = app.run("ui.dialog", json!({"name": "themeEditor"}));
+        }
     });
 }
 

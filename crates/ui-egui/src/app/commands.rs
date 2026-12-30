@@ -1151,6 +1151,7 @@ pub(crate) fn works_without_document(id: &str) -> bool {
             | "ui.dark"
             | "ui.theme"
             | "ui.themes"
+            | "ui.themeSave"
             | "ui.themeImport"
             | "ui.themeExport"
             | "ui.themeDelete"

@@ -111,6 +111,7 @@ pub mod table_pen;
 pub mod table_resize;
 pub mod table_ruler;
 pub mod theme;
+pub mod theme_edit;
 pub mod theme_file;
 pub mod updates_ui;
 pub mod widgets;

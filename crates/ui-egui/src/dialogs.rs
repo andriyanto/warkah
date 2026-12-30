@@ -33,6 +33,7 @@ pub(crate) mod modify_style;
 mod page_setup;
 mod paragraph;
 mod styles;
+pub(crate) mod theme_editor;
 
 use bookmarks::bookmark_at_caret;
 #[cfg(test)]
@@ -263,6 +264,10 @@ pub enum Dialog {
         /// Opened from Manage Styles, which comes back when this closes.
         #[serde(skip)]
         back: bool,
+    },
+    /// The Theme Editor: a theme of the user's own being made or changed.
+    ThemeEditor {
+        form: Box<theme_editor::ThemeForm>,
     },
     ModifyStyle {
         #[serde(skip)]
@@ -554,6 +559,7 @@ impl Dialog {
             Dialog::Phonetic { .. } => "phonetic",
             Dialog::NewStyle { .. } => "newStyle",
             Dialog::ModifyStyle { .. } => "modifyStyle",
+            Dialog::ThemeEditor { .. } => "themeEditor",
             Dialog::ManageStyles { .. } => "manageStyles",
             Dialog::TableStyle { id: None, .. } => "newTableStyle",
             Dialog::TableStyle { .. } => "modifyTableStyle",
@@ -897,6 +903,13 @@ impl Dialog {
                 Dialog::CustomizeRibbon { form: Box::new(crate::dialogs_ribbon::RibbonForm::read(app, crate::dialogs_ribbon::Page::QuickAccess)) }
             }
             "noteOptions" => Dialog::NoteOptions { form: Box::new(crate::dialogs_notes::NoteForm::read(app)) },
+            "themeEditor" => {
+                if app.services.themes_dir.is_none() {
+                    app.status(tl!("There is no themes folder to keep a theme in."));
+                    return None;
+                }
+                Dialog::ThemeEditor { form: Box::new(theme_editor::ThemeForm::read(app)) }
+            }
             "templates" => Dialog::Templates { form: Box::new(crate::dialogs_templates::TemplatesForm::read(app)) },
             "organizer" => Dialog::Organizer { form: Box::new(crate::dialogs_templates::OrganizerForm::read(app, None)) },
             "customProperties" => Dialog::CustomProperties(Box::new(CustomPropertiesForm::read(app))),

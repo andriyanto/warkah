@@ -105,6 +105,8 @@ pub(crate) enum AfterPick {
     /// Write the user's theme of this name as a theme file there.
     ThemeExport {
         name: String,
+        /// The theme file's text, for a theme not kept (the Theme Editor's Export…).
+        draft: Option<String>,
     },
     /// AI Agent › Attach…: the file goes with the request being written.
     AgentFile,
@@ -373,9 +375,20 @@ impl WordApp {
                     }
                 }
             }
-            AfterPick::ThemeExport { name } => {
+            AfterPick::ThemeExport { name, draft } => {
                 let Some(path) = picked else { return Ok(json!({"cancelled": true})) };
-                self.run("ui.themeExport", json!({"name": name, "file": path}))
+                let Some(text) = draft else { return self.run("ui.themeExport", json!({"name": name, "file": path})) };
+                match std::fs::write(&path, text) {
+                    Ok(()) => {
+                        self.notify(crate::i18n::fmt(tl!("Theme {name} exported"), &[("name", &name)]));
+                        Ok(json!({"exported": name, "file": path}))
+                    }
+                    Err(e) => {
+                        let e = format!("{path}: {e}");
+                        self.notify(e.clone());
+                        Err(e)
+                    }
+                }
             }
             AfterPick::CoverTemplate => {
                 let Some(path) = picked else { return Ok(json!({"cancelled": true})) };

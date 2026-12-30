@@ -6,7 +6,8 @@ use super::{WordApp, theme};
 use crate::theme_file;
 
 impl WordApp {
-    /// `ui.theme`, `ui.themes`, `ui.themeImport`, `ui.themeExport`, `ui.themeDelete`.
+    /// `ui.theme`, `ui.themes`, `ui.themeSave`, `ui.themeImport`, `ui.themeExport`,
+    /// `ui.themeDelete`.
     pub(crate) fn theme_command(&mut self, id: &str, p: &Value) -> Option<Result<Value, String>> {
         let s = |k: &str| p.get(k).and_then(Value::as_str);
         Some(Ok(match id {
@@ -45,6 +46,10 @@ impl WordApp {
                 json!({"builtin": builtin, "custom": custom, "theme": self.ui.theme.code(), "name": self.ui.custom_theme,
                     "folder": self.services.themes_dir.as_ref().map(|d| d.to_string_lossy().into_owned())})
             }
+            "ui.themeSave" => match self.save_theme(p) {
+                Ok(v) => v,
+                Err(e) => return Some(Err(e)),
+            },
             "ui.themeImport" => {
                 // `{"file": path}` adds that theme file to the user's themes (under its own name,
                 // numbered if a theme has it) and, unless `"use": false`, switches to it. Without
@@ -75,7 +80,7 @@ impl WordApp {
                     },
                     None => {
                         let req = crate::FileDialogRequest::Save { name: format!("{}.{}", found.name, theme_file::EXTENSION), dir: None };
-                        let _ = self.ask_file(req, crate::file_dialogs::AfterPick::ThemeExport { name: found.name.clone() });
+                        let _ = self.ask_file(req, crate::file_dialogs::AfterPick::ThemeExport { name: found.name.clone(), draft: None });
                         json!({"asked": true})
                     }
                 }
@@ -101,5 +106,39 @@ impl WordApp {
             }
             _ => return None,
         }))
+    }
+
+    /// `ui.themeSave`: keep a theme of the user's own. `{"name", "base": "light"|"dark",
+    /// "colors": {name: "#RRGGBB"}}` as in a theme file; a colour not given is the base's.
+    /// `"replaces"` names the kept theme this one takes the place of (itself, or under its old
+    /// name): without it a name another theme has is refused, so a theme is never replaced by
+    /// accident. Unless `"use": false`, the interface switches to the theme.
+    fn save_theme(&mut self, p: &Value) -> Result<Value, String> {
+        let dir = self.services.themes_dir.clone().ok_or("there is no themes folder to keep a theme in")?;
+        let file = json!({
+            "warkahTheme": theme_file::FORMAT,
+            "name": p.get("name").cloned().unwrap_or(Value::Null),
+            "base": p.get("base").cloned().unwrap_or_else(|| json!("light")),
+            "colors": p.get("colors").cloned().unwrap_or_else(|| json!({})),
+        });
+        let theme = theme_file::parse(&file.to_string())?;
+        let replaces = p.get("replaces").and_then(Value::as_str).map(str::to_string);
+        let existing: Vec<String> = self.custom_themes().iter().map(|t| t.name.clone()).collect();
+        let old = replaces.as_deref().and_then(|r| existing.iter().find(|n| theme_file::same_name(n, r)).cloned());
+        if existing.iter().any(|n| theme_file::same_name(n, &theme.name) && old.as_deref() != Some(n.as_str())) {
+            return Err(crate::i18n::fmt(tl!("There is already a theme named {name}. Give this one another name."), &[("name", &theme.name)]));
+        }
+        theme_file::save(&dir, &theme)?;
+        // Renamed: the theme under its old name goes.
+        if let Some(old) = old.as_deref().filter(|o| !theme_file::same_name(o, &theme.name)) {
+            theme_file::delete(&dir, old)?;
+        }
+        let was_used = self.ui.theme == theme::Appearance::Custom && old.as_deref() == Some(self.ui.custom_theme.as_str());
+        if p.get("use").and_then(Value::as_bool).unwrap_or(true) || was_used {
+            self.ui.custom_theme = theme.name.clone();
+            self.ui.theme = theme::Appearance::Custom;
+        }
+        self.themes_changed();
+        Ok(json!({"saved": theme.name, "theme": self.ui.theme.code()}))
     }
 }

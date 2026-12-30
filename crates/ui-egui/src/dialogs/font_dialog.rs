@@ -261,9 +261,19 @@ pub(super) fn preview_column(p: &egui::Painter, r: Rect, note: &str, k: &Look) -
         p.text(pos2(r.max.x - 14.0, r.min.y + 12.0), egui::Align2::RIGHT_TOP, note, crate::theme::regular(11.0), k.dim);
     }
     let page_r = Rect::from_min_max(pos2(r.min.x + 14.0, r.min.y + 34.0), pos2(r.max.x - 14.0, r.max.y - 12.0));
-    p.add(egui::Shadow { offset: [0, 1], blur: 3, spread: 0, color: egui::Color32::from_black_alpha(36) }.as_shape(page_r, 4.0));
+    p.add(soft_shadow(page_r));
     p.rect_filled(page_r, 4.0, k.card);
     page_r
+}
+
+/// The soft shadow under a preview's page or window (4-point corners).
+pub(super) fn soft_shadow(r: Rect) -> egui::Shape {
+    egui::Shadow { offset: [0, 1], blur: 3, spread: 0, color: egui::Color32::from_black_alpha(36) }.as_shape(r, 4.0).into()
+}
+
+/// A side menu's item under the pointer: a little lighter than the menu.
+pub(super) fn nav_hover() -> egui::Color32 {
+    egui::Color32::from_white_alpha(26)
 }
 
 /// One of a side menu's pages as designed: 34 points tall, 8 in from the menu's sides, the
@@ -281,7 +291,7 @@ pub(super) fn nav_item(
     if on {
         p.rect_filled(row, 6.0, k.nav_on);
     } else if resp.hovered() {
-        p.rect_filled(row, 6.0, egui::Color32::from_white_alpha(26));
+        p.rect_filled(row, 6.0, nav_hover());
     }
     icon(p, Rect::from_min_size(pos2(row.min.x + 10.0, row.center().y - 10.0), vec2(20.0, 20.0)));
     let font = if on { semibold(13.0) } else { crate::theme::regular(13.0) };
