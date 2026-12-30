@@ -124,6 +124,25 @@ impl WordApp {
         Ok(theme.name)
     }
 
+    /// Draw every window with `palette` in place of the theme in use (the Theme Editor's
+    /// draft), or with the theme in use again (`None`). Nothing is kept: the setting and the
+    /// theme files stay as they are.
+    pub(crate) fn preview_theme(&mut self, palette: Option<theme::Tokens>) {
+        if self.theme_preview != palette {
+            self.theme_preview = palette;
+            self.applied_theme = None;
+            if let Some(ctx) = &self.ctx {
+                ctx.request_repaint();
+            }
+        }
+    }
+
+    /// Whether a window has the Theme Editor open.
+    pub(crate) fn theme_editor_open(&self) -> bool {
+        let is = |d: &Option<crate::dialogs::Dialog>| matches!(d, Some(crate::dialogs::Dialog::ThemeEditor { .. }));
+        is(&self.dialog) || self.windows.editing_theme()
+    }
+
     /// The themes folder changed, or another custom theme was picked: read and apply again.
     pub(crate) fn themes_changed(&mut self) {
         self.custom_themes = None;

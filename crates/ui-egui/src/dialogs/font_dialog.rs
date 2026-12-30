@@ -604,7 +604,13 @@ pub(super) struct Look {
 impl Look {
     /// From the theme's tokens alone (§151): a theme changes these dialogs with the rest.
     pub(super) fn of(ui: &Ui) -> Look {
-        let t = Tokens::get(ui.ctx());
+        Look::from_tokens(&Tokens::get(ui.ctx()))
+    }
+
+    /// The look a palette gives, whatever theme is in use (the Theme Editor's own bar is drawn
+    /// in its base theme's).
+    pub(super) fn from_tokens(t: &Tokens) -> Look {
+        let t = *t;
         Look {
             nav: t.nav,
             nav_on: t.nav_selected,

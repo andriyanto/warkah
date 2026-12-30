@@ -341,7 +341,7 @@ pub struct HeaderInk {
 }
 
 /// Every colour the UI uses; widgets never hard-code colours.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Tokens {
     pub dark: bool,
     /// Every window's header: the system's caption and the dialogs' title bars. What is drawn on it
