@@ -194,11 +194,7 @@ pub(crate) fn mi_icon_check(ui: &mut Ui, app: &mut WordApp, icon: &str, label: &
 pub(crate) fn gallery_heading(ui: &mut Ui, text: &str, width: f32) {
     let t = crate::theme::Tokens::get(ui.ctx());
     let left = ui.cursor().min.x;
-    // The semibold face where the interface's fonts are installed; a context without them (a
-    // widget drawn alone) has no such family, and asking it for one would panic.
-    let semibold = crate::theme::semibold(11.5);
-    let installed = ui.fonts(|f| f.definitions().families.get(&semibold.family).is_some_and(|faces| !faces.is_empty()));
-    let font = if installed { semibold } else { egui::FontId::proportional(11.5) };
+    let font = crate::theme::semibold_or_regular(ui.ctx(), 11.5);
     // A menu's rows are as wide as the menu, the label's too: the rule starts where its text ends.
     let text_w = ui.painter().layout_no_wrap(text.to_string(), font.clone(), t.text).size().x;
     let r = ui.label(egui::RichText::new(text).font(font).color(t.text)).rect;

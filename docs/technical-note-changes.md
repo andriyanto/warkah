@@ -3412,3 +3412,30 @@ Not in this change: the symbol galleries of the Canvas tabs keep their small hea
 Test: `the_canvas_tabs_symbol_galleries_open_under_their_own_buttons` opens both galleries on
 the whole window and finds each group's heading and first symbol; the two were looked at in
 pictures from it.
+
+## 164. Icons on the rows of the Layout tab's drop-downs (30 December 2026)
+
+The owner asked for icons on every ribbon drop-down whose rows can carry one; this is the
+Layout tab's part, in the manner of §161 and §162.
+
+- **The icons** (`crates/ui-egui/src/icons/menu_rows/layout.rs`, 34 more `mi.…` names): Text
+  Direction's three rows, Margins' seven, Orientation's two, Columns' six, Breaks' seven, Line
+  Numbers' five and Hyphenation's four. A margins row is a page with the text's area in the
+  accent, as far in as the preset puts it; a columns row is the text's lines in its columns;
+  a break row shows the text before and after it.
+- **The setting in force** is marked on its icon (`mi_icon_check`), where a check mark was:
+  Text Direction, Margins, Orientation and Columns. Hyphenation's Automatic and None had the
+  check mark typed into their labels (`✓ Automatic`); they are now rows like the others, and
+  report themselves as toggled. Line Numbers marks nothing, as before.
+
+Size's rows are paper names and sizes and keep no icon.
+
+An icon with a letter or a figure in it asked for the semibold family outright, which panics in
+a context that has no fonts installed (a menu's rows drawn alone, as
+`page_setup_menus_mark_the_current_setting` draws them). `theme::semibold_or_regular` gives the
+regular face there; the icons' pen and §162's gallery heading use it.
+
+Tests: `every_menu_row_icon_is_drawn_and_its_own` draws the new names too, and
+`the_layout_drop_downs_have_an_icon_on_every_row` opens the seven menus on the whole window:
+their rows, the setting in force, and Automatic after a click on it. The open menus were looked
+at in pictures from that test.
