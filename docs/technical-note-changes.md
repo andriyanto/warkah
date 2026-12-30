@@ -3178,3 +3178,37 @@ Tests: `theme_file::tests` (four), `a_custom_theme_is_imported_picked_exported_a
 
 Not yet: making or changing a theme in the app (the Theme Editor, stage 4); until then a
 theme is written by hand or by exporting one and editing the file.
+
+## 154. The Theme Editor (30 December 2026)
+
+Stage 4 of the themes roadmap (`docs/theme-roadmap.md`): a theme of the user's own is made and
+changed in the app.
+
+- **The draft** (`crates/ui-egui/src/theme_edit.rs`): a theme being made holds only the
+  colours picked by hand. Every other colour is worked out: a follower of the accent from the
+  accent (`followers`: the accent's hue at the lightness and strength the built-in theme of
+  that base has each of them at; 17 colours on a light base, 7 on a dark one), the rest from
+  the base. So one picked accent gives a whole theme, and a colour picked by hand stays when
+  the accent changes. `GROUPS` puts the 63 colours of a theme in the editor's six groups, each
+  once (a test holds it to `theme::COLOR_FIELDS`).
+- **The dialog** (`dialogs/theme_editor.rs`, `ui.dialog` with `themeEditor`), laid out as the
+  Font dialog and as its approved design: the side menu of groups, the group's colours (a
+  swatch with the colour menu and More Colors…, the value to type as `#RRGGBB` or
+  `#RRGGBBAA`, where it is seen, and Auto, "From Light" or Reset), the theme's name and base,
+  five starting colours, and a small window drawn in the draft's colours. The bar has My
+  themes (edit one, a new one, delete), Import…, Export… (the draft as it is, kept or not),
+  Reset, Save and Cancel.
+- **Opened** from View › Interface Theme › Customize Theme… and File › Options › General ›
+  Customize…: on the user's theme when one is in use, else on a new theme that starts as the
+  built-in one shown.
+- **Save** runs the new `ui.themeSave`: the theme is kept as a theme file and switched to. A
+  name another theme has is refused unless `replaces` names it, so a theme is never replaced
+  by accident; a theme saved under a new name is renamed (its old file goes). Until Save
+  nothing outside the dialog changes; Cancel keeps nothing.
+- **Keys**: Enter doesn't save (it enters a value typed in a box), and Escape that closes a
+  colour menu doesn't also cancel the dialog.
+
+Tests: `theme_edit::tests` (three), `the_theme_editor_makes_and_changes_a_theme`.
+
+Not yet (stage 5): the open windows don't take the draft's colours while it is edited (the
+dialog's own preview does), and there is no readability check.

@@ -151,7 +151,7 @@ fn file_name(name: &str) -> String {
     format!("{}.{EXTENSION}", if stem.is_empty() { "theme" } else { stem })
 }
 
-fn same_name(a: &str, b: &str) -> bool {
+pub fn same_name(a: &str, b: &str) -> bool {
     a.to_lowercase() == b.to_lowercase()
 }
 

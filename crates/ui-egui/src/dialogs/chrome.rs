@@ -191,6 +191,7 @@ pub fn show(app: &mut WordApp, ctx: &egui::Context) {
         Dialog::Phonetic { .. } => "Phonetic Guide",
         Dialog::NewStyle { .. } => "Create New Style",
         Dialog::ModifyStyle { .. } => "Modify Style",
+        Dialog::ThemeEditor { .. } => "Theme Editor",
         Dialog::ManageStyles { .. } => "Manage Styles",
         Dialog::TableStyle { id: None, .. } => "New Table Style",
         Dialog::TableStyle { .. } => "Modify Table Style",
@@ -242,7 +243,7 @@ pub fn show(app: &mut WordApp, ctx: &egui::Context) {
     // The Font and Modify Style dialogs are drawn edge to edge, as the Font dialog's approved
     // design: the side menu, preview and bottom bar meet the window's edges, so the window adds
     // no margin of its own.
-    let window = if matches!(d, Dialog::Font { .. } | Dialog::ModifyStyle { .. } | Dialog::Minutes { .. }) {
+    let window = if matches!(d, Dialog::Font { .. } | Dialog::ModifyStyle { .. } | Dialog::ThemeEditor { .. } | Dialog::Minutes { .. }) {
         window.frame(egui::Frame::window(&ctx.global_style()).inner_margin(0.0))
     } else {
         window

@@ -1765,3 +1765,140 @@ fn a_custom_theme_is_imported_picked_exported_and_deleted() {
     assert_eq!(Tokens::get(&h.ctx).accent, Tokens::light().accent);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The Theme Editor (themes roadmap, stage 4): opened from View › Interface Theme › Customize
+/// Theme…, it shows six groups of colours; a starting colour sets the accent and what follows
+/// it, a value can be typed, and a picked colour is given back with Reset. Nothing outside the
+/// dialog changes until Save, which keeps the theme as a file and switches to it. Opened again
+/// it edits that theme, and a new name renames it. A name another theme has is refused, in the
+/// dialog. A picture is kept with `WARKAH_THEME_SHOTS`.
+#[test]
+fn the_theme_editor_makes_and_changes_a_theme() {
+    use crate::dialogs::Dialog;
+    use crate::theme::{Appearance, Tokens};
+    use crate::theme_edit::Source;
+    use egui::accesskit::Role;
+    use egui_kittest::kittest::Queryable;
+    let dir = std::env::temp_dir().join(format!("warkah-theme-editor-test-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let themes = dir.join("Themes");
+    let services = crate::Services { themes_dir: Some(themes.clone()), ..Default::default() };
+    let a = WordApp::new(Session::new(warkah_doc::Document::from_text("Text")), services);
+    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1280.0, 800.0)).build_ui_state(
+        |ui, app: &mut WordApp| {
+            let ctx = ui.ctx().clone();
+            app.logic(&ctx);
+            app.ui(ui);
+        },
+        a,
+    );
+    fn form<'a>(h: &'a mut egui_kittest::Harness<'_, WordApp>) -> &'a mut crate::dialogs::theme_editor::ThemeForm {
+        match h.state_mut().dialog.as_mut() {
+            Some(Dialog::ThemeEditor { form }) => form,
+            other => panic!("the Theme Editor is not open: {:?}", other.map(|d| d.name())),
+        }
+    }
+    h.state_mut().run("ui.theme", json!({"value": "light"})).unwrap();
+    h.state_mut().run("ui.tab", json!({"tab": "View"})).unwrap();
+    h.run_steps(3);
+    // The menu: Customize Theme… above Import Theme….
+    h.get_by_role_and_label(Role::Button, "Interface Theme").click();
+    h.run_steps(3);
+    let top = |h: &egui_kittest::Harness<'_, WordApp>, l: &str| h.get_by_role_and_label(Role::Button, l).rect().top();
+    assert!(top(&h, "Muted Teal") < top(&h, "Customize Theme…") && top(&h, "Customize Theme…") < top(&h, "Import Theme…"));
+    h.get_by_role_and_label(Role::Button, "Customize Theme…").click();
+    h.run_steps(4);
+    assert_eq!(h.state().dialog.as_ref().map(|d| d.name()), Some("themeEditor"));
+    // A new theme: Light's colours under a name of its own, nothing picked.
+    assert_eq!(
+        (form(&mut h).draft.name.clone(), form(&mut h).original.clone(), form(&mut h).draft.picked().len()),
+        ("My theme".to_string(), None, 0)
+    );
+    for group in crate::theme_edit::GROUPS.iter() {
+        h.get_by_role_and_label(Role::Tab, group.title);
+    }
+    // A starting colour: the accent, and what follows it.
+    let maroon = egui::Color32::from_rgb(0x8A, 0x4A, 0x4F);
+    h.get_by_role_and_label(Role::RadioButton, "Maroon").click();
+    h.run_steps(3);
+    assert_eq!(form(&mut h).draft.palette().accent, maroon);
+    assert_eq!((form(&mut h).draft.source("accent"), form(&mut h).draft.source("accent_text")), (Source::Picked, Source::Auto));
+    h.get_by_label("Accent text follows the Accent");
+    assert_eq!(Tokens::get(&h.ctx).accent, Tokens::light().accent, "nothing outside the dialog changes before Save");
+    // A swatch opens the colour menu; Escape closes the menu, not the dialog.
+    h.get_by_role_and_label(Role::Button, "Accent colour").click();
+    h.run_steps(3);
+    h.get_by_label("Standard Colors");
+    h.key_press(egui::Key::Escape);
+    h.run_steps(3);
+    assert!(h.query_by_label("Standard Colors").is_none());
+    assert_eq!(h.state().dialog.as_ref().map(|d| d.name()), Some("themeEditor"));
+    // A value typed in a colour's box is picked; Reset gives the colour back.
+    h.get_by_role_and_label(Role::Tab, "Window & ribbon").click();
+    h.run_steps(3);
+    let ribbon = h.get_by_role_and_label(Role::TextInput, "Ribbon value");
+    ribbon.focus();
+    h.run_steps(2);
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    h.run_steps(2);
+    h.get_by_role_and_label(Role::TextInput, "Ribbon value").type_text("fbf7f7");
+    h.run_steps(3);
+    assert_eq!(form(&mut h).draft.palette().ribbon, egui::Color32::from_rgb(0xFB, 0xF7, 0xF7));
+    assert_eq!(form(&mut h).draft.source("ribbon"), Source::Picked);
+    h.get_by_role_and_label(Role::Button, "Reset Ribbon").click();
+    h.run_steps(3);
+    assert_eq!((form(&mut h).draft.source("ribbon"), form(&mut h).draft.palette().ribbon), (Source::Base, Tokens::light().ribbon));
+    form(&mut h).draft.pick("ribbon", egui::Color32::from_rgb(0xFB, 0xF7, 0xF7));
+    form(&mut h).draft.name = "Marun Kantor".into();
+    h.get_by_role_and_label(Role::Tab, "Accent & selection").click();
+    h.run_steps(3);
+    if let Ok(shots) = std::env::var("WARKAH_THEME_SHOTS") {
+        h.render().unwrap().save(std::path::Path::new(&shots).join("theme-editor.png")).unwrap();
+    }
+    // Save: the theme is a file, and the interface's.
+    h.get_by_role_and_label(Role::Button, "Save").click();
+    h.run_steps(4);
+    assert!(h.state().dialog.is_none());
+    assert!(themes.join("Marun Kantor.warkah-theme").is_file());
+    assert_eq!((h.state().ui.theme, h.state().ui.custom_theme.as_str()), (Appearance::Custom, "Marun Kantor"));
+    let t = Tokens::get(&h.ctx);
+    assert_eq!((t.accent, t.ribbon), (maroon, egui::Color32::from_rgb(0xFB, 0xF7, 0xF7)));
+    // A second theme, by the command: a name that is taken is refused unless it is replaced.
+    let second = json!({"name": "Biru", "base": "dark", "colors": {"accent": "#8FB4D9"}, "use": false});
+    assert_eq!(h.state_mut().run("ui.themeSave", second.clone()).unwrap()["saved"], "Biru");
+    assert!(h.state_mut().run("ui.themeSave", second).unwrap_err().contains("already a theme named Biru"));
+    assert!(h.state_mut().run("ui.themeSave", json!({"name": "Biru", "base": "dark", "colors": {"accent": "red"}, "replaces": "biru"})).is_err());
+    assert_eq!(h.state().ui.custom_theme, "Marun Kantor", "a theme kept without using it leaves the one in use");
+    // Opened again: the theme in use, as it was made.
+    h.state_mut().run("ui.dialog", json!({"name": "themeEditor"})).unwrap();
+    h.run_steps(4);
+    assert_eq!(form(&mut h).original.as_deref(), Some("Marun Kantor"));
+    assert_eq!(
+        (form(&mut h).draft.source("accent"), form(&mut h).draft.source("accent_text"), form(&mut h).draft.source("ribbon")),
+        (Source::Picked, Source::Auto, Source::Picked)
+    );
+    // Another theme's name: refused, and said in the dialog, which stays.
+    form(&mut h).draft.name = "biru".into();
+    h.run_steps(2);
+    h.get_by_role_and_label(Role::Button, "Save").click();
+    h.run_steps(3);
+    assert!(form(&mut h).error.contains("already a theme named"), "{}", form(&mut h).error);
+    // A new name renames the theme: its old file goes.
+    form(&mut h).draft.name = "Marun Dua".into();
+    h.run_steps(2);
+    h.get_by_role_and_label(Role::Button, "Save").click();
+    h.run_steps(4);
+    assert!(h.state().dialog.is_none());
+    assert!(themes.join("Marun Dua.warkah-theme").is_file() && !themes.join("Marun Kantor.warkah-theme").exists());
+    assert_eq!((h.state().ui.custom_theme.as_str(), Tokens::get(&h.ctx).accent), ("Marun Dua", maroon));
+    // Cancel keeps nothing.
+    h.state_mut().run("ui.dialog", json!({"name": "themeEditor"})).unwrap();
+    h.run_steps(3);
+    form(&mut h).draft.pick("accent", egui::Color32::from_rgb(1, 2, 3));
+    h.run_steps(2);
+    h.get_by_role_and_label(Role::Button, "Cancel").click();
+    h.run_steps(4);
+    assert!(h.state().dialog.is_none());
+    assert_eq!(Tokens::get(&h.ctx).accent, maroon);
+    let _ = std::fs::remove_dir_all(&dir);
+}

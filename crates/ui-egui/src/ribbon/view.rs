@@ -108,6 +108,10 @@ pub(super) fn view(app: &mut WordApp, ui: &mut Ui) {
                 }
                 if app.services.themes_dir.is_some() {
                     ui.separator();
+                    if ui.add(egui::Button::new(tl!("Customize Theme…")).min_size(vec2(200.0, 0.0))).clicked() {
+                        let _ = app.run("ui.dialog", json!({"name": "themeEditor"}));
+                        ui.close();
+                    }
                     if ui.add(egui::Button::new(tl!("Import Theme…")).min_size(vec2(200.0, 0.0))).clicked() {
                         let _ = app.run("ui.themeImport", json!({}));
                         ui.close();
