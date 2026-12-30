@@ -1,6 +1,6 @@
 # Interface themes: roadmap
 
-Status: stages 1 to 4 done (30 December 2026). Agreed with the owner on 30 December 2026, after the
+Status: stages 1 to 5 done (30 December 2026). Agreed with the owner on 30 December 2026, after the
 design "Warkah – Pratinjau tema Muted Teal" (main window, theme choices, Theme Editor).
 
 Warkah has three interface themes: System, Light and Dark. The owner asked for a fourth, Muted
@@ -13,8 +13,8 @@ changes applied at once to the windows that are open. Each stage is a pull reque
 | 2 | Muted Teal as a built-in theme (View › Interface Theme, Options), light | done (§152) |
 | 3 | Custom themes and the theme file (`.warkah-theme`, JSON): kept in `Themes` in Warkah's settings folder; import, export, pick, delete (`ui.themes`, `ui.theme`, `ui.themeImport`, `ui.themeExport`, `ui.themeDelete`); listed in View › Interface Theme and Options | done (§153) |
 | 4 | The Theme Editor dialog, as designed (`ui.dialog` `themeEditor`, View › Interface Theme › Customize Theme…, Options › Customize…): six groups of colours, name, "Based on", starting colours, Auto for the colours that follow the accent, My themes, Import…, Export…, Reset; Save keeps the theme (`ui.themeSave`) | done (§154) |
-| 5 | Live preview in every open window (Save keeps, Cancel restores), and the readability check with Fix | next |
-| 6 | Translations, the theme file's documentation, a check on Windows ARM64 when the owner asks | |
+| 5 | Live preview in every open window (Save keeps, Cancel restores), and the readability check with Fix | done (§155) |
+| 6 | Translations, the theme file's documentation, a check on Windows ARM64 when the owner asks | next |
 
 ## Decisions
 

@@ -765,6 +765,9 @@ pub struct WordApp {
     /// pick of a custom theme, so the theme is applied again.
     custom_themes: Option<Vec<theme_file::CustomTheme>>,
     theme_rev: u64,
+    /// The colours of the theme being made in the Theme Editor: every window is drawn with
+    /// them while it is open, in place of the theme in use ([`WordApp::preview_theme`]).
+    theme_preview: Option<theme::Tokens>,
     /// The display scale (native pixels per point) seen in the last frame, 1.0 before the first;
     /// `ui.interfaceSize` reports the size Auto draws at with it.
     native_scale: f32,

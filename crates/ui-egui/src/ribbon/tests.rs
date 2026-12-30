@@ -1824,7 +1824,24 @@ fn the_theme_editor_makes_and_changes_a_theme() {
     assert_eq!(form(&mut h).draft.palette().accent, maroon);
     assert_eq!((form(&mut h).draft.source("accent"), form(&mut h).draft.source("accent_text")), (Source::Picked, Source::Auto));
     h.get_by_label("Accent text follows the Accent");
-    assert_eq!(Tokens::get(&h.ctx).accent, Tokens::light().accent, "nothing outside the dialog changes before Save");
+    // Live (stage 5): the windows are drawn in the draft's colours at once, and nothing is kept.
+    assert_eq!(Tokens::get(&h.ctx).accent, maroon, "the draft is shown while it is edited");
+    assert_eq!(h.state().ui.theme, Appearance::Light, "the setting is as it was");
+    assert!(!themes.exists() || std::fs::read_dir(&themes).unwrap().next().is_none(), "no theme is kept before Save");
+    // The readability check: a faint pair is listed with Fix, which picks a colour that reads.
+    h.get_by_label("Everything can be read");
+    form(&mut h).draft.pick("group_label", egui::Color32::from_rgb(0xD0, 0xD0, 0xD0));
+    h.run_steps(3);
+    h.get_by_label_contains("1 too faint");
+    assert!(form(&mut h).draft.readability().iter().any(|(c, r)| *r < c.min));
+    if let Ok(shots) = std::env::var("WARKAH_THEME_SHOTS") {
+        h.render().unwrap().save(std::path::Path::new(&shots).join("theme-editor-faint.png")).unwrap();
+    }
+    h.get_by_role_and_label(Role::Button, "Fix Group label on Ribbon").click();
+    h.run_steps(3);
+    assert!(form(&mut h).draft.readability().iter().all(|(c, r)| *r >= c.min));
+    h.get_by_label("Everything can be read");
+    form(&mut h).draft.unpick("group_label");
     // A swatch opens the colour menu; Escape closes the menu, not the dialog.
     h.get_by_role_and_label(Role::Button, "Accent colour").click();
     h.run_steps(3);
@@ -1845,6 +1862,8 @@ fn the_theme_editor_makes_and_changes_a_theme() {
     h.run_steps(3);
     assert_eq!(form(&mut h).draft.palette().ribbon, egui::Color32::from_rgb(0xFB, 0xF7, 0xF7));
     assert_eq!(form(&mut h).draft.source("ribbon"), Source::Picked);
+    h.get_by_role_and_label(Role::Button, "Reset Ribbon").scroll_to_me();
+    h.run_steps(3);
     h.get_by_role_and_label(Role::Button, "Reset Ribbon").click();
     h.run_steps(3);
     assert_eq!((form(&mut h).draft.source("ribbon"), form(&mut h).draft.palette().ribbon), (Source::Base, Tokens::light().ribbon));
@@ -1891,14 +1910,24 @@ fn the_theme_editor_makes_and_changes_a_theme() {
     assert!(h.state().dialog.is_none());
     assert!(themes.join("Marun Dua.warkah-theme").is_file() && !themes.join("Marun Kantor.warkah-theme").exists());
     assert_eq!((h.state().ui.custom_theme.as_str(), Tokens::get(&h.ctx).accent), ("Marun Dua", maroon));
-    // Cancel keeps nothing.
-    h.state_mut().run("ui.dialog", json!({"name": "themeEditor"})).unwrap();
-    h.run_steps(3);
-    form(&mut h).draft.pick("accent", egui::Color32::from_rgb(1, 2, 3));
-    h.run_steps(2);
-    h.get_by_role_and_label(Role::Button, "Cancel").click();
-    h.run_steps(4);
-    assert!(h.state().dialog.is_none());
-    assert_eq!(Tokens::get(&h.ctx).accent, maroon);
+    // Cancel keeps nothing, and the theme in use is back: so it is when the dialog is closed
+    // any other way.
+    let odd = egui::Color32::from_rgb(1, 2, 3);
+    for cancel in [true, false] {
+        h.state_mut().run("ui.dialog", json!({"name": "themeEditor"})).unwrap();
+        h.run_steps(3);
+        form(&mut h).draft.pick("accent", odd);
+        h.run_steps(3);
+        assert_eq!(Tokens::get(&h.ctx).accent, odd);
+        if cancel {
+            h.get_by_role_and_label(Role::Button, "Cancel").click();
+        } else {
+            h.state_mut().run("ui.closeDialog", json!({})).unwrap();
+        }
+        h.run_steps(4);
+        assert!(h.state().dialog.is_none());
+        assert_eq!(Tokens::get(&h.ctx).accent, maroon, "cancel {cancel}");
+    }
+    assert_eq!(h.state().ui.custom_theme, "Marun Dua");
     let _ = std::fs::remove_dir_all(&dir);
 }

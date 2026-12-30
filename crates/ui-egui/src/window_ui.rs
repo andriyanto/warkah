@@ -202,6 +202,7 @@ impl WordApp {
             applied_theme: _,
             custom_themes: _,
             theme_rev: _,
+            theme_preview: _,
             native_scale: _,
             legacy_interface_size: _,
             desktop_theme: _,

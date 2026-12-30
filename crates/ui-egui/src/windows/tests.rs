@@ -1511,3 +1511,39 @@ fn three_windows_write_out_recordings_of_their_own() {
     assert!(a.close_requested() || prompt(&a).is_some(), "nothing is being written out any more");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The Theme Editor's draft is every window's look while the editor is open in any of them
+/// (themes roadmap, stage 5): a second window opened meanwhile is drawn with it too, and when
+/// the editor closes the theme in use is back in all of them.
+#[test]
+fn the_theme_editors_draft_is_every_windows_until_it_closes() {
+    use crate::dialogs::Dialog;
+    use crate::theme::Tokens;
+    let dir = std::env::temp_dir().join(format!("warkah-theme-windows-{}", std::process::id()));
+    let ctx = backend();
+    let mut a = WordApp::new(Session::new(warkah_doc::Document::new()), Services { themes_dir: Some(dir.join("Themes")), ..Default::default() });
+    a.run("ui.theme", json!({"value": "light"})).unwrap();
+    frames(&ctx, &mut a, 2);
+    a.run("ui.dialog", json!({"name": "themeEditor"})).unwrap();
+    frames(&ctx, &mut a, 2);
+    let odd = egui::Color32::from_rgb(0x12, 0x34, 0x56);
+    let Some(Dialog::ThemeEditor { form }) = a.dialog.as_mut() else { panic!("the Theme Editor is not open") };
+    form.draft.pick("accent", odd);
+    frames(&ctx, &mut a, 3);
+    assert_eq!(Tokens::get(&ctx).accent, odd);
+    // Another window: the editor is not the drawn window's now, and the draft is still shown.
+    a.run("file.new", json!({})).unwrap();
+    frames(&ctx, &mut a, 3);
+    assert_ne!(a.active_viewport(), ViewportId::ROOT);
+    assert!(a.dialog.is_none() && a.theme_editor_open());
+    assert_eq!(Tokens::get(&ctx).accent, odd);
+    // Back in the first window the editor closes: the theme in use is back.
+    focus(ViewportId::ROOT);
+    frames(&ctx, &mut a, 3);
+    assert_eq!(prompt(&a), Some("themeEditor"));
+    a.run("ui.closeDialog", json!({})).unwrap();
+    frames(&ctx, &mut a, 3);
+    assert!(!a.theme_editor_open());
+    assert_eq!((Tokens::get(&ctx).accent, a.ui.theme), (Tokens::light().accent, crate::theme::Appearance::Light));
+    let _ = std::fs::remove_dir_all(&dir);
+}

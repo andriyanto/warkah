@@ -134,6 +134,11 @@ impl Windows {
         }
     }
 
+    /// Whether a window that is not the drawn one has the Theme Editor open.
+    pub(crate) fn editing_theme(&self) -> bool {
+        self.open.iter().any(|w| w.ui.as_ref().is_some_and(|ui| matches!(ui.dialog, Some(crate::dialogs::Dialog::ThemeEditor { .. }))))
+    }
+
     /// Whether documents get native windows of their own.
     pub(crate) fn native(&self) -> bool {
         self.native

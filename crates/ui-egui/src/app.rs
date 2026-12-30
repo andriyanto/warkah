@@ -144,6 +144,7 @@ impl WordApp {
             applied_theme: None,
             custom_themes: None,
             theme_rev: 0,
+            theme_preview: None,
             native_scale: 1.0,
             legacy_interface_size: None,
             // Inert until the app binary calls `watch_desktop_theme`.
@@ -303,12 +304,19 @@ impl WordApp {
             },
             other => other,
         };
+        // The Theme Editor's draft is shown only while the editor is open, however it closed
+        // (Cancel, the close box, another dialog in its place, its window).
+        if self.theme_preview.is_some() && !self.theme_editor_open() {
+            self.preview_theme(None);
+        }
         if self.applied_theme != Some((effective, self.theme_rev)) {
-            // A theme of the user's own; one that is gone leaves the system's appearance.
-            match self.custom_palette().filter(|_| effective == theme::Appearance::Custom) {
-                Some(palette) => theme::apply_custom(ctx, &palette),
-                None if effective == theme::Appearance::Custom => theme::apply(ctx, theme::Appearance::System),
-                None => theme::apply(ctx, effective),
+            // The draft being edited; else a theme of the user's own, and one that is gone
+            // leaves the system's appearance.
+            match (self.theme_preview, self.custom_palette().filter(|_| effective == theme::Appearance::Custom)) {
+                (Some(draft), _) => theme::apply_custom(ctx, &draft),
+                (None, Some(palette)) => theme::apply_custom(ctx, &palette),
+                (None, None) if effective == theme::Appearance::Custom => theme::apply(ctx, theme::Appearance::System),
+                (None, None) => theme::apply(ctx, effective),
             }
             self.applied_theme = Some((effective, self.theme_rev));
         }

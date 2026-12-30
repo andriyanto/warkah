@@ -3212,3 +3212,32 @@ Tests: `theme_edit::tests` (three), `the_theme_editor_makes_and_changes_a_theme`
 
 Not yet (stage 5): the open windows don't take the draft's colours while it is edited (the
 dialog's own preview does), and there is no readability check.
+
+## 155. The Theme Editor: live in every window, and the readability check (30 December 2026)
+
+Stage 5 of the themes roadmap (`docs/theme-roadmap.md`).
+
+- **Live**: while the Theme Editor is open, every window is drawn in the draft's colours
+  (`WordApp::preview_theme`, `theme_preview`): the app applies the draft in place of the theme
+  in use. Nothing is kept by it: the setting and the theme files change only on Save. The
+  draft is dropped when no window has the editor open, however it closed (Cancel, the close
+  box, another dialog in its place, `ui.closeDialog`), and the theme in use is back.
+- **A way out that can be read**: a draft can be unreadable, and the dialog is drawn in it
+  too. So the dialog's bar (My themes, Import…, Export…, Reset, Save, Cancel) and the
+  readability check are drawn in the base theme's colours (`Look::from_tokens`), never the
+  draft's.
+- **Readability check** (`theme_edit::checks`, `contrast`, `Draft::readability`): 21 pairs of
+  a theme's colours (text on the ribbon, on a box, on the accent; white on the side menu;
+  icons and outlines…) with their WCAG 2 contrast, 4.5 for text and 3 for icons and outlines.
+  A colour that lets what is under it show is judged as it looks there. The page shows every
+  pair that is too faint, whatever its group, then its own group's pairs. Such a theme can
+  still be saved (roadmap, decision 2).
+- **Fix** (`Draft::fix`): picks, for what is drawn, the nearest lighter or darker colour of
+  its hue that passes; where the text is always white (the side menus), the colour under it.
+- Every built-in theme passes the check (a test), so a warning is about what the user changed.
+  One pair is held to 3 instead of 4.5 for that: the side menu's second line, which the
+  built-in Light theme has at 4.2. Light is not changed here.
+
+Tests: `the_built_in_themes_are_readable`, `a_faint_pair_is_found_and_fixed`,
+`the_theme_editors_draft_is_every_windows_until_it_closes`, and
+`the_theme_editor_makes_and_changes_a_theme` (the draft live, Fix, Cancel and closing).

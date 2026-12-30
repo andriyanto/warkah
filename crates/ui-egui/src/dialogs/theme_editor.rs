@@ -5,7 +5,13 @@
 //!
 //! The dialog edits a [`Draft`]: only what was picked is kept, the rest follows the accent or
 //! the base theme. Save runs `ui.themeSave`, which keeps the theme as a theme file and
-//! switches to it. Until Save nothing outside the dialog changes.
+//! switches to it.
+//!
+//! While the dialog is open every window is drawn in the draft's colours
+//! ([`WordApp::preview_theme`], stage 5); Cancel, or closing the dialog any other way, brings
+//! the theme in use back, and nothing is kept until Save. A draft can be hard to read, so the
+//! dialog's own bar (Save, Cancel, Reset) and its readability check are drawn in the base
+//! theme's colours, never the draft's: there is always a way out that can be read.
 
 use egui::{Color32, Rect, Sense, Stroke, Ui, Vec2, pos2, vec2};
 use serde::Serialize;
@@ -15,7 +21,7 @@ use super::Dialog;
 use super::font_dialog::{Look, bottom_bar, chevron, combo, form_style, nav_hover, section, soft_shadow};
 use crate::WordApp;
 use crate::theme::{Appearance, Tokens, regular, semibold};
-use crate::theme_edit::{Draft, GROUPS, PRESETS, Source, follows, free_name, preset_accent};
+use crate::theme_edit::{Check, Draft, GROUPS, PRESETS, Source, entry, follows, free_name, preset_accent};
 use crate::theme_file::{self, CustomTheme};
 
 /// The Theme Editor's state.
@@ -122,6 +128,10 @@ pub(super) fn theme_editor_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog
             **form = ThemeForm::of(app, t);
         }
     }
+    // Every window shows the draft while the editor is open.
+    app.preview_theme(Some(form.draft.palette()));
+    // The base theme's look, for what must stay readable whatever the draft is.
+    let fixed = Look::from_tokens(&form.draft.base());
     // Asked before the menus are drawn: one that Escape closes this frame is closed by the
     // time the bar is drawn, and the same key must not cancel the dialog too.
     let menu_open = egui::Popup::is_any_open(ui.ctx());
@@ -143,16 +153,20 @@ pub(super) fn theme_editor_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog
             let inner_w = page_w - 36.0;
             egui::Frame::new().inner_margin(egui::Margin { left: 18, right: 18, top: 12, bottom: 12 }).show(ui, |ui| {
                 ui.set_width(inner_w);
-                page(app, ui, form, inner_w, &k);
+                page(app, ui, form, inner_w, &k, &fixed);
             });
         });
         preview_panel(ui, &form.draft.palette(), vec2(preview_w, content_h), &k);
     });
-    let bar = bottom_bar(ui, vec2(size.x, bar_h), &k);
+    let bar = bottom_bar(ui, vec2(size.x, bar_h), &fixed);
     let mut close = false;
     ui.scope_builder(egui::UiBuilder::new().max_rect(bar).layout(crate::rtl::row_layout(ui, egui::Align::Center)), |ui| {
-        close = bar_row(app, ui, form, menu_open, &k);
+        close = bar_row(app, ui, form, menu_open, &fixed);
     });
+    if close {
+        // Saved, the theme is the one in use; cancelled, the one in use is back.
+        app.preview_theme(None);
+    }
     close
 }
 
@@ -201,7 +215,7 @@ fn side_menu(ui: &mut Ui, form: &mut ThemeForm, size: Vec2, k: &Look) {
 
 /// A group's page: its title, the theme's name and base, the starting colours (on the first
 /// page) and a row per colour.
-fn page(app: &mut WordApp, ui: &mut Ui, form: &mut ThemeForm, inner_w: f32, k: &Look) {
+fn page(app: &mut WordApp, ui: &mut Ui, form: &mut ThemeForm, inner_w: f32, k: &Look, fixed: &Look) {
     let Some(group) = GROUPS.get(form.page) else { return };
     ui.spacing_mut().item_spacing.y = 2.0;
     ui.label(egui::RichText::new(tl!(group.title)).font(semibold(16.0)).color(k.text));
@@ -219,7 +233,11 @@ fn page(app: &mut WordApp, ui: &mut Ui, form: &mut ThemeForm, inner_w: f32, k: &
         ui.add_space(8.0);
     }
     let theme: Vec<warkah_doc::Rgb> = app.session.doc.settings.theme_colors.iter().copied().take(10).collect();
-    egui::ScrollArea::vertical().id_salt(("theme_editor_page", form.page)).auto_shrink([false, false]).show(ui, |ui| {
+    // The readability check keeps its place at the page's foot; the colours scroll above it.
+    let found = shown_checks(form);
+    let check_h = 14.0 + 20.0 + CHECK_ROW * found.len().clamp(1, CHECK_ROWS) as f32;
+    let rows_h = (ui.available_height() - check_h - 8.0).max(60.0);
+    egui::ScrollArea::vertical().id_salt(("theme_editor_page", form.page)).auto_shrink([false, false]).max_height(rows_h).show(ui, |ui| {
         let w = inner_w - 14.0;
         ui.set_width(w);
         ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
@@ -227,6 +245,90 @@ fn page(app: &mut WordApp, ui: &mut Ui, form: &mut ThemeForm, inner_w: f32, k: &
             color_row(ui, form, entry, &theme, w, k);
         }
     });
+    ui.add_space(8.0);
+    readability(ui, form, &found, inner_w, fixed);
+}
+
+/// The height of a row of the readability check, and how many show without scrolling.
+const CHECK_ROW: f32 = 24.0;
+const CHECK_ROWS: usize = 3;
+
+/// The checks the page shows: every pair that is too faint, whatever its group, then the pairs
+/// of this page's colours that are fine.
+fn shown_checks(form: &ThemeForm) -> Vec<(Check, f32)> {
+    let here = |c: &Check| c.fg.and_then(entry).is_some_and(|(g, _)| g == form.page) || entry(c.bg).is_some_and(|(g, _)| g == form.page);
+    form.draft.readability().into_iter().filter(|(c, r)| *r < c.min || here(c)).collect()
+}
+
+/// A check's name: what is drawn on what, by the colours' labels.
+fn check_name(c: &Check) -> String {
+    let label = |n: &str| entry(n).map_or(n, |(_, e)| tl!(e.label)).to_string();
+    let fg = c.fg.map_or_else(|| tl!("White text").to_string(), label);
+    crate::i18n::fmt(tl!("{text} on {under}"), &[("text", &fg), ("under", &label(c.bg))])
+}
+
+/// READABILITY CHECK: each pair with its contrast, good or too faint, and Fix for a faint one.
+/// Drawn in the base theme's colours (`k`), so it can be read whatever the draft is.
+fn readability(ui: &mut Ui, form: &mut ThemeForm, found: &[(Check, f32)], inner_w: f32, k: &Look) {
+    let base = form.draft.base();
+    let faint = found.iter().filter(|(c, r)| *r < c.min).count();
+    let mut fix = None;
+    egui::Frame::new().fill(k.field).stroke(Stroke::new(1.0, k.rule)).corner_radius(6.0).inner_margin(egui::Margin::symmetric(10, 6)).show(
+        ui,
+        |ui| {
+            ui.set_width(inner_w - 20.0);
+            ui.spacing_mut().item_spacing = vec2(8.0, 2.0);
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new(tl!("Readability check").to_uppercase()).font(semibold(11.0)).color(k.head));
+                let (summary, color) = match faint {
+                    0 => (tl!("Everything can be read").to_string(), base.resolved_text),
+                    n => (crate::i18n::fmt(tl!("{n} too faint · the theme can still be saved"), &[("n", &n.to_string())]), base.red),
+                };
+                ui.with_layout(crate::rtl::far_side(ui, egui::Align::Center), |ui| {
+                    ui.label(egui::RichText::new(summary).font(regular(11.0)).color(color));
+                });
+            });
+            let rows = found.len().clamp(1, CHECK_ROWS) as f32;
+            egui::ScrollArea::vertical().id_salt("theme_editor_checks").auto_shrink([false, false]).max_height(CHECK_ROW * rows).show(ui, |ui| {
+                ui.set_width(inner_w - 20.0 - 14.0);
+                for (c, ratio) in found {
+                    let ok = *ratio >= c.min;
+                    let name = check_name(c);
+                    ui.horizontal(|ui| {
+                        ui.set_height(CHECK_ROW - 2.0);
+                        ui.add(egui::Label::new(egui::RichText::new(&name).font(regular(12.0)).color(k.text)).truncate());
+                        // A pair of another page's colours says where they are.
+                        let group = c.fg.and_then(entry).or_else(|| entry(c.bg)).map(|(g, _)| g);
+                        if let Some(g) = group.filter(|g| *g != form.page).and_then(|g| GROUPS.get(g)) {
+                            ui.add(egui::Label::new(egui::RichText::new(format!("({})", tl!(g.title))).font(regular(12.0)).color(k.dim)).truncate());
+                        }
+                        ui.with_layout(crate::rtl::far_side(ui, egui::Align::Center), |ui| {
+                            if !ok {
+                                let button = egui::Button::new(egui::RichText::new(tl!("Fix")).font(regular(12.0)).color(k.text))
+                                    .fill(k.field)
+                                    .stroke(Stroke::new(1.0, k.field_border))
+                                    .corner_radius(6.0)
+                                    .min_size(vec2(40.0, 20.0));
+                                let resp = ui.add(button);
+                                let named = crate::i18n::fmt(tl!("Fix {name}"), &[("name", &name)]);
+                                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &named));
+                                if resp.on_hover_text(tl!("Pick the nearest colour that can be read")).clicked() {
+                                    fix = Some(*c);
+                                }
+                            }
+                            let verdict = if ok { tl!("good") } else { tl!("too faint") };
+                            let text = format!("{ratio:.1} : 1 · {verdict}");
+                            ui.label(egui::RichText::new(text).font(semibold(12.0)).color(if ok { base.resolved_text } else { base.red }));
+                        });
+                    });
+                }
+            });
+        },
+    );
+    if let Some(c) = fix {
+        form.draft.fix(&c);
+        form.editing = None;
+    }
 }
 
 /// The theme's name, and the built-in theme it is based on.
@@ -545,7 +647,7 @@ fn bar_row(app: &mut WordApp, ui: &mut Ui, form: &mut ThemeForm, menu_open: bool
     ui.with_layout(crate::rtl::far_side(ui, egui::Align::Center), |ui| {
         let save_button = |ui: &mut Ui| {
             ui.add(
-                egui::Button::new(egui::RichText::new(tl!("Save")).font(semibold(13.0)).color(Tokens::get(ui.ctx()).on_accent))
+                egui::Button::new(egui::RichText::new(tl!("Save")).font(semibold(13.0)).color(form.draft.base().on_accent))
                     .fill(k.accent)
                     .stroke(Stroke::NONE)
                     .corner_radius(6.0)

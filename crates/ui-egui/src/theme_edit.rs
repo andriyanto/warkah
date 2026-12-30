@@ -339,6 +339,139 @@ impl Draft {
     }
 }
 
+/// A pair of a theme's colours that has to be told apart to be read: what is drawn (`fg`, or
+/// white where the interface always draws white) on what (`bg`), and the least contrast.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Check {
+    /// `None`: white, which the side menus' text always is.
+    pub fg: Option<&'static str>,
+    pub bg: &'static str,
+    /// The least contrast ratio: 4.5 for text, 3 for icons and outlines (WCAG 2 AA).
+    pub min: f32,
+}
+
+const fn check(fg: &'static str, bg: &'static str, min: f32) -> Check {
+    Check { fg: Some(fg), bg, min }
+}
+
+/// What is checked on a light or a dark base. Every built-in theme passes all of it
+/// (`the_built_in_themes_are_readable`).
+pub fn checks(dark: bool) -> Vec<Check> {
+    let mut list = vec![
+        check("on_accent", "accent", 4.5),
+        check("accent_text", "checked", 4.5),
+        check("accent_text", "ribbon", 4.5),
+        Check { fg: None, bg: "nav", min: 4.5 },
+        // A side menu's second line: 3, not 4.5, because the built-in Light theme has it at
+        // 4.2 and a warning must be about what the user changed.
+        check("nav_dim", "nav", 3.0),
+        check("heading", "panel", 4.5),
+        check("text", "ribbon", 4.5),
+        check("text", "panel", 4.5),
+        check("text", "input", 4.5),
+        check("text", "menu", 4.5),
+        check("text", "title_bar", 4.5),
+        check("text_dim", "panel", 4.5),
+        check("text_dim", "status_bar", 4.5),
+        check("group_label", "ribbon", 4.5),
+        check("icon", "ribbon", 3.0),
+        check("icon", "tab_strip", 3.0),
+        check("input_border", "input", 3.0),
+        check("on_close", "close_hover", 3.0),
+        check("text", "balloon", 4.5),
+        check("resolved_text", "balloon", 4.5),
+    ];
+    // A light theme's header has colours of its own; a dark one's holds the theme's text.
+    list.push(if dark { check("text", "header", 4.5) } else { check("header_text", "header", 4.5) });
+    list
+}
+
+/// A colour's label in the editor, and the group it is in.
+pub fn entry(name: &str) -> Option<(usize, &'static Entry)> {
+    GROUPS.iter().enumerate().find_map(|(i, g)| g.entries.iter().find(|e| e.name == name).map(|e| (i, e)))
+}
+
+fn linear(v: u8) -> f32 {
+    let v = f32::from(v) / 255.0;
+    if v <= 0.03928 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+}
+
+fn luminance(c: Color32) -> f32 {
+    0.2126 * linear(c.r()) + 0.7152 * linear(c.g()) + 0.0722 * linear(c.b())
+}
+
+/// `top` as it looks drawn over `under`: itself when it lets nothing show through.
+fn over(top: Color32, under: Color32) -> Color32 {
+    let [r, g, b, a] = top.to_srgba_unmultiplied();
+    let a = f32::from(a) / 255.0;
+    let mix = |t: u8, u: u8| (f32::from(t) * a + f32::from(u) * (1.0 - a)).round().clamp(0.0, 255.0) as u8;
+    Color32::from_rgb(mix(r, under.r()), mix(g, under.g()), mix(b, under.b()))
+}
+
+/// The contrast ratio of `fg` drawn on `bg` (1 to 21, WCAG 2).
+pub fn contrast(fg: Color32, bg: Color32) -> f32 {
+    let (a, b) = (luminance(over(fg, bg)), luminance(bg));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
+/// `color` made lighter or darker, its hue kept, until it has contrast `min` with `other`: the
+/// nearer of the two ways that gets there, or black or white when neither does.
+fn readable(color: Color32, other: Color32, min: f32) -> Color32 {
+    let (h, s, l) = hsl(over(color, other));
+    let reach = |step: f32| {
+        (1..=100).map(|n| (l + step * n as f32).clamp(0.0, 1.0)).map(|l| (l, from_hsl(h, s, l))).find(|(_, c)| contrast(*c, other) >= min)
+    };
+    match (reach(-0.01), reach(0.01)) {
+        (Some((dl, darker)), Some((ll, lighter))) => {
+            if (l - dl) <= (ll - l) {
+                darker
+            } else {
+                lighter
+            }
+        }
+        (Some((_, c)), None) | (None, Some((_, c))) => c,
+        (None, None) => {
+            if contrast(Color32::BLACK, other) >= contrast(Color32::WHITE, other) {
+                Color32::BLACK
+            } else {
+                Color32::WHITE
+            }
+        }
+    }
+}
+
+impl Draft {
+    /// The contrast `check` has in the draft now.
+    pub fn ratio(&self, check: &Check) -> f32 {
+        let fg = check.fg.map_or(Some(Color32::WHITE), |n| self.color(n));
+        match (fg, self.color(check.bg)) {
+            (Some(fg), Some(bg)) => contrast(fg, bg),
+            _ => 21.0,
+        }
+    }
+
+    /// Every check with its contrast, those that fail first.
+    pub fn readability(&self) -> Vec<(Check, f32)> {
+        let mut all: Vec<(Check, f32)> = checks(self.dark).into_iter().map(|c| (c, self.ratio(&c))).collect();
+        all.sort_by_key(|(c, r)| *r >= c.min);
+        all
+    }
+
+    /// Make `check` pass: pick, for what is drawn (or for what it is drawn on, where that is
+    /// always white), the nearest lighter or darker colour of its hue that can be read.
+    pub fn fix(&mut self, check: &Check) {
+        let Some(bg) = self.color(check.bg) else { return };
+        match check.fg {
+            Some(name) => {
+                if let Some(fg) = self.color(name) {
+                    self.pick(name, readable(fg, bg, check.min));
+                }
+            }
+            None => self.pick(check.bg, readable(bg, Color32::WHITE, check.min)),
+        }
+    }
+}
+
 /// A name no theme in `taken` has: `wanted`, or it with a number.
 pub fn free_name(wanted: &str, taken: &[String]) -> String {
     let has = |n: &str| taken.iter().any(|t| t.trim().to_lowercase() == n.to_lowercase());
@@ -383,6 +516,49 @@ mod tests {
                 assert!(near(c, own, 14), "{name} {follower}: {} for {}", theme_file::color_text(c), theme_file::color_text(own));
             }
         }
+    }
+
+    /// Every built-in theme passes the readability check, so a warning in the editor is about
+    /// what its user changed.
+    #[test]
+    fn the_built_in_themes_are_readable() {
+        for (name, t) in Tokens::builtin() {
+            let d = Draft::of(&CustomTheme { name: name.to_string(), palette: t });
+            for (c, ratio) in d.readability() {
+                assert!(ratio >= c.min, "{name}: {:?} on {} is {ratio:.2}, under {}", c.fg, c.bg, c.min);
+            }
+        }
+        assert!((contrast(Color32::WHITE, Color32::BLACK) - 21.0).abs() < 0.01);
+        // What lets the colour under it show is judged as it looks there.
+        assert!(contrast(Color32::from_white_alpha(40), Color32::BLACK) < 2.0);
+    }
+
+    /// A pair too faint to read is found, listed first, and Fix picks a colour of the same hue
+    /// that passes; where the text is always white, the colour under it is changed.
+    #[test]
+    fn a_faint_pair_is_found_and_fixed() {
+        let mut d = Draft::new("Pucat", false);
+        d.pick("group_label", Color32::from_rgb(0xB0, 0xB8, 0xC8));
+        d.pick("accent", Color32::from_rgb(0xE8, 0xD0, 0x60));
+        d.pick("nav", Color32::from_rgb(0xE8, 0xD0, 0x60));
+        let found = d.readability();
+        let failing: Vec<(Option<&str>, &str)> = found.iter().filter(|(c, r)| *r < c.min).map(|(c, _)| (c.fg, c.bg)).collect();
+        assert!(
+            failing.contains(&(Some("group_label"), "ribbon"))
+                && failing.contains(&(None, "nav"))
+                && failing.contains(&(Some("on_accent"), "accent")),
+            "{failing:?}"
+        );
+        assert!(found[0].1 < found[0].0.min && found[found.len() - 1].1 >= found[found.len() - 1].0.min, "failing first");
+        for (c, _) in found.iter().filter(|(c, r)| *r < c.min) {
+            d.fix(c);
+        }
+        assert!(d.readability().iter().all(|(c, r)| *r >= c.min), "{:?}", d.readability());
+        // The label kept its bluish hue; the side menu was darkened, the white text left alone.
+        let (h, _, _) = hsl(d.palette().group_label);
+        assert!((200.0..=240.0).contains(&h), "{h}");
+        assert!(luminance(d.palette().nav) < luminance(Color32::from_rgb(0xE8, 0xD0, 0x60)));
+        assert_eq!(entry("group_label").map(|(g, e)| (g, e.label)), Some((1, "Group label")));
     }
 
     /// A draft: one picked accent changes its followers, a colour picked by hand stays, a
