@@ -1349,3 +1349,36 @@ fn new_lists_the_problem_sheets_and_opens_one() {
     assert!(!a.session.formula_inputs().is_empty(), "the sheet is the document");
     assert!(a.session.view.formula_pane, "the Formula pane is shown");
 }
+
+/// A problem sheet picked from the Start screen opens (the owner's report): with no document
+/// open yet, `file.newSheet` was refused as a command that needs one, so File closed on an
+/// empty window with no page. It makes the first document, as a template does.
+#[test]
+fn a_problem_sheet_opens_from_the_start_screen() {
+    let sheets = warkah_engine::cmd::sheet_templates::names();
+    let Some(first) = sheets.first().copied() else { return };
+    let mut a = WordApp::new(warkah_engine::Session::new(warkah_doc::Document::new()), Services::default());
+    assert!(a.start_screen());
+    assert!(!a.has_document());
+    a.run("ui.backstage", json!({"value": true, "page": "new"})).unwrap();
+    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1440.0, 1100.0)).build_ui_state(
+        |ui, app: &mut WordApp| {
+            let ctx = ui.ctx().clone();
+            app.logic(&ctx);
+            app.ui(ui);
+        },
+        a,
+    );
+    h.run_steps(4);
+    h.get_by_label(first).click();
+    h.run_steps(4);
+    let a = h.state();
+    assert!(!a.ui.backstage, "File closes");
+    assert!(a.has_document(), "the sheet is the window's document");
+    assert!(!a.session.formula_inputs().is_empty(), "with its inputs");
+    assert!(a.session.view.formula_pane, "and the Formula pane is shown");
+    assert_eq!(a.session.documents().len(), 1, "the Start screen's placeholder is gone");
+    for id in ["file.newSheet", "file.listSheets"] {
+        assert!(crate::works_without_document(id), "{id}");
+    }
+}

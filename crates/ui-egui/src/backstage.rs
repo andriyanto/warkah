@@ -399,7 +399,11 @@ fn gallery_tile(ui: &mut Ui, app: &mut WordApp, label: &str, template: &str, she
         ui.painter().galley(pos2(r.min.x, r.max.y), galley, ui.visuals().text_color());
         if resp.clicked() {
             if sheet {
-                open_sheet(app, template);
+                // A sheet that didn't open leaves File open, with the reason in the status
+                // bar: closing it showed an empty window and no reason.
+                if !open_sheet(app, template) {
+                    return;
+                }
             } else {
                 let _ = app.run("file.new", json!({"template": template}));
             }
@@ -410,11 +414,13 @@ fn gallery_tile(ui: &mut Ui, app: &mut WordApp, label: &str, template: &str, she
 }
 
 /// Makes a new document from the problem sheet `name` and shows the Formula pane, whose Inputs
-/// tab is where its numbers are filled in.
-fn open_sheet(app: &mut WordApp, name: &str) {
-    if app.run("file.newSheet", json!({"name": name, "replaceBlank": true})).is_ok() {
+/// tab is where its numbers are filled in. Returns whether the sheet opened.
+fn open_sheet(app: &mut WordApp, name: &str) -> bool {
+    let opened = app.run("file.newSheet", json!({"name": name, "replaceBlank": true})).is_ok();
+    if opened {
         let _ = app.run("view.formulaPane", json!({"value": true}));
     }
+    opened
 }
 
 /// The problem sheets whose name contains `query` (case-insensitive); all for an empty query.

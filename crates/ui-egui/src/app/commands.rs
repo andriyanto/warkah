@@ -1123,7 +1123,9 @@ pub(crate) fn works_without_document(id: &str) -> bool {
         id,
         "file.new"
             | "file.newFromTemplate"
+            | "file.newSheet"
             | "file.listTemplates"
+            | "file.listSheets"
             | "file.open"
             | "file.close"
             | "file.options"

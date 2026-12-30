@@ -3319,3 +3319,20 @@ Tested here: `the_system_caption_is_the_themes_header` (the colours). The Window
 built on the Linux machine the work was done on: its logic was type-checked and linted there in
 a copy without the two winit calls, and the Windows build and tests are CI's. Not seen on
 Windows by the author; the glow renderer's call of the new hook is in no build of Warkah.
+
+## 160. A problem sheet opens from the Start screen (30 December 2026)
+
+The owner's report: in the first window a problem sheet picked in File › New showed nothing,
+not even a page; with a .docx open first and the sheet picked in a second window, it showed.
+
+Warkah starts on the Start screen with no document open (#1129), and only the commands listed
+in `works_without_document` run then. `file.new` and `file.newFromTemplate` are listed;
+`file.newSheet`, added with the sheets (section 119), was not. So it was refused ("No document
+is open"), the tile closed File anyway, and the window was left empty. With a document already
+open the command ran, which is the second case of the report. The tests of section 119 start in
+the editor, where a document is open, so they did not see it.
+
+- `file.newSheet` and `file.listSheets` are listed.
+- A sheet that doesn't open leaves File open, with the reason in the status bar.
+
+Test: `a_problem_sheet_opens_from_the_start_screen`, which fails without the first change.
