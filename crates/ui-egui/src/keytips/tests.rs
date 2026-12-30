@@ -624,7 +624,9 @@ fn closing_the_backstage_ends_its_keytips() {
     assert_eq!(h.state().session.doc.plain_text(warkah_doc::StoryRef::Body).trim(), "c", "C is typed");
 }
 
-/// A frame at `time` seconds, with the window holding the keyboard or not.
+/// A frame at `time` seconds, with the window holding the keyboard or not. (Only the test
+/// below uses it, and that one is not built on macOS, where this would be dead code.)
+#[cfg(not(target_os = "macos"))]
 fn timed_frame(ctx: &egui::Context, app: &mut WordApp, time: f64, focused: bool, events: Vec<egui::Event>) {
     ctx.run_ui(egui::RawInput { events, time: Some(time), focused, ..Default::default() }, |ui| logic(app, ui.ctx())).drop_without_applying_deltas();
 }

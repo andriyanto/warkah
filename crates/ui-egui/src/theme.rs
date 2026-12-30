@@ -1403,6 +1403,9 @@ mod tests {
             ["from_rgb(", "from_rgba_unmultiplied(", "from_rgba_premultiplied(", "from_gray(", "from_black_alpha(", "from_white_alpha("];
         // A colour written out: a maker called with a number, not with a document's colour.
         fn literals(text: &str) -> usize {
+            // A Windows checkout may end its lines with CR LF: without this the tests' own
+            // colours, below the line that ends the code, were counted there.
+            let text = &text.replace("\r\n", "\n");
             let code = text.split("#[cfg(test)]\nmod tests {").next().unwrap_or(text);
             MAKERS
                 .iter()
