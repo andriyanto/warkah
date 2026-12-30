@@ -694,6 +694,18 @@ impl Tokens {
             },
         }
     }
+    /// The colours of the caption the system draws above a window (Windows 11): its background
+    /// and its text, from the palette in use, so that a built-in theme, a theme of the user's
+    /// own and the Theme Editor's draft all colour it. `None`: the system's own colours, which
+    /// is what the built-in dark theme has always had; a dark theme whose header was changed
+    /// gets its header.
+    pub fn caption_colors(&self) -> Option<(Color32, Color32)> {
+        if self.dark && self.header == Tokens::dark().header {
+            return None;
+        }
+        Some((self.header, self.on_header().text))
+    }
+
     /// The colours of what is drawn straight on a window header (`header`). The light theme's
     /// header is light sage, so its greys and its accent give way to dark greens there; the dark
     /// theme's colours stay as they are.
@@ -1411,6 +1423,29 @@ mod tests {
         found.sort();
         let allowed: Vec<(String, usize)> = ALLOWED.iter().map(|(f, n)| (f.to_string(), *n)).collect();
         assert_eq!(found, allowed, "an interface colour belongs in theme::Tokens (or lower the number of one taken out)");
+    }
+
+    /// The caption the system draws above a window (Windows 11) is the header of the palette
+    /// in use: each light theme's own, a theme of the user's own, and so the Theme Editor's
+    /// draft. It was Light's sage whatever the theme. The built-in dark theme keeps the
+    /// system's caption; a dark theme with a header of its own gets it.
+    #[test]
+    fn the_system_caption_is_the_themes_header() {
+        use super::Tokens;
+        use egui::Color32;
+        let light = Tokens::light();
+        assert_eq!(light.caption_colors(), Some((light.header, light.header_ink.text)));
+        let teal = Tokens::teal();
+        assert_eq!(teal.caption_colors(), Some((teal.header, teal.header_ink.text)));
+        assert_ne!(teal.caption_colors(), light.caption_colors());
+        let mut own = light;
+        own.header = Color32::from_rgb(0x8A, 0x4A, 0x4F);
+        own.header_ink.text = Color32::WHITE;
+        assert_eq!(own.caption_colors(), Some((Color32::from_rgb(0x8A, 0x4A, 0x4F), Color32::WHITE)));
+        assert_eq!(Tokens::dark().caption_colors(), None);
+        let mut night = Tokens::dark();
+        night.header = Color32::from_rgb(0x10, 0x20, 0x40);
+        assert_eq!(night.caption_colors(), Some((night.header, night.text)));
     }
 
     /// Muted Teal is a theme of its own: applied, the interface is light and its colours are
