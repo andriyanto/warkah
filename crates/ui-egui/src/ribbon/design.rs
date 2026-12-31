@@ -1,4 +1,4 @@
-use super::common::{mi, mi_text, stack};
+use super::common::{mi, mi_icon, mi_icon_text, mi_text, stack};
 use super::{CONTENT_H, Rect, Sense, Target, Ui, WordApp, big, group, json, menu_button, small, vec2};
 
 /// The Design tab's style set gallery in a box of its own, sized from its thumbnails and clipped
@@ -72,10 +72,11 @@ pub(super) fn design(app: &mut WordApp, ui: &mut Ui) {
                         // "Open" here is roomy spacing, not the file verb: only a `spacing` row
                         // translates it, else it stays English.
                         if l == "Open" {
-                            mi_text(ui, app, crate::i18n::get("spacing", l).unwrap_or(l), "design.paragraphSpacing", json!({"value": v}));
+                            let label = crate::i18n::get("spacing", l).unwrap_or(l);
+                            mi_icon_text(ui, app, "mi.paraSpacing.open", label, "design.paragraphSpacing", json!({"value": v}));
                             continue;
                         }
-                        mi(ui, app, l, "design.paragraphSpacing", json!({"value": v}));
+                        mi_icon(ui, app, &format!("mi.paraSpacing.{v}"), l, "design.paragraphSpacing", json!({"value": v}));
                     }
                 },
             );
@@ -97,11 +98,11 @@ pub(super) fn design(app: &mut WordApp, ui: &mut Ui) {
             crate::widgets::MenuButtonOptions::new("watermark", Some("Watermark"), "Watermark", true, "design.watermark"),
             |ui, app| {
                 for w in ["DRAFT", "CONFIDENTIAL", "DO NOT COPY", "SAMPLE", "ASAP", "URGENT"] {
-                    mi(ui, app, w, "design.watermark", json!({"text": w}));
+                    mi_icon(ui, app, "mi.watermark.text", w, "design.watermark", json!({"text": w}));
                 }
                 ui.separator();
-                mi(ui, app, "Custom Watermark…", "ui.dialog", json!({"name": "watermark"}));
-                mi(ui, app, "Remove Watermark", "design.watermark", json!({"remove": true}));
+                mi_icon(ui, app, "mi.watermark.custom", "Custom Watermark…", "ui.dialog", json!({"name": "watermark"}));
+                mi_icon(ui, app, "mi.watermark.remove", "Remove Watermark", "design.watermark", json!({"remove": true}));
             },
         );
         menu_button(
@@ -109,7 +110,7 @@ pub(super) fn design(app: &mut WordApp, ui: &mut Ui) {
             app,
             crate::widgets::MenuButtonOptions::new("pageColor", Some("Page\nColor"), "Page Color", true, "design.pageColor"),
             |ui, app| {
-                mi(ui, app, "No Color", "design.pageColor", json!({"color": null}));
+                mi_icon(ui, app, "mi.color.none", "No Color", "design.pageColor", json!({"color": null}));
                 let theme = app.session.doc.settings.theme_colors.clone();
                 crate::colors::menu(ui, app, &theme, Target::cmd("design.pageColor"));
             },

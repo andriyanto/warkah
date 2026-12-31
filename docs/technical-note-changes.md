@@ -3521,3 +3521,22 @@ Tests: `every_menu_row_icon_is_drawn_and_its_own` draws the new names too, and
 nine menus on the whole window (Finish & Merge opens only with recipients), finds their rows
 and the setting in force, and turns the markup off through its row. The open menus were looked
 at in pictures from that test.
+
+## 170. Icons on the rows of the Design and Draw tabs' drop-downs (31 December 2026)
+
+More of the owner's request for icons on every drop-down whose rows can carry one
+(`crates/ui-egui/src/icons/menu_rows/design_draw.rs`, 19 more `mi.…` names):
+
+- **Design**: Paragraph Spacing's seven sets, each as two paragraphs as far apart, and their
+  lines as far apart, as the set makes them; Watermark's ready-made words (one icon for the
+  six, which differ only in the word), Custom Watermark… and Remove Watermark; No Color above
+  Page Color's swatches (§167's).
+- **Draw**: Add Pen's three kinds, and Thickness's values as a stroke of that thickness, the
+  pen's own marked on its icon where a check mark was.
+
+Left as they are: Themes', Theme Colors' and Theme Fonts' rows, which are names.
+
+Tests: `every_menu_row_icon_is_drawn_and_its_own` draws the new names too, and
+`the_design_and_draw_drop_downs_have_an_icon_on_every_row` opens the five menus on the whole
+window, finds their rows and the one thickness in force, and sets a watermark through its row.
+The open menus were looked at in pictures from that test.

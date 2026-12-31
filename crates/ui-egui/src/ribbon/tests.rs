@@ -2365,3 +2365,56 @@ fn the_references_mailings_and_review_drop_downs_have_an_icon_on_every_row() {
     h.run_steps(3);
     assert!(!h.state().session.view.show_markup);
 }
+
+/// The Design and Draw tabs' drop-downs have an icon before each row, and the pen's thickness
+/// in force is marked on its icon.
+#[test]
+fn the_design_and_draw_drop_downs_have_an_icon_on_every_row() {
+    use egui_kittest::kittest::{NodeT, Queryable};
+    let a = WordApp::new(Session::new(warkah_doc::Document::from_text("one two. three")), crate::Services::default());
+    let mut h = egui_kittest::Harness::builder().with_size(vec2(1500.0, 760.0)).build_ui_state(
+        |ui, app: &mut WordApp| {
+            let ctx = ui.ctx().clone();
+            app.logic(&ctx);
+            app.ui(ui);
+        },
+        a,
+    );
+    h.state_mut().run("ui.theme", json!({"value": "light"})).unwrap();
+    let shots = std::env::var("WARKAH_MENU_SHOTS").ok();
+    let menus: [(&str, &[&str], &[&str]); 5] = [
+        ("Design", &["Paragraph Spacing"], &["Default", "No Paragraph Space", "Compact", "Tight", "Relaxed", "Double"]),
+        ("Design", &["Watermark"], &["DRAFT", "CONFIDENTIAL", "Custom Watermark…", "Remove Watermark"]),
+        ("Design", &["Page Color", "Page\nColor"], &["No Color"]),
+        ("Draw", &["Add Pen", "Add\nPen"], &["Pencil", "Highlighter"]),
+        ("Draw", &["Thickness"], &["0.5 pt", "2.5 pt", "5 pt"]),
+    ];
+    for (i, (tab, button, rows)) in menus.iter().enumerate() {
+        h.state_mut().run("ui.tab", json!({"tab": tab})).unwrap();
+        h.run_steps(3);
+        let Some(opener) = button.iter().find_map(|n| h.query_all_by_label(n).next()) else { panic!("no {button:?}") };
+        opener.click();
+        h.run_steps(4);
+        for row in *rows {
+            assert!(h.query_all_by_label(row).next().is_some(), "{button:?}: {row}");
+        }
+        if i == 4 {
+            let marked =
+                h.query_all_by_label_contains(" pt").filter(|n| n.accesskit_node().toggled() == Some(egui::accesskit::Toggled::True)).count();
+            assert_eq!(marked, 1, "one thickness is the pen's");
+        }
+        if let Some(dir) = &shots {
+            h.render().unwrap().save(std::path::Path::new(dir).join(format!("dd-{i}.png"))).unwrap();
+        }
+        h.key_press(egui::Key::Escape);
+        h.run_steps(3);
+    }
+    // A row still runs its command.
+    h.state_mut().run("ui.tab", json!({"tab": "Design"})).unwrap();
+    h.run_steps(3);
+    h.get_by_label("Watermark").click();
+    h.run_steps(4);
+    h.get_by_label("DRAFT").click();
+    h.run_steps(3);
+    assert!(format!("{:?}", h.state().session.doc.settings).contains("DRAFT"));
+}
