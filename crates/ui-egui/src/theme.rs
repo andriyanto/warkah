@@ -1138,6 +1138,14 @@ pub fn semibold(size: f32) -> FontId {
 pub fn regular(size: f32) -> FontId {
     FontId::proportional(size)
 }
+/// [`semibold`] where the interface's fonts are installed, else [`regular`]: a context without
+/// them (a widget or an icon drawn alone) has no such family, and laying text out in a family
+/// with no fonts panics.
+pub fn semibold_or_regular(ctx: &egui::Context, size: f32) -> FontId {
+    let font = semibold(size);
+    let installed = ctx.fonts(|f| f.definitions().families.get(&font.family).is_some_and(|faces| !faces.is_empty()));
+    if installed { font } else { regular(size) }
+}
 
 /// A UI type rung: size, weight pairing, and size-specific letter-spacing (large text is
 /// tightened, small text opened). Use these instead of raw `regular(size)`/`semibold(size)`.

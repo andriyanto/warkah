@@ -12,6 +12,7 @@ use egui::Color32;
 use super::Pen;
 
 pub(crate) mod insert;
+pub(crate) mod layout;
 
 /// The design's 16-unit grid on the set's 20-unit one.
 const K: f32 = 1.25;
@@ -173,7 +174,7 @@ fn shadow(m: &M, preset: &str) -> bool {
 pub(super) fn paint(pen: &Pen, name: &str) -> bool {
     let Some(name) = name.strip_prefix("mi.") else { return false };
     let m = M { pen, faint: pen.c.gamma_multiply(0.5) };
-    if insert::paint(&m, name) {
+    if insert::paint(&m, name) || layout::paint(&m, name) {
         return true;
     }
     let (c, a) = (pen.c, pen.a);

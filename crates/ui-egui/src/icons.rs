@@ -54,7 +54,7 @@ impl Pen<'_> {
         self.p.circle_filled(self.pt(x, y), r * self.s(), c);
     }
     fn text(&self, x: f32, y: f32, size: f32, t: &str, c: Color32, bold: bool) {
-        let font = if bold { crate::theme::semibold(size * self.s()) } else { FontId::proportional(size * self.s()) };
+        let font = if bold { crate::theme::semibold_or_regular(self.p.ctx(), size * self.s()) } else { FontId::proportional(size * self.s()) };
         self.p.text(self.pt(x, y), egui::Align2::CENTER_CENTER, t, font, c);
     }
     /// Horizontal text lines (a paragraph).
@@ -1819,7 +1819,7 @@ mod tests {
     fn every_menu_row_icon_is_drawn_and_its_own() {
         let ctx = egui::Context::default();
         let mut drawn: Vec<(String, &str)> = Vec::new();
-        for name in menu_rows::NAMES.into_iter().chain(menu_rows::insert::NAMES) {
+        for name in menu_rows::NAMES.into_iter().chain(menu_rows::insert::NAMES).chain(menu_rows::layout::NAMES) {
             let mut own = false;
             let output = ctx.run_ui(egui::RawInput::default(), |ui| {
                 let r = Rect::from_min_size(Pos2::ZERO, egui::vec2(16.0, 16.0));

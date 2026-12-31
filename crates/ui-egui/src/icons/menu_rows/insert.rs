@@ -6,30 +6,30 @@
 use super::M;
 
 /// A page, plain: what a header, footer or page number is put on.
-fn sheet(m: &M) {
+pub(super) fn sheet(m: &M) {
     m.closed(&[(3.0, 1.5), (13.0, 1.5), (13.0, 14.5), (3.0, 14.5)]);
 }
 
 /// A small block in the accent.
-fn block(m: &M, x0: f32, y0: f32, x1: f32, y1: f32) {
+pub(super) fn block(m: &M, x0: f32, y0: f32, x1: f32, y1: f32) {
     m.pen.frect(x0 * super::K, y0 * super::K, x1 * super::K, y1 * super::K, m.pen.a);
 }
 
 /// Faint lines of text from `x0` to each line's end.
-fn body(m: &M, x0: f32, lines: &[(f32, f32)]) {
+pub(super) fn body(m: &M, x0: f32, lines: &[(f32, f32)]) {
     for &(y, x1) in lines {
         m.g(&[(x0, y), (x1, y)]);
     }
 }
 
 /// A pencil in the accent, its point at the lower left corner (`x`, `y`).
-fn pencil(m: &M, x: f32, y: f32) {
+pub(super) fn pencil(m: &M, x: f32, y: f32) {
     let pts = [(x, y - 1.5), (x + 3.6, y - 5.1), (x + 5.1, y - 3.6), (x + 1.5, y), (x, y)];
     m.pen.closed(&M::scaled(&pts), m.pen.a);
 }
 
 /// Three sliders: a row that opens the options.
-fn sliders(m: &M) {
+pub(super) fn sliders(m: &M) {
     for (y, knob) in [(4.5, 10.6), (8.0, 12.6), (11.5, 10.0)] {
         m.a(&[(9.5, y), (14.5, y)]);
         block(m, knob, y - 1.2, knob + 1.3, y + 1.2);

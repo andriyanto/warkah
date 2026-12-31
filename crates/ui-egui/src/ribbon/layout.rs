@@ -1,6 +1,5 @@
 use super::arrange::{align_menu, group_menu, rotate_menu, wrap_menu};
-use super::common::{mi, size_menu, stack};
-use super::language::mi_check;
+use super::common::{mi_icon, mi_icon_check, size_menu, stack};
 use super::{MeasureExt, Ui, WordApp, big, group, json, menu_button, small, vec2};
 
 // Layout › Margins, Orientation, Size and Columns: the caret section's setting has a check
@@ -22,15 +21,15 @@ pub(super) fn margins_items(ui: &mut Ui, app: &mut WordApp) {
         };
         // Mirrored margins come from the document as well as from the preset (#1181).
         let on = current == Some(k) || (k == "mirrored" && app.session.doc.settings.mirror_margins);
-        mi_check(ui, app, &label, on, "layout.margins", json!({"preset": k}));
+        mi_icon_check(ui, app, &format!("mi.margins.{k}"), &label, on, "layout.margins", json!({"preset": k}));
     }
-    mi(ui, app, "Custom Margins…", "ui.dialog", json!({"name": "pageSetup"}));
+    mi_icon(ui, app, "mi.margins.custom", "Custom Margins…", "ui.dialog", json!({"name": "pageSetup"}));
 }
 
 pub(super) fn orientation_items(ui: &mut Ui, app: &mut WordApp) {
     let land = warkah_engine::cmd::page::sect(&app.session).landscape;
-    mi_check(ui, app, "Portrait", !land, "layout.orientation", json!({"value": "portrait"}));
-    mi_check(ui, app, "Landscape", land, "layout.orientation", json!({"value": "landscape"}));
+    mi_icon_check(ui, app, "mi.orient.portrait", "Portrait", !land, "layout.orientation", json!({"value": "portrait"}));
+    mi_icon_check(ui, app, "mi.orient.landscape", "Landscape", land, "layout.orientation", json!({"value": "landscape"}));
 }
 
 pub(super) fn columns_items(ui: &mut Ui, app: &mut WordApp) {
@@ -42,10 +41,10 @@ pub(super) fn columns_items(ui: &mut Ui, app: &mut WordApp) {
         ("Left", "left", json!({"preset": "left"})),
         ("Right", "right", json!({"preset": "right"})),
     ] {
-        mi_check(ui, app, l, current == Some(k), "layout.columns", params);
+        mi_icon_check(ui, app, &format!("mi.columns.{k}"), l, current == Some(k), "layout.columns", params);
     }
     ui.separator();
-    mi(ui, app, "More Columns…", "ui.dialog", json!({"name": "columns"}));
+    mi_icon(ui, app, "mi.columns.more", "More Columns…", "ui.dialog", json!({"name": "columns"}));
 }
 
 pub(super) fn layout(app: &mut WordApp, ui: &mut Ui) {
@@ -58,12 +57,12 @@ pub(super) fn layout(app: &mut WordApp, ui: &mut Ui) {
             crate::widgets::MenuButtonOptions::new("textDirection", Some("Text\nDirection"), "Text Direction", true, "layout.textDirection"),
             |ui, app| {
                 use warkah_doc::props::TextDirection;
-                for (label, d) in [
-                    ("Horizontal", TextDirection::Horizontal),
-                    ("Rotate all text 90°", TextDirection::Down),
-                    ("Rotate all text 270°", TextDirection::Up),
+                for (label, icon, d) in [
+                    ("Horizontal", "mi.textDir.horizontal", TextDirection::Horizontal),
+                    ("Rotate all text 90°", "mi.textDir.down", TextDirection::Down),
+                    ("Rotate all text 270°", "mi.textDir.up", TextDirection::Up),
                 ] {
-                    mi_check(ui, app, label, dir == d, "layout.textDirection", json!({"value": d.ooxml()}));
+                    mi_icon_check(ui, app, icon, label, dir == d, "layout.textDirection", json!({"value": d.ooxml()}));
                 }
             },
         );
@@ -79,14 +78,14 @@ pub(super) fn layout(app: &mut WordApp, ui: &mut Ui) {
         stack(ui, |ui| {
             menu_button(ui, app, crate::widgets::MenuButtonOptions::new("breaks", Some("Breaks"), "Breaks", false, "layout.break"), |ui, app| {
                 ui.label(egui::RichText::new(tl!("Page Breaks")).strong());
-                mi(ui, app, "Page", "layout.break", json!({"kind": "page"}));
-                mi(ui, app, "Column", "layout.break", json!({"kind": "column"}));
-                mi(ui, app, "Text Wrapping", "layout.break", json!({"kind": "textWrapping"}));
+                mi_icon(ui, app, "mi.break.page", "Page", "layout.break", json!({"kind": "page"}));
+                mi_icon(ui, app, "mi.break.column", "Column", "layout.break", json!({"kind": "column"}));
+                mi_icon(ui, app, "mi.break.textWrapping", "Text Wrapping", "layout.break", json!({"kind": "textWrapping"}));
                 ui.label(egui::RichText::new(tl!("Section Breaks")).strong());
-                mi(ui, app, "Next Page", "layout.break", json!({"kind": "nextPage"}));
-                mi(ui, app, "Continuous", "layout.break", json!({"kind": "continuous"}));
-                mi(ui, app, "Even Page", "layout.break", json!({"kind": "evenPage"}));
-                mi(ui, app, "Odd Page", "layout.break", json!({"kind": "oddPage"}));
+                mi_icon(ui, app, "mi.break.nextPage", "Next Page", "layout.break", json!({"kind": "nextPage"}));
+                mi_icon(ui, app, "mi.break.continuous", "Continuous", "layout.break", json!({"kind": "continuous"}));
+                mi_icon(ui, app, "mi.break.evenPage", "Even Page", "layout.break", json!({"kind": "evenPage"}));
+                mi_icon(ui, app, "mi.break.oddPage", "Odd Page", "layout.break", json!({"kind": "oddPage"}));
             });
             menu_button(
                 ui,
@@ -99,10 +98,10 @@ pub(super) fn layout(app: &mut WordApp, ui: &mut Ui) {
                         ("Restart Each Page", "restartPage"),
                         ("Restart Each Section", "restartSection"),
                     ] {
-                        mi(ui, app, l, "layout.lineNumbers", json!({"value": v}));
+                        mi_icon(ui, app, &format!("mi.lineNumbers.{v}"), l, "layout.lineNumbers", json!({"value": v}));
                     }
                     ui.separator();
-                    mi(ui, app, "Line Numbering Options…", "ui.dialog", json!({"name": "lineNumbers"}));
+                    mi_icon(ui, app, "mi.lineNumbers.options", "Line Numbering Options…", "ui.dialog", json!({"name": "lineNumbers"}));
                 },
             );
             let hy = app.session.doc.settings.auto_hyphenation;
@@ -111,11 +110,11 @@ pub(super) fn layout(app: &mut WordApp, ui: &mut Ui) {
                 app,
                 crate::widgets::MenuButtonOptions::new("hyphenation", Some("Hyphenation"), "Hyphenation", false, "layout.hyphenation"),
                 |ui, app| {
-                    mi(ui, app, if hy { "✓ Automatic" } else { "Automatic" }, "layout.hyphenation", json!({"value": true}));
-                    mi(ui, app, if hy { "None" } else { "✓ None" }, "layout.hyphenation", json!({"value": false}));
-                    mi(ui, app, "Manual…", "ui.dialog", json!({"name": "manualHyphenation"}));
+                    mi_icon_check(ui, app, "mi.hyphen.auto", "Automatic", hy, "layout.hyphenation", json!({"value": true}));
+                    mi_icon_check(ui, app, "mi.hyphen.none", "None", !hy, "layout.hyphenation", json!({"value": false}));
+                    mi_icon(ui, app, "mi.hyphen.manual", "Manual…", "ui.dialog", json!({"name": "manualHyphenation"}));
                     ui.separator();
-                    mi(ui, app, "Hyphenation Options…", "ui.dialog", json!({"name": "hyphenation"}));
+                    mi_icon(ui, app, "mi.hyphen.options", "Hyphenation Options…", "ui.dialog", json!({"name": "hyphenation"}));
                 },
             );
         });

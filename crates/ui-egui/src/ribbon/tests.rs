@@ -2199,3 +2199,59 @@ fn the_canvas_tabs_symbol_galleries_open_under_their_own_buttons() {
         h.run_steps(3);
     }
 }
+
+/// The Layout tab's drop-downs: an icon before each row, and the setting in force marked on its
+/// icon (Hyphenation's had a check mark typed into its label).
+#[test]
+fn the_layout_drop_downs_have_an_icon_on_every_row() {
+    use egui_kittest::kittest::{NodeT, Queryable};
+    let a = WordApp::new(Session::new(warkah_doc::Document::from_text("one two. three")), crate::Services::default());
+    let mut h = egui_kittest::Harness::builder().with_size(vec2(1500.0, 760.0)).build_ui_state(
+        |ui, app: &mut WordApp| {
+            let ctx = ui.ctx().clone();
+            app.logic(&ctx);
+            app.ui(ui);
+        },
+        a,
+    );
+    h.state_mut().run("ui.theme", json!({"value": "light"})).unwrap();
+    h.state_mut().run("ui.tab", json!({"tab": "Layout"})).unwrap();
+    h.run_steps(3);
+    let shots = std::env::var("WARKAH_MENU_SHOTS").ok();
+    let on = |h: &egui_kittest::Harness<'_, WordApp>, label: &str| {
+        h.query_all_by_label(label).any(|n| n.accesskit_node().toggled() == Some(egui::accesskit::Toggled::True))
+    };
+    let menus: [(&str, &[&str], &str); 7] = [
+        ("Text Direction", &["Horizontal", "Rotate all text 90°", "Rotate all text 270°"], "Horizontal"),
+        ("Margins", &["Moderate", "Wide", "Mirrored", "Office 2003 Default", "Custom Margins…"], ""),
+        ("Orientation", &["Portrait", "Landscape"], "Portrait"),
+        ("Columns", &["One", "Two", "Three", "Left", "Right", "More Columns…"], "One"),
+        ("Breaks", &["Page", "Column", "Text Wrapping", "Next Page", "Continuous", "Even Page", "Odd Page"], ""),
+        ("Line Numbers", &["None", "Continuous", "Restart Each Page", "Restart Each Section", "Line Numbering Options…"], ""),
+        ("Hyphenation", &["Automatic", "None", "Manual…", "Hyphenation Options…"], "None"),
+    ];
+    for (i, (button, rows, in_force)) in menus.iter().enumerate() {
+        h.get_by_label(button).click();
+        h.run_steps(4);
+        for row in *rows {
+            assert!(h.query_all_by_label(row).next().is_some(), "{button}: {row}");
+        }
+        if !in_force.is_empty() {
+            assert!(on(&h, in_force), "{button}: {in_force} is the one in force");
+        }
+        if let Some(dir) = &shots {
+            h.render().unwrap().save(std::path::Path::new(dir).join(format!("layout-{i}.png"))).unwrap();
+        }
+        h.key_press(egui::Key::Escape);
+        h.run_steps(3);
+    }
+    // A row still runs its command, and the menu then marks it.
+    h.get_by_label("Hyphenation").click();
+    h.run_steps(4);
+    h.get_by_label("Automatic").click();
+    h.run_steps(3);
+    assert!(h.state().session.doc.settings.auto_hyphenation);
+    h.get_by_label("Hyphenation").click();
+    h.run_steps(4);
+    assert!(on(&h, "Automatic") && !on(&h, "None"));
+}
