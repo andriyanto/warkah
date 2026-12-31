@@ -22,6 +22,7 @@ mod language;
 mod layout;
 mod mailings;
 mod picture;
+mod picture_gallery;
 mod references;
 mod review;
 mod shape;
