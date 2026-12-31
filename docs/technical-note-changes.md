@@ -3439,3 +3439,15 @@ Tests: `every_menu_row_icon_is_drawn_and_its_own` draws the new names too, and
 `the_layout_drop_downs_have_an_icon_on_every_row` opens the seven menus on the whole window:
 their rows, the setting in force, and Automatic after a click on it. The open menus were looked
 at in pictures from that test.
+
+## 165. Notulen Offline lets the engine go before it says the work is done (31 December 2026)
+
+`a_recording_becomes_minutes_on_this_computer` failed now and then on a busy machine (once in a
+local run, and in CI on a pull request that touched nothing near it): "the engine is let go
+when the work is done" found one session still open. The worker told the window `Heard` (and
+`Notes`) while it still held the engine's session, and let it go a moment later, as the
+function returned; the test, and anything the user started at once, could see the engine in
+use. `hear` and `draft` now drop the session first and tell after.
+
+The test's stand-in session takes 40 ms to let go, as a real engine takes a moment to stop, so
+the old order fails every time, not one time in many.
