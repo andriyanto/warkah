@@ -2531,3 +2531,75 @@ fn the_watermark_menu_is_a_gallery_of_previews() {
     open(&mut h);
     assert!(marked(&h).is_empty());
 }
+
+/// The Table, Chart and Shape Format tabs' drop-downs have an icon before each row, and the
+/// setting in force is marked on its icon.
+#[test]
+fn the_table_chart_and_shape_drop_downs_have_an_icon_on_every_row() {
+    use egui_kittest::kittest::{NodeT, Queryable};
+    type Menu = (&'static str, &'static [&'static str], &'static [&'static str], &'static str);
+    let shots = std::env::var("WARKAH_MENU_SHOTS").ok();
+    let look = |name: &str, command: &str, params: Value, menus: &[Menu]| {
+        let mut a = WordApp::new(Session::new(warkah_doc::Document::from_text("one two. three")), crate::Services::default());
+        a.run(command, params).unwrap();
+        let mut h = egui_kittest::Harness::builder().with_size(vec2(1700.0, 760.0)).build_ui_state(
+            |ui, app: &mut WordApp| {
+                let ctx = ui.ctx().clone();
+                app.logic(&ctx);
+                app.ui(ui);
+            },
+            a,
+        );
+        h.state_mut().run("ui.theme", json!({"value": "light"})).unwrap();
+        for (i, (tab, button, rows, in_force)) in menus.iter().enumerate() {
+            h.state_mut().run("ui.tab", json!({"tab": tab})).unwrap();
+            h.run_steps(3);
+            let Some(opener) = button.iter().find_map(|n| h.query_all_by_label(n).next()) else { panic!("{name}: no {button:?}") };
+            opener.click();
+            h.run_steps(4);
+            for row in *rows {
+                assert!(h.query_all_by_label(row).next().is_some(), "{button:?}: {row}");
+            }
+            if !in_force.is_empty() {
+                let on = h.query_all_by_label(in_force).any(|n| n.accesskit_node().toggled() == Some(egui::accesskit::Toggled::True));
+                assert!(on, "{button:?}: {in_force} is the one in force");
+            }
+            if let Some(dir) = &shots {
+                h.render().unwrap().save(std::path::Path::new(dir).join(format!("obj-{name}-{i}.png"))).unwrap();
+            }
+            h.key_press(egui::Key::Escape);
+            h.run_steps(3);
+        }
+    };
+    look(
+        "table",
+        "insert.table",
+        json!({"rows": 2, "cols": 2}),
+        &[
+            ("Table Layout", &["Select"], &["Select Cell", "Select Column", "Select Row", "Select Table"], ""),
+            ("Table Layout", &["Delete"], &["Delete Cells", "Delete Columns", "Delete Rows", "Delete Table"], ""),
+            ("Table Layout", &["AutoFit"], &["AutoFit Contents", "AutoFit Window", "Fixed Column Width"], ""),
+            ("Table Design", &["Borders"], &["All Borders", "Outside Borders", "Inside Borders", "No Border", "Bottom Border"], ""),
+        ],
+    );
+    look(
+        "chart",
+        "insert.chart",
+        json!({"type": "bar"}),
+        &[
+            ("Chart Design", &["Chart Title", "Chart\nTitle"], &["None", "Above Chart"], ""),
+            ("Chart Design", &["Legend"], &["None", "Right", "Top", "Left", "Bottom"], ""),
+            ("Chart Design", &["Data Labels", "Data\nLabels"], &["Show"], "None"),
+        ],
+    );
+    look(
+        "shape",
+        "insert.shape",
+        json!({"kind": "rectangle", "width": 120, "height": 80}),
+        &[
+            ("Shape Format", &["Text Direction"], &["Rotate all text 90°", "Rotate all text 270°", "Stacked"], "Horizontal"),
+            ("Shape Format", &["Align Text"], &["Top", "Middle", "Bottom"], ""),
+            ("Shape Format", &["Shape Effects", "Shadow, glow and soft edges", "Effects"], &["Shadow", "Glow", "Soft Edges"], ""),
+        ],
+    );
+}

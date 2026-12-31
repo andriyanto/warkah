@@ -1,6 +1,5 @@
 use super::arrange::{align_menu, rotate_menu, rotation_field, wrap_menu};
-use super::common::{mi, size_field, stack};
-use super::language::mi_check;
+use super::common::{mi, mi_icon, mi_icon_check, size_field, stack, submenu_icon};
 use super::{Target, Ui, WordApp, big, group, json, menu_button, small, vec2};
 
 /// Shape Fill › Gradient: No Gradient, Light and Dark Variations of the shape's colour, More
@@ -86,10 +85,10 @@ pub(super) fn shape_format(app: &mut WordApp, ui: &mut Ui) {
                 app,
                 crate::widgets::MenuButtonOptions::new("shading", Some("Shape Fill"), "Shape Fill", false, "shape.fill"),
                 |ui, app| {
-                    mi(ui, app, "No Color", "shape.fill", json!({"color": null}));
+                    mi_icon(ui, app, "mi.color.none", "No Color", "shape.fill", json!({"color": null}));
                     crate::colors::menu(ui, app, &theme, Target::cmd("shape.fill"));
                     ui.separator();
-                    ui.menu_button(tl!("Gradient"), |ui| gradient_menu(ui, app, fill.as_ref()));
+                    submenu_icon(ui, "mi.fill.gradient", "Gradient", |ui| gradient_menu(ui, app, fill.as_ref()));
                 },
             );
             menu_button(
@@ -97,10 +96,10 @@ pub(super) fn shape_format(app: &mut WordApp, ui: &mut Ui) {
                 app,
                 crate::widgets::MenuButtonOptions::new("pen", Some("Shape Outline"), "Shape Outline", false, "shape.outline"),
                 |ui, app| {
-                    mi(ui, app, "No Color", "shape.outline", json!({"color": null}));
+                    mi_icon(ui, app, "mi.color.none", "No Color", "shape.outline", json!({"color": null}));
                     crate::colors::menu(ui, app, &theme, Target::cmd("shape.outline"));
                     ui.separator();
-                    ui.menu_button(tl!("Weight"), |ui| {
+                    submenu_icon(ui, "mi.outline.weight", "Weight", |ui| {
                         let color = stroke.unwrap_or(warkah_doc::Rgb::BLACK).hex();
                         for w in [0.25, 0.5, 0.75, 1.0, 1.5, 2.25, 3.0, 4.5, 6.0] {
                             mi(ui, app, &format!("{w} pt"), "shape.outline", json!({"color": color, "width": w}));
@@ -120,9 +119,9 @@ pub(super) fn shape_format(app: &mut WordApp, ui: &mut Ui) {
     if warkah_engine::cmd::canvas::selected_canvas(&app.session).is_some() {
         group(ui, "Drawing Canvas", None, app, |ui, app| {
             menu_button(ui, app, crate::widgets::MenuButtonOptions::new("canvas", Some("Drawing\nCanvas"), "Drawing Canvas", true, ""), |ui, app| {
-                mi(ui, app, "Fit", "canvas.fit", json!({}));
-                mi(ui, app, "Expand", "canvas.expand", json!({}));
-                ui.menu_button(tl!("Scale Drawing"), |ui| {
+                mi_icon(ui, app, "mi.canvas.fit", "Fit", "canvas.fit", json!({}));
+                mi_icon(ui, app, "mi.canvas.expand", "Expand", "canvas.expand", json!({}));
+                submenu_icon(ui, "mi.canvas.scale", "Scale Drawing", |ui| {
                     for pct in [50, 75, 125, 150, 200] {
                         mi(ui, app, &format!("{pct}%"), "canvas.scale", json!({"factor": pct as f32 / 100.0}));
                     }
@@ -190,19 +189,31 @@ fn shape_text_group(app: &mut WordApp, ui: &mut Ui) {
                 app,
                 crate::widgets::MenuButtonOptions::new("textDirection", Some("Text Direction"), "Text Direction", false, ""),
                 |ui, app| {
-                    for (label, vert) in [
-                        ("Horizontal", TextVert::Horz),
-                        ("Rotate all text 90°", TextVert::Vert),
-                        ("Rotate all text 270°", TextVert::Vert270),
-                        ("Stacked", TextVert::Stacked),
+                    for (label, icon, vert) in [
+                        ("Horizontal", "mi.textDir.horizontal", TextVert::Horz),
+                        ("Rotate all text 90°", "mi.textDir.down", TextVert::Vert),
+                        ("Rotate all text 270°", "mi.textDir.up", TextVert::Vert270),
+                        ("Stacked", "mi.textDir.stacked", TextVert::Stacked),
                     ] {
-                        mi_check(ui, app, label, body.vert == vert, "shape.textDirection", json!({"dir": vert.ooxml()}));
+                        mi_icon_check(ui, app, icon, label, body.vert == vert, "shape.textDirection", json!({"dir": vert.ooxml()}));
                     }
                 },
             );
             menu_button(ui, app, crate::widgets::MenuButtonOptions::new("alignText", Some("Align Text"), "Align Text", false, ""), |ui, app| {
-                for (label, anchor) in [("Top", VAlign::Top), ("Middle", VAlign::Center), ("Bottom", VAlign::Bottom)] {
-                    mi_check(ui, app, label, body.anchor == anchor, "shape.alignText", json!({"anchor": warkah_doc::props::anchor_ooxml(anchor)}));
+                for (label, icon, anchor) in [
+                    ("Top", "mi.valign.top", VAlign::Top),
+                    ("Middle", "mi.valign.middle", VAlign::Center),
+                    ("Bottom", "mi.valign.bottom", VAlign::Bottom),
+                ] {
+                    mi_icon_check(
+                        ui,
+                        app,
+                        icon,
+                        label,
+                        body.anchor == anchor,
+                        "shape.alignText",
+                        json!({"anchor": warkah_doc::props::anchor_ooxml(anchor)}),
+                    );
                 }
             });
             if body.next.is_some() {
@@ -238,14 +249,14 @@ pub(super) fn alt_text_group(ui: &mut Ui, app: &mut WordApp) {
 
 /// Shape Format › Shape Effects: Shadow, Glow and Soft Edges, each with presets and a "No …" entry.
 fn shape_effects_menu(ui: &mut Ui, app: &mut WordApp, theme: &[warkah_doc::Rgb], glow_size: Option<f32>) {
-    ui.menu_button(tl!("Shadow"), |ui| {
-        mi(ui, app, "No Shadow", "shape.effects", json!({"shadow": null}));
+    submenu_icon(ui, "mi.fx.shadow", "Shadow", |ui| {
+        mi_icon(ui, app, "mi.shadow.none", "No Shadow", "shape.effects", json!({"shadow": null}));
         ui.separator();
         for (id, label) in warkah_doc::effects::SHADOW_PRESETS {
-            mi(ui, app, label, "shape.effects", json!({"shadow": id}));
+            mi_icon(ui, app, &format!("mi.shadow.{id}"), label, "shape.effects", json!({"shadow": id}));
         }
     });
-    ui.menu_button(tl!("Glow"), |ui| {
+    submenu_icon(ui, "mi.fx.glow", "Glow", |ui| {
         mi(ui, app, "No Glow", "shape.effects", json!({"glow": null}));
         ui.separator();
         for size in [5.0, 8.0, 11.0, 18.0] {
@@ -257,7 +268,7 @@ fn shape_effects_menu(ui: &mut Ui, app: &mut WordApp, theme: &[warkah_doc::Rgb],
             crate::colors::menu(ui, app, theme, target);
         });
     });
-    ui.menu_button(tl!("Soft Edges"), |ui| {
+    submenu_icon(ui, "mi.fx.softEdges", "Soft Edges", |ui| {
         mi(ui, app, "No Soft Edges", "shape.effects", json!({"softEdge": null}));
         ui.separator();
         for r in [1.0, 2.5, 5.0, 10.0, 25.0, 50.0] {
