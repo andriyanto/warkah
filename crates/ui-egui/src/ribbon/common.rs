@@ -177,6 +177,17 @@ pub(crate) fn mi_icon(ui: &mut Ui, app: &mut WordApp, icon: &str, label: &str, i
     }
 }
 
+/// [`mi_icon`] whose text is already in the interface language.
+pub(crate) fn mi_icon_text(ui: &mut Ui, app: &mut WordApp, icon: &str, text: &str, id: &str, params: Value) {
+    let sc = crate::widgets::shortcut_text(app, id);
+    let enabled = crate::widgets::enabled(app, id);
+    let resp = ui.add_enabled_ui(enabled, |ui| crate::widgets::icon_menu_item(ui, icon, text, &sc, 200.0)).inner;
+    if resp.clicked() {
+        crate::widgets::run_from_ribbon(app, id, params);
+        ui.close();
+    }
+}
+
 /// [`mi_icon`] for a row that is one of a choice or a switch: its icon stands on a tile while
 /// `checked`.
 pub(crate) fn mi_icon_check(ui: &mut Ui, app: &mut WordApp, icon: &str, label: &str, checked: bool, id: &str, params: Value) {
