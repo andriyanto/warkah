@@ -522,7 +522,8 @@ mod tests {
     /// every colour of a theme with the editor's label and what follows the Accent.
     #[test]
     fn the_theme_file_page_matches_the_format() {
-        let page = include_str!("../../../docs/theme-file.md");
+        // A Windows checkout may end the page's lines with CR LF.
+        let page = &include_str!("../../../docs/theme-file.md").replace("\r\n", "\n");
         let example = page.split("```json").nth(1).and_then(|s| s.split("```").next()).unwrap();
         let theme = theme_file::parse(example).unwrap();
         assert_eq!(

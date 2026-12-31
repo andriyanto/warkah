@@ -3451,3 +3451,21 @@ use. `hear` and `draft` now drop the session first and tell after.
 
 The test's stand-in session takes 40 ms to let go, as a real engine takes a moment to stop, so
 the old order fails every time, not one time in many.
+
+## 166. The Printing workflow's failures on Windows and macOS (31 December 2026)
+
+Printing has failed on every run for some days; it is not a required check, so nothing stopped
+on it. Its Linux job passes. The other two fail on three things, none of them about printing:
+
+- **Windows, two tests that read the source as text.** The runner's checkout ends lines with
+  CR LF. `interface_colours_are_tokens` cuts each file at `#[cfg(test)]\nmod tests {` to leave
+  the tests' own colours out; with CR LF it found no such line and counted them (`icons.rs`
+  18 for 17, and `ink.rs`, `theme_edit.rs`, `theme_file.rs` that have none outside tests).
+  `the_theme_file_page_matches_the_format` looks for `### title\n\nhint.` in
+  `docs/theme-file.md` and did not find it. Both now read the text with CR LF made LF.
+- **macOS, Clippy.** `timed_frame` in the KeyTips tests is used by one test, which is not built
+  on macOS; there it was dead code, an error under `-D warnings`. It carries the same `cfg`.
+
+Not run here: neither Windows nor macOS. The Windows job runs on the pull request; the macOS
+job only on `main`, where Clippy stopped at this first error, so it may have more to say once
+this one is gone.
