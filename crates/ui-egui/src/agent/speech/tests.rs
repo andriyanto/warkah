@@ -26,9 +26,10 @@ fn fake(lines: Vec<Segment>) -> Transcriber {
     })
 }
 
-/// Frames of the pane's work until `done`, for at most a few seconds.
+/// Frames of the pane's work until `done`. The wait is a minute at most: heavy work takes
+/// turns in one queue for the whole process, and another test's may hold the turn meanwhile.
 fn until(app: &mut WordApp, ctx: &egui::Context, mut done: impl FnMut(&WordApp) -> bool) {
-    for _ in 0..500 {
+    for _ in 0..6_000 {
         crate::agent::drain(app, ctx);
         if done(app) {
             return;
