@@ -36,11 +36,6 @@ fn paragraph_spacing(m: &M, kind: &str) -> bool {
 
 fn watermark(m: &M, kind: &str) -> bool {
     match kind {
-        // Words across the page, behind its text.
-        "text" => {
-            sheet(m);
-            m.a(&[(4.5, 11.5), (11.5, 4.5)]);
-        }
         "custom" => {
             sheet(m);
             m.g(&[(4.5, 8.5), (9.0, 4.0)]);
@@ -107,7 +102,7 @@ pub(super) fn paint(m: &M, name: &str) -> bool {
 
 /// Every one of these icons' names, for the tests that draw them all.
 #[cfg(test)]
-pub(crate) const NAMES: [&str; 19] = [
+pub(crate) const NAMES: [&str; 18] = [
     "mi.paraSpacing.default",
     "mi.paraSpacing.none",
     "mi.paraSpacing.compact",
@@ -115,7 +110,6 @@ pub(crate) const NAMES: [&str; 19] = [
     "mi.paraSpacing.open",
     "mi.paraSpacing.relaxed",
     "mi.paraSpacing.double",
-    "mi.watermark.text",
     "mi.watermark.custom",
     "mi.watermark.remove",
     "mi.pen.pen",

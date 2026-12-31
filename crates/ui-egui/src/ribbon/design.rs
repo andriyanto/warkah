@@ -97,9 +97,7 @@ pub(super) fn design(app: &mut WordApp, ui: &mut Ui) {
             app,
             crate::widgets::MenuButtonOptions::new("watermark", Some("Watermark"), "Watermark", true, "design.watermark"),
             |ui, app| {
-                for w in ["DRAFT", "CONFIDENTIAL", "DO NOT COPY", "SAMPLE", "ASAP", "URGENT"] {
-                    mi_icon(ui, app, "mi.watermark.text", w, "design.watermark", json!({"text": w}));
-                }
+                watermark_gallery(ui, app);
                 ui.separator();
                 mi_icon(ui, app, "mi.watermark.custom", "Custom Watermark…", "ui.dialog", json!({"name": "watermark"}));
                 mi_icon(ui, app, "mi.watermark.remove", "Remove Watermark", "design.watermark", json!({"remove": true}));
@@ -117,4 +115,78 @@ pub(super) fn design(app: &mut WordApp, ui: &mut Ui) {
         );
         big(ui, app, "pageBorders", "Page\nBorders", "design.pageBorders", json!({}), false);
     });
+}
+
+/// The ready-made watermarks, in the gallery's order.
+pub(crate) const WATERMARKS: [&str; 6] = ["DRAFT", "CONFIDENTIAL", "DO NOT COPY", "SAMPLE", "ASAP", "URGENT"];
+const WATERMARKS_PER_ROW: usize = 3;
+const WATERMARK_TILE: egui::Vec2 = vec2(112.0, 130.0);
+const WATERMARK_PAGE: egui::Vec2 = vec2(76.0, 98.0);
+
+/// Design › Watermark's gallery: each ready-made watermark as a small page with its word across
+/// it, as it comes out in the document, and its name below. The one the document has is marked;
+/// a watermark of the user's own making (other words, or not across the page) marks none.
+fn watermark_gallery(ui: &mut Ui, app: &mut WordApp) {
+    let t = crate::theme::Tokens::get(ui.ctx());
+    let enabled = crate::widgets::enabled(app, "design.watermark");
+    let ready = warkah_doc::Watermark::default();
+    let current = app.session.doc.settings.watermark.clone();
+    ui.add_enabled_ui(enabled, |ui| {
+        ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
+        for row in WATERMARKS.chunks(WATERMARKS_PER_ROW) {
+            ui.horizontal(|ui| {
+                for word in row {
+                    let name = tl!(word);
+                    let on = current.as_ref().is_some_and(|w| w.text == *word && w.diagonal == ready.diagonal && w.size.is_none());
+                    let (r, resp) = ui.allocate_exact_size(WATERMARK_TILE, Sense::click());
+                    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), on, name));
+                    crate::widgets::bg(ui, r, &resp, on, &t);
+                    if ui.is_rect_visible(r) {
+                        let page = Rect::from_min_size(egui::pos2(r.center().x - WATERMARK_PAGE.x / 2.0, r.min.y + 7.0), WATERMARK_PAGE);
+                        watermark_page(ui.painter(), page, word, &ready, &t);
+                        let below = egui::pos2(r.center().x, r.max.y - 6.0);
+                        let color = if ui.is_enabled() { t.text } else { t.text_disabled };
+                        ui.painter().text(below, egui::Align2::CENTER_BOTTOM, name, egui::FontId::proportional(11.0), color);
+                    }
+                    if resp.clicked() {
+                        crate::widgets::run_from_ribbon(app, "design.watermark", json!({"text": word}));
+                        ui.close();
+                    }
+                }
+            });
+        }
+    });
+}
+
+/// A page with `word` across it as the watermark `look`: behind the text's lines, from the
+/// lower left to the upper right, as large as the page lets it be. The page is white in every
+/// theme, as the document's is.
+fn watermark_page(painter: &egui::Painter, page: Rect, word: &str, look: &warkah_doc::Watermark, t: &crate::theme::Tokens) {
+    use egui::{Color32, Stroke, pos2};
+    painter.rect_filled(page, 0.0, Color32::WHITE);
+    let inside = painter.with_clip_rect(page.shrink(1.0));
+    let color = crate::theme::c32(look.color);
+    let font = |size: f32| crate::theme::semibold_or_regular(painter.ctx(), size);
+    // Its size from its length: the word spans most of the page's diagonal.
+    let width_at_ten = painter.layout_no_wrap(word.to_string(), font(10.0), color).size().x.max(1.0);
+    let across = page.width().hypot(page.height()) * 0.66;
+    let galley = painter.layout_no_wrap(word.to_string(), font((10.0 * across / width_at_ten).clamp(6.0, 24.0)), color);
+    let angle = if look.diagonal { -std::f32::consts::FRAC_PI_4 } else { 0.0 };
+    // The text turns about its top left corner: put that where the turned text's middle is the page's.
+    let (half, (sin, cos)) = (galley.size() / 2.0, angle.sin_cos());
+    let middle = vec2(half.x * cos - half.y * sin, half.x * sin + half.y * cos);
+    inside.add(egui::epaint::TextShape::new(page.center() - middle, galley, color).with_angle(angle));
+    // The text's lines, over the watermark: three paragraphs.
+    let ink = Stroke::new(1.0, Color32::BLACK.gamma_multiply(0.22));
+    let (x0, full) = (page.min.x + 9.0, page.width() - 18.0);
+    let mut y = page.min.y + 11.0;
+    for share in [1.0, 1.0, 0.7, 0.0, 1.0, 1.0, 1.0, 0.55, 0.0, 1.0, 1.0, 0.8] {
+        if share > 0.0 {
+            inside.line_segment([pos2(x0, y.round() + 0.5), pos2(x0 + full * share, y.round() + 0.5)], ink);
+            y += 6.5;
+        } else {
+            y += 4.0;
+        }
+    }
+    painter.rect_stroke(page, 0.0, Stroke::new(1.0, t.border_strong), egui::StrokeKind::Inside);
 }

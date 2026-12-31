@@ -3563,3 +3563,26 @@ Tests: `every_menu_row_icon_is_drawn_and_its_own` draws the new names too, and
 whole window with a picture selected, finds their rows and the wrapping in force, and wraps the
 picture square through its row. The three were looked at in pictures from that test; Group
 (off with one object selected) and the submenus were not opened.
+
+## 172. Design › Watermark is a gallery of previews (31 December 2026)
+
+The owner's design, approved before this was written. The six ready-made watermarks were six
+rows of words (§170 gave them one icon between them); they are now a gallery, three to a row,
+as the Shapes menu has one (`watermark_gallery` in `crates/ui-egui/src/ribbon/design.rs`):
+
+- **A tile** is a small page with the word across it as the document gets it: the ready-made
+  watermark's colour, from the lower left to the upper right, behind the text's lines, as large
+  as the word's length lets it be. The page is white in every theme, as the document's is. The
+  word's name is below the page, for the long ones whose letters come out small.
+- **The document's own watermark** is marked, as a ribbon button in force is. A watermark of
+  the user's making (other words, or not across the page) marks none.
+- **Custom Watermark… and Remove Watermark** are rows below the gallery, as before. §170's
+  icon for the six rows (`mi.watermark.text`) has no row left and is gone.
+
+A tile reports itself as a button, toggled or not, with the word as its name, so it is found
+and read as its row was.
+
+Test: `the_watermark_menu_is_a_gallery_of_previews`: the tiles are pages, three to a row, with
+the two rows below; none is marked without a watermark, the one clicked is set and then
+marked, and words of the user's own mark none. The menu was looked at in pictures from it,
+without a watermark and with one.
