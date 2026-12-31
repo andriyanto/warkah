@@ -2479,3 +2479,55 @@ fn the_arrange_drop_downs_have_an_icon_on_every_row() {
     h.run_steps(3);
     assert_eq!(wrap(h.state()), Some(warkah_doc::para::Wrap::Square));
 }
+
+/// Design › Watermark is a gallery: the six ready-made watermarks as pages, three to a row, the
+/// document's own marked, and none marked for a watermark of the user's making.
+#[test]
+fn the_watermark_menu_is_a_gallery_of_previews() {
+    use egui_kittest::kittest::{NodeT, Queryable};
+    let a = WordApp::new(Session::new(warkah_doc::Document::from_text("one two. three")), crate::Services::default());
+    let mut h = egui_kittest::Harness::builder().with_size(vec2(1500.0, 760.0)).build_ui_state(
+        |ui, app: &mut WordApp| {
+            let ctx = ui.ctx().clone();
+            app.logic(&ctx);
+            app.ui(ui);
+        },
+        a,
+    );
+    h.state_mut().run("ui.theme", json!({"value": "light"})).unwrap();
+    h.state_mut().run("ui.tab", json!({"tab": "Design"})).unwrap();
+    h.run_steps(3);
+    let open = |h: &mut egui_kittest::Harness<'_, WordApp>| {
+        h.get_by_label("Watermark").click();
+        h.run_steps(4);
+    };
+    let marked = |h: &egui_kittest::Harness<'_, WordApp>| -> Vec<&'static str> {
+        let on = |w: &str| h.get_by_label(w).accesskit_node().toggled() == Some(egui::accesskit::Toggled::True);
+        super::design::WATERMARKS.into_iter().filter(|w| on(w)).collect()
+    };
+    open(&mut h);
+    let at = |h: &egui_kittest::Harness<'_, WordApp>, w: &str| h.get_by_label(w).rect();
+    let (draft, confidential, sample) = (at(&h, "DRAFT"), at(&h, "CONFIDENTIAL"), at(&h, "SAMPLE"));
+    assert!(draft.width() > 100.0 && draft.height() > 120.0, "a page, not a row: {draft:?}");
+    assert_eq!((draft.min.y, draft.min.x), (confidential.min.y, sample.min.x), "three to a row");
+    assert!(confidential.min.x > draft.max.x && sample.min.y > draft.max.y);
+    assert!(h.query_all_by_label("Custom Watermark…").next().is_some() && h.query_all_by_label("Remove Watermark").next().is_some());
+    assert!(marked(&h).is_empty(), "no watermark yet");
+    if let Ok(dir) = std::env::var("WARKAH_MENU_SHOTS") {
+        h.render().unwrap().save(std::path::Path::new(&dir).join("watermark-0.png")).unwrap();
+    }
+    h.get_by_label("SAMPLE").click();
+    h.run_steps(3);
+    assert_eq!(h.state().session.doc.settings.watermark.as_ref().map(|w| w.text.as_str()), Some("SAMPLE"));
+    open(&mut h);
+    assert_eq!(marked(&h), ["SAMPLE"]);
+    if let Ok(dir) = std::env::var("WARKAH_MENU_SHOTS") {
+        h.render().unwrap().save(std::path::Path::new(&dir).join("watermark-1.png")).unwrap();
+    }
+    h.key_press(egui::Key::Escape);
+    h.run_steps(3);
+    // Words of the user's own: none of the six.
+    h.state_mut().run("design.watermark", json!({"text": "RAHASIA"})).unwrap();
+    open(&mut h);
+    assert!(marked(&h).is_empty());
+}

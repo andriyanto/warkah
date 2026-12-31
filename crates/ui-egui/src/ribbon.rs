@@ -38,6 +38,8 @@ use charts::{chart_design, smart_art_design};
 pub(crate) use common::size_menu;
 use common::{custom_groups, edge_cue};
 pub(crate) use common::{mi, mi_icon, submenu_icon};
+#[cfg(test)]
+pub(crate) use design::WATERMARKS;
 use design::design;
 #[cfg(test)]
 use design::style_set_box;
