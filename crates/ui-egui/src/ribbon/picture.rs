@@ -64,7 +64,7 @@ pub(super) fn picture_format(app: &mut WordApp, ui: &mut Ui) {
             crate::widgets::MenuButtonOptions::new("picture", Some("Transparency"), "Picture transparency", true, "picture.transparency"),
             |ui, app| {
                 let values = [0.0_f32, 15.0, 30.0, 50.0, 65.0, 80.0, 95.0].map(|v| (v, format!("{v:.0}%")));
-                gallery(ui, app, "picture.transparency", 4, 92.0, &transparency_tiles(&values));
+                gallery(ui, app, "picture.transparency", 4, 106.0, &transparency_tiles(&values));
                 ui.separator();
                 // An exact value, dragged with a live preview: absolute from the original
                 // pixels, one undo step for the whole drag (same pattern as Size › W/H).

@@ -3623,21 +3623,22 @@ Corrections, Color, Transparency, Styles and Border were rows of words; each cho
 tile (`crates/ui-egui/src/ribbon/picture_gallery.rs`): a small white page with a sample picture
 on it as the choice makes it, and the choice's name below.
 
-- **The sample** is drawn here: a sun over two mountains. It is the same in every tile, so the
-  tiles differ only by what the choice changes. It is not the selected picture: its pixels are
-  not at hand in the menu, and a correction is worked into them when it is made, so a tile
-  could not show "this picture, brighter" without doing the work for every tile.
-- **What a tile shows**: brightness, contrast and saturation are worked on the sample's
-  colours, as are grayscale, sepia and washout; Sharpen draws the shapes' edges and Soften
-  gives them a halo, which is as near as five flat shapes come to either; transparency lets
-  the lines of text behind the picture through; the styles and borders are drawn on the page
-  around it (a mat and a line, a heavy frame, round corners, an edge that fades into the page,
-  a shadow, a border of three widths).
+- **The sample** is a picture of the owner's (a robot writing on a bench in a park, which he
+  had Gemini make and gave under CC0-1.0), cut to the robot and its bench and built in at 168 ×
+  136 pixels, twice a tile's size (`crates/ui-egui/assets/picture-sample.jpg`, with its row in
+  `ATTRIBUTION.md`). It is the same in every tile, so the tiles differ only by what the choice
+  changes. It is not the selected picture: that one's pixels are not at hand in the menu, and a
+  correction is worked into them when it is made, so a tile could not show "this picture,
+  brighter" without doing the work for every tile. (The first sample was drawn in code, a sun
+  over two mountains; the owner found it too like another product's picture icon.)
+- **What a tile shows** is worked on the sample's own pixels, once for each choice and kept as a
+  texture: brightness, contrast and saturation, grayscale, sepia and washout colour by colour;
+  Soften as a blur and Sharpen as what a blur takes away, given back; transparency as the
+  pixels' own, with lines of text behind the picture. The styles and borders are drawn on the
+  page around it (a mat and a line, a heavy frame, round corners, an edge that fades into the
+  page, a shadow, a border of three widths).
 - **Rows**: three tiles to a row, four for Color and Transparency. Transparency keeps its box
   for an exact value below the tiles. Icon Color is a colour menu and stays one.
-- The sample's five colours are a picture's, not the interface's, so the file is named in
-  `interface_colours_are_tokens` with their count.
-
 No tile is marked as in force: what was done to a picture is not kept apart from its pixels.
 
 Test: `the_picture_menus_are_galleries_of_previews` opens the five menus on the whole window
