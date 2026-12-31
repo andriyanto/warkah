@@ -3540,3 +3540,26 @@ Tests: `every_menu_row_icon_is_drawn_and_its_own` draws the new names too, and
 `the_design_and_draw_drop_downs_have_an_icon_on_every_row` opens the five menus on the whole
 window, finds their rows and the one thickness in force, and sets a watermark through its row.
 The open menus were looked at in pictures from that test.
+
+## 171. Icons on the rows of the Arrange group's drop-downs (31 December 2026)
+
+More of the owner's request for icons on every drop-down whose rows can carry one: the Arrange
+group, which the Picture Format, Shape Format and other object tabs share, and whose Wrap Text
+rows the canvas's context menu shows too
+(`crates/ui-egui/src/icons/menu_rows/arrange.rs`, 30 more `mi.…` names):
+
+- **Wrap Text**: the seven styles as an object among lines of text (in the line, the text
+  around its box, along its outline, into it, above and below only, over it, under it), Move
+  with Text and Fix Position on Page, and Wrap Text Sides with its four rows. The style and
+  side in force are marked on their icons, where a check mark was.
+- **Rotate**: a quarter turn either way, and the two flips across a dotted line.
+- **Group**: two objects in one frame, and apart.
+- **Align**: the line the objects are brought to, in the accent, with two objects on it; the
+  two submenus (to the page, to the margin) and their rows; the two ways to distribute; Select
+  Objects (§161's).
+
+Tests: `every_menu_row_icon_is_drawn_and_its_own` draws the new names too, and
+`the_arrange_drop_downs_have_an_icon_on_every_row` opens Wrap Text, Rotate and Align on the
+whole window with a picture selected, finds their rows and the wrapping in force, and wraps the
+picture square through its row. The three were looked at in pictures from that test; Group
+(off with one object selected) and the submenus were not opened.

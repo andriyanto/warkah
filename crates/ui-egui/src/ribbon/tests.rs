@@ -2418,3 +2418,64 @@ fn the_design_and_draw_drop_downs_have_an_icon_on_every_row() {
     h.run_steps(3);
     assert!(format!("{:?}", h.state().session.doc.settings).contains("DRAFT"));
 }
+
+/// The Arrange group's drop-downs (here on Picture Format) have an icon before each row, and
+/// the wrapping in force is marked on its icon.
+#[test]
+fn the_arrange_drop_downs_have_an_icon_on_every_row() {
+    use egui_kittest::kittest::{NodeT, Queryable};
+    let mut a = WordApp::new(Session::new(warkah_doc::Document::from_text("one two. three")), crate::Services::default());
+    a.run("insert.picture", json!({"data": png_data()})).unwrap();
+    let mut h = egui_kittest::Harness::builder().with_size(vec2(1700.0, 760.0)).build_ui_state(
+        |ui, app: &mut WordApp| {
+            let ctx = ui.ctx().clone();
+            app.logic(&ctx);
+            app.ui(ui);
+        },
+        a,
+    );
+    h.state_mut().run("ui.theme", json!({"value": "light"})).unwrap();
+    h.state_mut().run("ui.tab", json!({"tab": "Picture Format"})).unwrap();
+    h.run_steps(3);
+    let shots = std::env::var("WARKAH_MENU_SHOTS").ok();
+    let on = |h: &egui_kittest::Harness<'_, WordApp>, label: &str| {
+        h.query_all_by_label(label).any(|n| n.accesskit_node().toggled() == Some(egui::accesskit::Toggled::True))
+    };
+    let menus: [(&[&str], &[&str], &str); 3] = [
+        (
+            &["Wrap Text", "Wrap\nText"],
+            &["Square", "Tight", "Through", "Top and Bottom", "Behind Text", "In Front of Text", "Wrap Text Sides"],
+            "In Line with Text",
+        ),
+        (&["Rotate"], &["Rotate Right 90°", "Rotate Left 90°", "Flip Vertical", "Flip Horizontal"], ""),
+        (
+            &["Align"],
+            &["Align Left", "Align Center", "Align Bottom", "Align to Page", "Align to Margin", "Distribute Horizontally", "Select Objects"],
+            "",
+        ),
+    ];
+    for (i, (button, rows, in_force)) in menus.iter().enumerate() {
+        let Some(opener) = button.iter().find_map(|n| h.query_all_by_label(n).next()) else { panic!("no {button:?}") };
+        opener.click();
+        h.run_steps(4);
+        for row in *rows {
+            assert!(h.query_all_by_label(row).next().is_some(), "{button:?}: {row}");
+        }
+        if !in_force.is_empty() {
+            assert!(on(&h, in_force), "{button:?}: {in_force} is the one in force");
+        }
+        if let Some(dir) = &shots {
+            h.render().unwrap().save(std::path::Path::new(dir).join(format!("arr-{i}.png"))).unwrap();
+        }
+        h.key_press(egui::Key::Escape);
+        h.run_steps(3);
+    }
+    // A row still runs its command, and the menu then marks it.
+    let wrap = |a: &WordApp| warkah_engine::cmd::objects::selected(&a.session).and_then(|(_, o)| o.frame().map(|(_, _, f)| f.wrap));
+    let Some(opener) = ["Wrap Text", "Wrap\nText"].iter().find_map(|n| h.query_all_by_label(n).next()) else { panic!("no Wrap Text") };
+    opener.click();
+    h.run_steps(4);
+    h.get_by_label("Square").click();
+    h.run_steps(3);
+    assert_eq!(wrap(h.state()), Some(warkah_doc::para::Wrap::Square));
+}

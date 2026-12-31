@@ -11,6 +11,7 @@ use egui::Color32;
 
 use super::Pen;
 
+pub(crate) mod arrange;
 pub(crate) mod design_draw;
 pub(crate) mod home_more;
 pub(crate) mod insert;
@@ -182,6 +183,7 @@ pub(super) fn paint(pen: &Pen, name: &str) -> bool {
         || home_more::paint(&m, name)
         || refs_mail_review::paint(&m, name)
         || design_draw::paint(&m, name)
+        || arrange::paint(&m, name)
     {
         return true;
     }
