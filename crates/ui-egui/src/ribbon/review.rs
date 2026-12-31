@@ -1,4 +1,4 @@
-use super::common::{mi, stack};
+use super::common::{mi_icon, mi_icon_check, stack};
 use super::language::language_menu;
 use super::{Ui, WordApp, big, big_toggle, group, json, menu_button, small};
 
@@ -67,8 +67,9 @@ pub(super) fn review(app: &mut WordApp, ui: &mut Ui) {
                     "review.markup",
                 ),
                 |ui, app| {
-                    mi(ui, app, "All Markup", "review.markup", json!({"value": "all"}));
-                    mi(ui, app, "No Markup", "review.markup", json!({"value": "noMarkup"}));
+                    let all = app.session.view.show_markup;
+                    mi_icon_check(ui, app, "mi.markup.all", "All Markup", all, "review.markup", json!({"value": "all"}));
+                    mi_icon_check(ui, app, "mi.markup.noMarkup", "No Markup", !all, "review.markup", json!({"value": "noMarkup"}));
                 },
             );
             small(
@@ -83,16 +84,16 @@ pub(super) fn review(app: &mut WordApp, ui: &mut Ui) {
     });
     group(ui, "Changes", None, app, |ui, app| {
         menu_button(ui, app, crate::widgets::MenuButtonOptions::new("accept", Some("Accept"), "Accept", true, "review.accept"), |ui, app| {
-            mi(ui, app, "Accept and Move to Next", "review.accept", json!({"next": true}));
-            mi(ui, app, "Accept This Change", "review.accept", json!({}));
-            mi(ui, app, "Accept All Changes", "review.acceptAll", json!({}));
-            mi(ui, app, "Accept All Changes and Stop Tracking", "review.acceptAll", json!({"stopTracking": true}));
+            mi_icon(ui, app, "mi.accept.next", "Accept and Move to Next", "review.accept", json!({"next": true}));
+            mi_icon(ui, app, "mi.accept.this", "Accept This Change", "review.accept", json!({}));
+            mi_icon(ui, app, "mi.accept.all", "Accept All Changes", "review.acceptAll", json!({}));
+            mi_icon(ui, app, "mi.accept.allStop", "Accept All Changes and Stop Tracking", "review.acceptAll", json!({"stopTracking": true}));
         });
         menu_button(ui, app, crate::widgets::MenuButtonOptions::new("reject", Some("Reject"), "Reject", true, "review.reject"), |ui, app| {
-            mi(ui, app, "Reject and Move to Next", "review.reject", json!({"next": true}));
-            mi(ui, app, "Reject Change", "review.reject", json!({}));
-            mi(ui, app, "Reject All Changes", "review.rejectAll", json!({}));
-            mi(ui, app, "Reject All Changes and Stop Tracking", "review.rejectAll", json!({"stopTracking": true}));
+            mi_icon(ui, app, "mi.reject.next", "Reject and Move to Next", "review.reject", json!({"next": true}));
+            mi_icon(ui, app, "mi.reject.this", "Reject Change", "review.reject", json!({}));
+            mi_icon(ui, app, "mi.reject.all", "Reject All Changes", "review.rejectAll", json!({}));
+            mi_icon(ui, app, "mi.reject.allStop", "Reject All Changes and Stop Tracking", "review.rejectAll", json!({"stopTracking": true}));
         });
         stack(ui, |ui| {
             small(

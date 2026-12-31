@@ -1,5 +1,4 @@
-use super::common::{mi, stack};
-use super::language::mi_check;
+use super::common::{mi_icon, mi_icon_check, stack};
 use super::{Ui, WordApp, big, group, json, menu_button, small};
 
 pub(super) fn mailings(app: &mut WordApp, ui: &mut Ui) {
@@ -24,7 +23,7 @@ pub(super) fn mailings(app: &mut WordApp, ui: &mut Ui) {
                     ("Normal Word Document", "normal"),
                 ] {
                     let current = kind == k || (k == "normal" && kind.is_empty());
-                    mi_check(ui, app, label, current, "mailings.start", json!({"kind": k}));
+                    mi_icon_check(ui, app, &format!("mi.merge.{k}"), label, current, "mailings.start", json!({"kind": k}));
                 }
             },
         );
@@ -34,8 +33,8 @@ pub(super) fn mailings(app: &mut WordApp, ui: &mut Ui) {
             app,
             crate::widgets::MenuButtonOptions::new("recipients", Some("Select\nRecipients"), "Select Recipients", true, "mailings.recipients"),
             |ui, app| {
-                mi(ui, app, "Type a New List…", "ui.dialog", json!({"name": "newRecipientList"}));
-                mi(ui, app, "Use an Existing List…", "ui.openRecipientList", json!({}));
+                mi_icon(ui, app, "mi.recipients.new", "Type a New List…", "ui.dialog", json!({"name": "newRecipientList"}));
+                mi_icon(ui, app, "mi.recipients.existing", "Use an Existing List…", "ui.openRecipientList", json!({}));
             },
         );
         big(ui, app, "editRecipients", "Edit\nRecipient List", "mailings.editRecipients", json!({}), false);
@@ -48,10 +47,10 @@ pub(super) fn mailings(app: &mut WordApp, ui: &mut Ui) {
         stack(ui, |ui| {
             // The merge rules the engine knows; If and Skip Record If ask for their condition.
             menu_button(ui, app, crate::widgets::MenuButtonOptions::new("rules", Some("Rules"), "Rules", false, "mailings.rules"), |ui, app| {
-                mi(ui, app, "If…Then…Else…", "mailings.rules", json!({"rule": "IF"}));
-                mi(ui, app, "Merge Record #", "mailings.rules", json!({"rule": "MERGEREC"}));
-                mi(ui, app, "Next Record", "mailings.rules", json!({"rule": "NEXT"}));
-                mi(ui, app, "Skip Record If…", "mailings.rules", json!({"rule": "SKIPIF"}));
+                mi_icon(ui, app, "mi.rule.IF", "If…Then…Else…", "mailings.rules", json!({"rule": "IF"}));
+                mi_icon(ui, app, "mi.rule.MERGEREC", "Merge Record #", "mailings.rules", json!({"rule": "MERGEREC"}));
+                mi_icon(ui, app, "mi.rule.NEXT", "Next Record", "mailings.rules", json!({"rule": "NEXT"}));
+                mi_icon(ui, app, "mi.rule.SKIPIF", "Skip Record If…", "mailings.rules", json!({"rule": "SKIPIF"}));
             });
             small(
                 ui,
@@ -97,8 +96,8 @@ pub(super) fn mailings(app: &mut WordApp, ui: &mut Ui) {
             app,
             crate::widgets::MenuButtonOptions::new("finish", Some("Finish &\nMerge"), "Finish & Merge", true, "mailings.finish"),
             |ui, app| {
-                mi(ui, app, "Edit Individual Documents…", "mailings.finish", json!({}));
-                mi(ui, app, "Print Documents…", "mailings.printDocuments", json!({}));
+                mi_icon(ui, app, "mi.finish.edit", "Edit Individual Documents…", "mailings.finish", json!({}));
+                mi_icon(ui, app, "mi.finish.print", "Print Documents…", "mailings.printDocuments", json!({}));
             },
         );
     });

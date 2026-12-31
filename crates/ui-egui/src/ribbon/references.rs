@@ -1,4 +1,4 @@
-use super::common::{mi, mi_text, stack};
+use super::common::{mi, mi_icon, mi_text, stack};
 use super::language::mi_check;
 use super::{Ui, WordApp, big, group, json, menu_button, small};
 
@@ -9,11 +9,18 @@ pub(super) fn references(app: &mut WordApp, ui: &mut Ui) {
             app,
             crate::widgets::MenuButtonOptions::new("toc", Some("Table of\nContents"), "Table of Contents", true, "references.toc"),
             |ui, app| {
-                mi(ui, app, "Automatic Table 1 (3 levels)", "references.toc", json!({"levels": 3}));
-                mi(ui, app, "Automatic Table 2 (2 levels)", "references.toc", json!({"levels": 2, "title": "Table of Contents"}));
+                mi_icon(ui, app, "mi.toc.auto1", "Automatic Table 1 (3 levels)", "references.toc", json!({"levels": 3}));
+                mi_icon(
+                    ui,
+                    app,
+                    "mi.toc.auto2",
+                    "Automatic Table 2 (2 levels)",
+                    "references.toc",
+                    json!({"levels": 2, "title": "Table of Contents"}),
+                );
                 ui.separator();
-                mi(ui, app, "Custom Table of Contents…", "ui.dialog", json!({"name": "toc"}));
-                mi(ui, app, "Remove Table of Contents", "references.removeToc", json!({}));
+                mi_icon(ui, app, "mi.toc.custom", "Custom Table of Contents…", "ui.dialog", json!({"name": "toc"}));
+                mi_icon(ui, app, "mi.toc.remove", "Remove Table of Contents", "references.removeToc", json!({}));
             },
         );
         stack(ui, |ui| {
@@ -22,9 +29,9 @@ pub(super) fn references(app: &mut WordApp, ui: &mut Ui) {
                 app,
                 crate::widgets::MenuButtonOptions::new("addText", Some("Add Text"), "Add Text", false, "references.addText"),
                 |ui, app| {
-                    mi(ui, app, "Do Not Show in TOC", "references.addText", json!({"level": 0}));
+                    mi_icon(ui, app, "mi.addText.0", "Do Not Show in TOC", "references.addText", json!({"level": 0}));
                     for l in 1..=3u64 {
-                        mi(ui, app, &format!("Level {l}"), "references.addText", json!({"level": l}));
+                        mi_icon(ui, app, &format!("mi.addText.{l}"), &format!("Level {l}"), "references.addText", json!({"level": l}));
                     }
                 },
             );
