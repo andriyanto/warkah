@@ -3469,3 +3469,23 @@ on it. Its Linux job passes. The other two fail on three things, none of them ab
 Not run here: neither Windows nor macOS. The Windows job runs on the pull request; the macOS
 job only on `main`, where Clippy stopped at this first error, so it may have more to say once
 this one is gone.
+
+## 167. Icons on more of the Home tab's drop-down rows (31 December 2026)
+
+The Home tab's part of the owner's request for icons on every drop-down whose rows can carry
+one, after §161 (`crates/ui-egui/src/icons/menu_rows/home_more.rs`, 16 more `mi.…` names):
+
+- **Change Case**: the row's own effect on a pair of letters.
+- **Line and Paragraph Spacing**: each value's three lines as far apart as the value makes
+  them, least to most, so the six rows differ and every label of the menu starts at one place;
+  room made above a paragraph; the room below one taken away; the options' sliders.
+- **Automatic** above Font Color's swatches (a swatch in the icon colour) and **No Color**
+  above Shading's (an empty swatch, struck through).
+
+Left as they are: Numbering's and Multilevel List's rows, whose labels are the formats
+themselves; Underline's, which are drawn samples of each line; Bullets, which is its own change.
+
+Tests: `every_menu_row_icon_is_drawn_and_its_own` draws the new names too, and
+`change_case_and_line_spacing_have_an_icon_on_every_row` opens the two menus on the whole
+window and changes the case through one. The open menus were looked at in pictures from it; the
+two colour rows were not opened.

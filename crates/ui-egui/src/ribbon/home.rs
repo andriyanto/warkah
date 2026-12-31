@@ -108,11 +108,11 @@ pub(super) fn home(app: &mut WordApp, ui: &mut Ui) {
                 small(ui, app, "grow", None, "Increase Font Size", crate::widgets::ButtonAction::new("format.growFont", json!({}), false));
                 small(ui, app, "shrink", None, "Decrease Font Size", crate::widgets::ButtonAction::new("format.shrinkFont", json!({}), false));
                 menu_button(ui, app, crate::widgets::MenuButtonOptions::new("case", None, "Change Case", false, "format.changeCase"), |ui, app| {
-                    mi(ui, app, "Sentence case.", "format.changeCase", json!({"mode": "sentence"}));
-                    mi(ui, app, "lowercase", "format.changeCase", json!({"mode": "lower"}));
-                    mi(ui, app, "UPPERCASE", "format.changeCase", json!({"mode": "upper"}));
-                    mi(ui, app, "Capitalize Each Word", "format.changeCase", json!({"mode": "title"}));
-                    mi(ui, app, "tOGGLE cASE", "format.changeCase", json!({"mode": "toggle"}));
+                    mi_icon(ui, app, "mi.case.sentence", "Sentence case.", "format.changeCase", json!({"mode": "sentence"}));
+                    mi_icon(ui, app, "mi.case.lower", "lowercase", "format.changeCase", json!({"mode": "lower"}));
+                    mi_icon(ui, app, "mi.case.upper", "UPPERCASE", "format.changeCase", json!({"mode": "upper"}));
+                    mi_icon(ui, app, "mi.case.title", "Capitalize Each Word", "format.changeCase", json!({"mode": "title"}));
+                    mi_icon(ui, app, "mi.case.toggle", "tOGGLE cASE", "format.changeCase", json!({"mode": "toggle"}));
                 });
                 small(ui, app, "clear", None, "Clear All Formatting", crate::widgets::ButtonAction::new("format.clear", json!({}), false));
                 small(ui, app, "phonetic", None, "Phonetic Guide", crate::widgets::ButtonAction::new("format.phonetic", json!({}), false));
@@ -186,7 +186,7 @@ pub(super) fn home(app: &mut WordApp, ui: &mut Ui) {
                     sw,
                     |ui, app| {
                         let _ = crate::widgets::take_hover(ui.ctx());
-                        mi(ui, app, "Automatic", "format.color", json!({"color": "auto"}));
+                        mi_icon(ui, app, "mi.color.auto", "Automatic", "format.color", json!({"color": "auto"}));
                         let theme = app.session.doc.settings.theme_colors.clone();
                         crate::colors::menu(ui, app, &theme, Target::cmd("format.color").remember(Remember::FontColor));
                         if let Some(c) = crate::widgets::take_hover(ui.ctx()) {
@@ -308,13 +308,13 @@ pub(super) fn home(app: &mut WordApp, ui: &mut Ui) {
                     app,
                     crate::widgets::MenuButtonOptions::new("lineSpacing", None, "Line and Paragraph Spacing", false, "para.lineSpacing"),
                     |ui, app| {
-                        for v in [1.0, 1.15, 1.5, 2.0, 2.5, 3.0] {
-                            mi(ui, app, &format!("{v}"), "para.lineSpacing", json!({"value": v}));
+                        for (i, v) in [1.0, 1.15, 1.5, 2.0, 2.5, 3.0].into_iter().enumerate() {
+                            mi_icon(ui, app, &format!("mi.spacing.{i}"), &format!("{v}"), "para.lineSpacing", json!({"value": v}));
                         }
                         ui.separator();
-                        mi(ui, app, "Add Space Before Paragraph", "para.addSpaceBefore", json!({}));
-                        mi(ui, app, "Remove Space After Paragraph", "para.removeSpaceAfter", json!({}));
-                        mi(ui, app, "Line Spacing Options…", "para.dialog", json!({}));
+                        mi_icon(ui, app, "mi.spacing.before", "Add Space Before Paragraph", "para.addSpaceBefore", json!({}));
+                        mi_icon(ui, app, "mi.spacing.after", "Remove Space After Paragraph", "para.removeSpaceAfter", json!({}));
+                        mi_icon(ui, app, "mi.spacing.options", "Line Spacing Options…", "para.dialog", json!({}));
                     },
                 );
                 let sw = warkah_doc::Rgb::parse(&app.canvas.last_shading).map(crate::theme::c32);
@@ -326,7 +326,7 @@ pub(super) fn home(app: &mut WordApp, ui: &mut Ui) {
                     crate::widgets::ButtonAction::new("para.shading", json!({"color": app.canvas.last_shading.clone()}), false),
                     sw,
                     |ui, app| {
-                        mi(ui, app, "No Color", "para.shading", json!({"color": null}));
+                        mi_icon(ui, app, "mi.color.none", "No Color", "para.shading", json!({"color": null}));
                         let theme = app.session.doc.settings.theme_colors.clone();
                         crate::colors::menu(ui, app, &theme, Target::cmd("para.shading").remember(Remember::Shading));
                     },

@@ -2255,3 +2255,45 @@ fn the_layout_drop_downs_have_an_icon_on_every_row() {
     h.run_steps(4);
     assert!(on(&h, "Automatic") && !on(&h, "None"));
 }
+
+/// More of the Home tab's drop-downs: Change Case and Line and Paragraph Spacing have an icon
+/// before each row, and a row still runs its command.
+#[test]
+fn change_case_and_line_spacing_have_an_icon_on_every_row() {
+    use egui_kittest::kittest::Queryable;
+    let a = WordApp::new(Session::new(warkah_doc::Document::from_text("one two. three")), crate::Services::default());
+    let mut h = egui_kittest::Harness::builder().with_size(vec2(1500.0, 760.0)).build_ui_state(
+        |ui, app: &mut WordApp| {
+            let ctx = ui.ctx().clone();
+            app.logic(&ctx);
+            app.ui(ui);
+        },
+        a,
+    );
+    h.state_mut().run("ui.theme", json!({"value": "light"})).unwrap();
+    h.state_mut().run("ui.tab", json!({"tab": "Home"})).unwrap();
+    h.run_steps(3);
+    let shots = std::env::var("WARKAH_MENU_SHOTS").ok();
+    let menus: [(&str, &[&str]); 2] = [
+        ("Change Case", &["Sentence case.", "lowercase", "UPPERCASE", "Capitalize Each Word", "tOGGLE cASE"]),
+        ("Line and Paragraph Spacing", &["1.15", "2.5", "Add Space Before Paragraph", "Remove Space After Paragraph", "Line Spacing Options…"]),
+    ];
+    for (i, (button, rows)) in menus.iter().enumerate() {
+        h.get_by_label_contains(button).click();
+        h.run_steps(4);
+        for row in *rows {
+            assert!(h.query_all_by_label(row).next().is_some(), "{button}: {row}");
+        }
+        if let Some(dir) = &shots {
+            h.render().unwrap().save(std::path::Path::new(dir).join(format!("home-more-{i}.png"))).unwrap();
+        }
+        h.key_press(egui::Key::Escape);
+        h.run_steps(3);
+    }
+    h.state_mut().run("select.all", json!({})).unwrap();
+    h.get_by_label_contains("Change Case").click();
+    h.run_steps(4);
+    h.get_by_label("UPPERCASE").click();
+    h.run_steps(3);
+    assert_eq!(h.state().session.doc.plain_text(warkah_doc::StoryRef::Body).trim(), "ONE TWO. THREE");
+}
