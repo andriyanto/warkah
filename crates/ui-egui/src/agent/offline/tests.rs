@@ -74,8 +74,10 @@ impl Engine for FakeEngine {
     }
 }
 
+/// The wait is a minute at most: heavy work takes turns in one queue for the whole process,
+/// and another test's (a window's transcription) may hold the turn meanwhile.
 fn until(app: &mut WordApp, ctx: &egui::Context, what: &str, mut done: impl FnMut(&WordApp) -> bool) {
-    for _ in 0..1000 {
+    for _ in 0..12_000 {
         crate::agent::drain(app, ctx);
         if done(app) {
             return;

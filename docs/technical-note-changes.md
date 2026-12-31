@@ -3489,3 +3489,13 @@ Tests: `every_menu_row_icon_is_drawn_and_its_own` draws the new names too, and
 `change_case_and_line_spacing_have_an_icon_on_every_row` opens the two menus on the whole
 window and changes the case through one. The open menus were looked at in pictures from it; the
 two colour rows were not opened.
+
+## 168. Tests of heavy work wait for the shared queue (31 December 2026)
+
+`three_windows_write_out_recordings_of_their_own` failed once on the Windows runner ("the
+windows did not get there in time") and passed on the next run of the same code. Heavy work
+(a transcription, Notulen Offline) takes turns in one queue for the whole computer, which in
+the tests is the whole process: a test that asks for a turn while another test's work holds it
+waits behind that work, and three tests gave up after three to five seconds. Their waits are
+now a minute at most; each still ends as soon as what it waits for has happened, so nothing is
+slower when the queue is free.

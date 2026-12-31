@@ -1427,8 +1427,11 @@ fn three_windows_write_out_recordings_of_their_own() {
         a.run("ui.agentSpeechFile", json!({"path": audio(name).to_string_lossy()})).unwrap();
         a.run("ui.agentSpeechStart", json!({})).unwrap();
     };
+    // The queue of heavy work is the computer's one, the process's here: another test's work
+    // (Notulen Offline's) may hold the turn when this one asks, so the wait is long enough
+    // for that to finish on a slow machine. It ends as soon as the windows get there.
     let settle = |a: &mut WordApp, done: &dyn Fn(&WordApp) -> bool| {
-        for _ in 0..600 {
+        for _ in 0..12_000 {
             frame(&ctx, a);
             if done(a) {
                 return;
