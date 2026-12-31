@@ -2297,3 +2297,71 @@ fn change_case_and_line_spacing_have_an_icon_on_every_row() {
     h.run_steps(3);
     assert_eq!(h.state().session.doc.plain_text(warkah_doc::StoryRef::Body).trim(), "ONE TWO. THREE");
 }
+
+/// The References, Mailings and Review tabs' drop-downs have an icon before each row, and the
+/// setting in force is marked on its icon.
+#[test]
+fn the_references_mailings_and_review_drop_downs_have_an_icon_on_every_row() {
+    use egui_kittest::kittest::{NodeT, Queryable};
+    let a = WordApp::new(Session::new(warkah_doc::Document::from_text("one two. three")), crate::Services::default());
+    let mut h = egui_kittest::Harness::builder().with_size(vec2(1500.0, 760.0)).build_ui_state(
+        |ui, app: &mut WordApp| {
+            let ctx = ui.ctx().clone();
+            app.logic(&ctx);
+            app.ui(ui);
+        },
+        a,
+    );
+    h.state_mut().run("ui.theme", json!({"value": "light"})).unwrap();
+    let shots = std::env::var("WARKAH_MENU_SHOTS").ok();
+    let on = |h: &egui_kittest::Harness<'_, WordApp>, label: &str| {
+        h.query_all_by_label(label).any(|n| n.accesskit_node().toggled() == Some(egui::accesskit::Toggled::True))
+    };
+    // (Finish & Merge needs recipients before it opens; its two icons are among those drawn.)
+    let menus: [(&str, &[&str], &[&str], &str); 8] = [
+        (
+            "References",
+            &["Table of Contents", "Table of\nContents"],
+            &["Automatic Table 1 (3 levels)", "Custom Table of Contents…", "Remove Table of Contents"],
+            "",
+        ),
+        ("References", &["Add Text"], &["Do Not Show in TOC", "Level 1", "Level 3"], ""),
+        (
+            "Mailings",
+            &["Start Mail Merge", "Start Mail\nMerge"],
+            &["Letters", "E-mail Messages", "Envelopes", "Labels", "Directory"],
+            "Normal Word Document",
+        ),
+        ("Mailings", &["Select Recipients", "Select\nRecipients"], &["Type a New List…", "Use an Existing List…"], ""),
+        ("Mailings", &["Rules"], &["If…Then…Else…", "Merge Record #", "Next Record", "Skip Record If…"], ""),
+        ("Review", &["Display for Review"], &["No Markup"], "All Markup"),
+        ("Review", &["Accept"], &["Accept and Move to Next", "Accept This Change", "Accept All Changes and Stop Tracking"], ""),
+        ("Review", &["Reject"], &["Reject and Move to Next", "Reject Change", "Reject All Changes and Stop Tracking"], ""),
+    ];
+    for (i, (tab, button, rows, in_force)) in menus.iter().enumerate() {
+        h.state_mut().run("ui.tab", json!({"tab": tab})).unwrap();
+        h.run_steps(3);
+        let Some(opener) = button.iter().find_map(|n| h.query_all_by_label(n).next()) else { panic!("no {button:?}") };
+        opener.click();
+        h.run_steps(4);
+        for row in *rows {
+            assert!(h.query_all_by_label(row).next().is_some(), "{button:?}: {row}");
+        }
+        if !in_force.is_empty() {
+            assert!(on(&h, in_force), "{button:?}: {in_force} is the one in force");
+        }
+        if let Some(dir) = &shots {
+            h.render().unwrap().save(std::path::Path::new(dir).join(format!("rmr-{i}.png"))).unwrap();
+        }
+        h.key_press(egui::Key::Escape);
+        h.run_steps(3);
+    }
+    // A row still runs its command.
+    h.state_mut().run("ui.tab", json!({"tab": "Review"})).unwrap();
+    h.run_steps(3);
+    h.get_by_label("Display for Review").click();
+    h.run_steps(4);
+    h.get_by_label("No Markup").click();
+    h.run_steps(3);
+    assert!(!h.state().session.view.show_markup);
+}

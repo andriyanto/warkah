@@ -3499,3 +3499,25 @@ the tests is the whole process: a test that asks for a turn while another test's
 waits behind that work, and three tests gave up after three to five seconds. Their waits are
 now a minute at most; each still ends as soon as what it waits for has happened, so nothing is
 slower when the queue is free.
+
+## 169. Icons on the rows of the References, Mailings and Review tabs' drop-downs (31 December 2026)
+
+More of the owner's request for icons on every drop-down whose rows can carry one
+(`crates/ui-egui/src/icons/menu_rows/refs_mail_review.rs`, 32 more `mi.…` names):
+
+- **References**: Table of Contents' four rows (entries at their levels, each with its page
+  number) and Add Text's four (the paragraph's line at the level it is given).
+- **Mailings**: Start Mail Merge's six kinds, Select Recipients' two, Rules' four and Finish &
+  Merge's two. The kind of merge in force is marked on its icon, where a check mark was.
+- **Review**: Display for Review's two, now marking the one in force (they marked nothing),
+  and Accept's and Reject's four each: a check mark or a cross, once, with an arrow on to the
+  next, twice for all, and with a stop for the rows that end tracking.
+
+Left as they are: Insert Citation's rows (the document's sources), Citation Style's and
+Language's (names).
+
+Tests: `every_menu_row_icon_is_drawn_and_its_own` draws the new names too, and
+`the_references_mailings_and_review_drop_downs_have_an_icon_on_every_row` opens eight of the
+nine menus on the whole window (Finish & Merge opens only with recipients), finds their rows
+and the setting in force, and turns the markup off through its row. The open menus were looked
+at in pictures from that test.

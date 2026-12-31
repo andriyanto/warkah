@@ -1819,7 +1819,13 @@ mod tests {
     fn every_menu_row_icon_is_drawn_and_its_own() {
         let ctx = egui::Context::default();
         let mut drawn: Vec<(String, &str)> = Vec::new();
-        for name in menu_rows::NAMES.into_iter().chain(menu_rows::insert::NAMES).chain(menu_rows::layout::NAMES).chain(menu_rows::home_more::NAMES) {
+        for name in menu_rows::NAMES
+            .into_iter()
+            .chain(menu_rows::insert::NAMES)
+            .chain(menu_rows::layout::NAMES)
+            .chain(menu_rows::home_more::NAMES)
+            .chain(menu_rows::refs_mail_review::NAMES)
+        {
             let mut own = false;
             let output = ctx.run_ui(egui::RawInput::default(), |ui| {
                 let r = Rect::from_min_size(Pos2::ZERO, egui::vec2(16.0, 16.0));
