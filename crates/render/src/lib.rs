@@ -21,7 +21,7 @@ mod media;
 #[cfg(test)]
 use media::{CACHE_BYTES, MediaCache, OVERSIZED_GLYPHS_NOTED, cacheable, decode_pixmap_within, note_oversized_glyphs, shrink};
 pub use media::{decode_pixmap, decode_pixmap_fx, image_size, metafile_size};
-use media::{draw_page_picture, draw_vector, lock, pixmap_for, premul_pixmap, vector_for};
+use media::{draw_page_picture, draw_vector, lock, pixmap_at, premul_pixmap, vector_for};
 
 mod color_glyph;
 pub mod icon_lib;
@@ -921,14 +921,18 @@ fn draw_image(ctx: &mut RenderContext, fr: &Frame, it: &Draw) {
         draw_vector(ctx, &v, &r, crop, *alpha, view);
         return;
     }
-    let Some(pm) = pixmap_for(doc, media, *fx) else {
+    let [cl, ct, vis_w, vis_h] = warkah_metafile::crop_window(*crop);
+    // The whole picture's size in device pixels (the frame shows the cropped part of it), which
+    // decides how large a copy of it is decoded and kept (`pixmap_at`).
+    let [a, b, c, d, ..] = view.as_coeffs();
+    let need = (r.width() / vis_w * a.hypot(b), r.height() / vis_h * c.hypot(d));
+    let Some(pm) = pixmap_at(doc, media, *fx, Some(need)) else {
         ctx.set_transform(view);
         ctx.set_paint(color(fr.opts.ink(Rgb(0xD0, 0xD0, 0xD0)), 1.0));
         ctx.fill_rect(&r);
         return;
     };
     let (pw, ph) = (pm.width().max(1) as f64, pm.height().max(1) as f64);
-    let [cl, ct, vis_w, vis_h] = warkah_metafile::crop_window(*crop);
     let sx = r.width() / (pw * vis_w);
     let sy = r.height() / (ph * vis_h);
     ctx.set_transform(view);

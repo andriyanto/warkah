@@ -1,7 +1,7 @@
 use super::{Affine, Arc, Document, FontDb, HashMap, Item, Mutex, Page, Picture, Pixmap, PlacedItem, RenderContext, Seg, Shape, Weak, kurbo, peniko};
 
 /// Upper bound on the bytes the two decoded-media caches keep together (about 256 MB), half each;
-/// past its half a cache starts over.
+/// past its half a cache lets go of what was used longest ago.
 pub(crate) const CACHE_BYTES: usize = 256 * 1024 * 1024 / 2;
 
 /// Upper bound on cached entries per cache.
@@ -19,16 +19,29 @@ pub(crate) struct Entry<T> {
     src: Weak<Vec<u8>>,
     val: T,
     size: usize,
+    /// When it was last asked for ([`now`]); the cache is only reached under its lock.
+    used: std::cell::Cell<u64>,
+}
+
+/// A count that only grows, for telling which entry was used longest ago.
+fn now() -> u64 {
+    static TICK: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    TICK.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }
 
 impl<T: Clone> MediaCache<T> {
     pub(crate) fn get(&self, key: &str, src: &Arc<Vec<u8>>) -> Option<T> {
         let e = self.map.get(key)?;
-        std::ptr::eq(e.src.as_ptr(), Arc::as_ptr(src)).then(|| e.val.clone())
+        std::ptr::eq(e.src.as_ptr(), Arc::as_ptr(src)).then(|| {
+            e.used.set(now());
+            e.val.clone()
+        })
     }
 
-    /// Stores `val` (about `size` bytes) for `src`. Clears the cache first when the budget or entry
-    /// cap is hit; an entry larger than the whole budget is not kept.
+    /// Stores `val` (about `size` bytes) for `src`. When the budget or the entry cap is hit, the
+    /// entries used longest ago go first, one at a time, until it fits: a document with more
+    /// pictures than the cache holds keeps the ones on screen instead of losing all of them and
+    /// decoding each again. An entry larger than the whole budget is not kept.
     pub(crate) fn insert(&mut self, key: &str, src: &Arc<Vec<u8>>, val: T, size: usize) {
         if size > CACHE_BYTES {
             return;
@@ -36,11 +49,13 @@ impl<T: Clone> MediaCache<T> {
         if let Some(old) = self.map.remove(key) {
             self.bytes = self.bytes.saturating_sub(old.size);
         }
-        if self.map.len() >= CACHE_ENTRIES || self.bytes.saturating_add(size) > CACHE_BYTES {
-            self.map.clear();
-            self.bytes = 0;
+        while self.map.len() >= CACHE_ENTRIES || self.bytes.saturating_add(size) > CACHE_BYTES {
+            let Some(oldest) = self.map.iter().min_by_key(|(_, e)| e.used.get()).map(|(k, _)| k.clone()) else { break };
+            if let Some(gone) = self.map.remove(&oldest) {
+                self.bytes = self.bytes.saturating_sub(gone.size);
+            }
         }
-        self.map.insert(key.to_string(), Entry { src: Arc::downgrade(src), val, size });
+        self.map.insert(key.to_string(), Entry { src: Arc::downgrade(src), val, size, used: std::cell::Cell::new(now()) });
         self.bytes = self.bytes.saturating_add(size);
     }
 }
@@ -350,19 +365,88 @@ pub(crate) fn draw_page_picture(ctx: &mut RenderContext, doc: &Document, page: &
 }
 
 pub(crate) fn pixmap_for(doc: &Document, key: &str, fx: warkah_doc::picfx::PicFx) -> Option<Arc<Pixmap>> {
+    pixmap_at(doc, key, fx, None)
+}
+
+/// Largest step a picture is kept reduced by ([`step_for`]).
+const MAX_STEP: usize = 16;
+
+/// How many source pixels a side become one kept pixel, for a `natural` picture that is drawn
+/// `need` device pixels large: the largest power of two that still leaves at least one kept pixel
+/// for every device pixel, so the picture is never drawn from fewer pixels than the page shows.
+/// 1 (the picture as it is) when it is drawn at its own size or larger, and for sizes that are
+/// not finite.
+pub(crate) fn step_for(natural: (u32, u32), need: (f64, f64)) -> usize {
+    let fits = |k: usize| f64::from(natural.0) / k as f64 >= need.0 && f64::from(natural.1) / k as f64 >= need.1;
+    if !(need.0.is_finite() && need.1.is_finite() && need.0 > 0.0 && need.1 > 0.0) {
+        return 1;
+    }
+    let mut k = 1;
+    while k < MAX_STEP && fits(k * 2) {
+        k *= 2;
+    }
+    k
+}
+
+/// The decoded picture `key`, at a size that serves drawing it `need` device pixels large (its
+/// whole frame, before cropping); `None` for `need` asks for the picture as it is.
+///
+/// A photograph is many times larger than its place on a page: a 12-megapixel one is 48 MB
+/// decoded and is shown some 900 pixels wide. Kept at full size, two of them filled the cache and
+/// every page of a document of photographs decoded its pictures again each time it was drawn.
+/// Kept at about the size it is shown ([`step_for`]) one takes a few megabytes, and averaging its
+/// pixels down first also draws it with less shimmer than sampling the full picture does. A
+/// larger need (a zoom, a print) asks for a finer copy, kept beside the coarser one.
+pub(crate) fn pixmap_at(doc: &Document, key: &str, fx: warkah_doc::picfx::PicFx, need: Option<(f64, f64)>) -> Option<Arc<Pixmap>> {
     let bytes = doc.media.get(key)?;
     // Corrected pixels are cached apart from the picture's own (the same picture can be shown
     // both ways).
     let fx = fx.clamped();
-    let cache_key =
+    let base =
         if fx.changes_pixels() { std::borrow::Cow::Owned(format!("{key}#fx{},{}", fx.bright, fx.contrast)) } else { std::borrow::Cow::Borrowed(key) };
-    if let Some(v) = lock(images()).get(&cache_key, bytes) {
-        return v;
+    let step = need.and_then(|need| image_size(bytes).map(|natural| step_for(natural, need))).unwrap_or(1);
+    let keyed = |k: usize| if k == 1 { base.to_string() } else { format!("{base}@{k}") };
+    {
+        // A finer copy that is already there serves as well, and a picture that did not decode is
+        // remembered at step 1.
+        let cache = lock(images());
+        let mut k = step;
+        loop {
+            if let Some(v) = cache.get(&keyed(k), bytes) {
+                return v;
+            }
+            if k == 1 {
+                break;
+            }
+            k /= 2;
+        }
     }
-    let pm = decode_pixmap_fx(bytes, fx).map(|p| Arc::new(cacheable(p)));
+    let Some(full) = decode_pixmap_fx(bytes, fx) else {
+        lock(images()).insert(&keyed(1), bytes, None, 0);
+        return None;
+    };
+    let (pm, k) = match (step > 1).then(|| shrink_by(&full, step)).flatten() {
+        Some(small) => (small, step),
+        None => (cacheable(full), 1),
+    };
+    let pm = Some(Arc::new(pm));
     let size = pm.as_ref().map_or(0, |p| p.width() as usize * p.height() as usize * 4);
-    lock(images()).insert(&cache_key, bytes, pm.clone(), size);
+    lock(images()).insert(&keyed(k), bytes, pm.clone(), size);
     pm
+}
+
+/// The sizes `key` of `doc` is kept at, widest first.
+#[cfg(test)]
+pub(crate) fn kept_widths(doc: &Document, key: &str) -> Vec<u16> {
+    let Some(bytes) = doc.media.get(key) else { return Vec::new() };
+    let cache = lock(images());
+    let mut out: Vec<u16> = [1, 2, 4, 8, 16]
+        .iter()
+        .filter_map(|k| cache.get(&if *k == 1 { key.to_string() } else { format!("{key}@{k}") }, bytes).flatten())
+        .map(|p| p.width())
+        .collect();
+    out.sort_unstable_by(|a, b| b.cmp(a));
+    out
 }
 
 /// A decoded picture at a size the media cache keeps. One too large for the whole cache is
@@ -387,6 +471,16 @@ pub(crate) fn shrink(pm: &Pixmap, max_pixels: u64) -> Option<Pixmap> {
     let mut k = (((w * h) as f64 / max_pixels as f64).sqrt().ceil() as usize).max(2);
     while (w.div_ceil(k) * h.div_ceil(k)) as u64 > max_pixels {
         k += 1;
+    }
+    shrink_by(pm, k)
+}
+
+/// `pm` averaged over blocks of `k` × `k` pixels (the last block of a row or column is whatever
+/// is left); None for a `k` below 2 or a pixmap with no pixels.
+pub(crate) fn shrink_by(pm: &Pixmap, k: usize) -> Option<Pixmap> {
+    let (w, h) = (usize::from(pm.width()), usize::from(pm.height()));
+    if k < 2 || w == 0 || h == 0 {
+        return None;
     }
     let (nw, nh) = (w.div_ceil(k), h.div_ceil(k));
     let mut out = Vec::with_capacity(nw * nh);

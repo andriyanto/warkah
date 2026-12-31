@@ -3,6 +3,7 @@ use warkah_layout::display::page_display;
 use warkah_layout::{LayoutCache, LayoutOptions, layout};
 
 mod color_glyphs;
+mod photo_scroll;
 
 /// The first and last pixel rows with ink in a black-on-white [`render_text_line`] raster.
 fn ink_rows(img: &Rendered) -> Option<(usize, usize)> {

@@ -3644,3 +3644,55 @@ No tile is marked as in force: what was done to a picture is not kept apart from
 Test: `the_picture_menus_are_galleries_of_previews` opens the five menus on the whole window
 with a picture selected: every choice is a tile, so many to a row, and one clicked changes the
 picture. The five were looked at in pictures from it.
+
+## 175. Photographs are kept at the size they are shown (31 December 2026)
+
+The owner found a document with many photographs (camera and drone pictures) slow to scroll,
+and unlike Word in that. Read in the code, the cause was how a picture is made ready to draw,
+not the size of the file:
+
+- a picture was decoded at its full size whatever size it has on the page: a 12-megapixel
+  photograph is 48 MB decoded and is shown some 900 pixels wide;
+- the cache of decoded pictures holds 128 MB, so two such photographs filled it, and when it was
+  full it was emptied whole;
+- so every page of such a document decoded its pictures again each time it was drawn, on the
+  interface's thread.
+
+Two changes, both in `crates/render/src/media.rs`, neither touching the document or what is
+written to a file:
+
+- **A picture is kept at about the size it is drawn** (`pixmap_at`, `step_for`). The frame's
+  size in device pixels decides a step (1, 2, 4, 8 or 16 source pixels a side for one kept
+  pixel), the largest that still leaves a kept pixel for every pixel shown; the decoded picture
+  is averaged down by it (`shrink_by`) and that copy is cached. A larger need (a zoom, a print)
+  decodes a finer copy, kept beside the coarser one, and a finer copy already there serves a
+  coarser need. A picture drawn at its own size or larger is step 1: the same pixmap and the
+  same pixels as before.
+- **A full cache lets go of the entries used longest ago**, one at a time, instead of all of
+  them (`MediaCache::insert`).
+
+**What changes on the page, on purpose.** A picture shown at less than half its size was
+sampled straight from the full pixmap; it is now averaged down first and sampled from that.
+Its pixels are therefore not the same as before (rule 6): the averaged picture has less
+shimmer in fine detail. Text, shapes, and pictures at step 1 are drawn as before; PDF export
+takes the picture's own bytes and is not touched.
+
+**Measured** with `photo_scroll_timing` (ignored; run by name): twelve 4000 × 3000 JPEGs, one a
+page, each page drawn at scale 2, release build, this workspace's two cores.
+
+| | Before | After |
+| --- | --- | --- |
+| First time down | 1.68 s (slowest page 157 ms) | 1.79 s (171 ms) |
+| Back up | 1.73 s (168 ms) | 0.089 s (9.6 ms) |
+| Down again | 1.86 s (189 ms) | 0.091 s (9.5 ms) |
+
+The first time a photograph is shown it is still decoded whole, which is most of those 150 ms:
+the JPEG decoder in use (`zune-jpeg`, through `image`) cannot decode at a reduced size, and the
+decode still runs on the interface's thread. Both belong to the next stage (decoding off that
+thread).
+
+Tests (`crates/render/src/tests/photo_scroll.rs`): the step for a size, with sizes that are not
+numbers; a photograph shown small is kept small, draws the same page twice, and gets a finer
+copy when zoomed; a reduced copy lands where the whole picture does, cropped or not; a full
+cache keeps what was used last; a step averages whole blocks. Not run: the desktop app, and no
+real document of the owner's photographs.
