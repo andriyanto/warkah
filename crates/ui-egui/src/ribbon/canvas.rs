@@ -72,7 +72,7 @@ pub(super) fn canvas(app: &mut WordApp, ui: &mut Ui) {
         });
     });
     group(ui, "Civil Engineering", None, app, |ui, app| {
-        let menu = crate::widgets::MenuButtonOptions::new("support", Some("Symbols"), "Civil Engineering Symbols", true, "canvas.symbol");
+        let menu = crate::widgets::MenuButtonOptions::new("pinSupport", Some("Symbols"), "Civil Engineering Symbols", true, "canvas.symbol");
         menu_button(ui, app, menu, symbol_gallery);
         stack(ui, |ui| {
             let right = crate::widgets::ButtonAction::new("arrange.rotate", json!({"direction": "right"}), false);
@@ -331,7 +331,9 @@ fn gallery_of(ui: &mut Ui, app: &mut WordApp, groups: &[(&str, &[(&str, &str)])]
     let t = crate::theme::Tokens::get(ui.ctx());
     ui.spacing_mut().item_spacing = vec2(2.0, 2.0);
     for (group, symbols) in groups {
-        ui.label(egui::RichText::new(crate::tl!(group)).small().color(t.text_dim));
+        // The rule runs to the menu's right edge (no further than a menu can be, while egui
+        // measures it and the room is still unbounded).
+        super::common::gallery_heading(ui, crate::tl!(group), ui.available_width().min(2000.0));
         ui.horizontal_wrapped(|ui| {
             for (code, name) in symbols.iter() {
                 let Some(kind) = warkah_doc::connector::SymbolKind::parse(code) else { continue };

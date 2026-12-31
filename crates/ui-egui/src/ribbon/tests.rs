@@ -2156,3 +2156,46 @@ fn the_insert_drop_downs_have_an_icon_on_every_row() {
         h.render().unwrap().save(std::path::Path::new(dir).join("insert-dropped.png")).unwrap();
     }
 }
+
+/// The Canvas tab's two Symbols buttons: Civil Engineering's shows its pin support (it showed
+/// Help's heart, whose icon has the name it used), and each gallery's groups are under the
+/// headings the Shapes gallery has.
+#[test]
+fn the_canvas_tabs_symbol_galleries_open_under_their_own_buttons() {
+    use egui_kittest::kittest::Queryable;
+    let mut s = Session::new(warkah_doc::Document::new());
+    s.run("insert.canvasBlock", &json!({})).unwrap();
+    let a = WordApp::new(s, crate::Services::default());
+    let mut h = egui_kittest::Harness::builder().with_size(vec2(1700.0, 900.0)).build_ui_state(
+        |ui, app: &mut WordApp| {
+            let ctx = ui.ctx().clone();
+            app.logic(&ctx);
+            app.ui(ui);
+        },
+        a,
+    );
+    h.state_mut().run("ui.theme", json!({"value": "light"})).unwrap();
+    h.state_mut().run("ui.tab", json!({"tab": "Canvas"})).unwrap();
+    h.run_steps(3);
+    let shots = std::env::var("WARKAH_MENU_SHOTS").ok();
+    for (i, (button, groups)) in [
+        ("Civil Engineering Symbols", super::canvas::SYMBOL_GROUPS.as_slice()),
+        ("Electrical Engineering Symbols", &super::canvas::ELECTRICAL_GROUPS),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        h.get_by_label(button).click();
+        h.run_steps(4);
+        for (group, symbols) in groups {
+            assert!(h.query_all_by_label(group).next().is_some(), "{button}: {group}");
+            let (_, first) = symbols[0];
+            assert!(h.query_all_by_label(first).next().is_some(), "{button}: {first}");
+        }
+        if let Some(dir) = &shots {
+            h.render().unwrap().save(std::path::Path::new(dir).join(format!("canvas-{i}.png"))).unwrap();
+        }
+        h.key_press(egui::Key::Escape);
+        h.run_steps(3);
+    }
+}

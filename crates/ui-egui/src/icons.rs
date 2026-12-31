@@ -1106,7 +1106,6 @@ fn paint_view_and_tables(pen: &Pen, name: &str) -> bool {
             }
             pen.line_c(&[(4.5, 14.0), (8.5, 8.0), (11.5, 11.5), (15.5, 6.0)], a);
         }
-        // Civil Engineering: a pin support under a beam.
         // Electrical symbols: a resistor's zigzag between its leads, over an earth.
         "elecSymbols" => {
             pen.line_c(&[(1.5, 7.0), (4.5, 7.0), (6.0, 4.0), (8.5, 10.0), (11.0, 4.0), (13.5, 10.0), (15.0, 7.0), (18.5, 7.0)], c);
@@ -1115,7 +1114,9 @@ fn paint_view_and_tables(pen: &Pen, name: &str) -> bool {
             pen.line_c(&[(8.0, 15.5), (12.0, 15.5)], a);
             pen.line_c(&[(9.3, 17.5), (10.7, 17.5)], a);
         }
-        "support" => {
+        // Civil Engineering: a pin support under a beam. (Not `support`: that name is Help's
+        // Dukungan, a heart, and the first arm of a name is the one that draws.)
+        "pinSupport" => {
             pen.line_c(&[(2.0, 5.0), (18.0, 5.0)], c);
             pen.line(&[(10.0, 5.0), (6.0, 12.0), (14.0, 12.0), (10.0, 5.0)]);
             pen.line_c(&[(4.0, 12.0), (16.0, 12.0)], a);
@@ -1840,6 +1841,24 @@ mod tests {
             assert!(!menu_rows::paint(&pen, "mi.noSuchRow") && !menu_rows::paint(&pen, "paste"));
         });
         output.drop_without_applying_deltas();
+    }
+
+    /// Civil Engineering's Symbols button has its own picture: it had the name of Help's
+    /// Dukungan and so drew that one's heart.
+    #[test]
+    fn the_civil_symbols_icon_is_not_the_support_heart() {
+        let ctx = egui::Context::default();
+        let draw = |name: &str| {
+            let output = ctx.run_ui(egui::RawInput::default(), |ui| {
+                paint(ui.painter(), Rect::from_min_size(Pos2::ZERO, egui::vec2(20.0, 20.0)), name, Color32::BLACK, Color32::RED);
+            });
+            let shapes = format!("{:?}", output.shapes.iter().map(|s| &s.shape).collect::<Vec<_>>());
+            output.drop_without_applying_deltas();
+            shapes
+        };
+        let (pin, heart, unknown) = (draw("pinSupport"), draw("support"), draw("noSuchIcon"));
+        assert_ne!(pin, heart);
+        assert_ne!(pin, unknown, "pinSupport is drawn, not the fallback");
     }
 
     /// #4087: No Color uses the pen-only icon, not the ordinary icon's yellow fallback bar.
