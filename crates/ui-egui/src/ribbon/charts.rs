@@ -1,5 +1,5 @@
+use super::common::mi_icon_check;
 use super::common::{graphic_size, stack};
-use super::language::mi_check;
 use super::{Rect, Sense, Stroke, Tokens, Ui, WordApp, big, group, json, menu_button, pos2, small, vec2};
 
 /// SmartArt Design: the selected graphic's items (Add Shape, Promote, Demote, Text Pane), its
@@ -92,24 +92,32 @@ pub(super) fn chart_design(app: &mut WordApp, ui: &mut Ui) {
     let Some(chart) = warkah_engine::cmd::chart::selected_chart(&app.session) else { return };
     group(ui, "Chart Layouts", None, app, |ui, app| {
         menu_button(ui, app, crate::widgets::MenuButtonOptions::new("chartTitle", Some("Chart Title"), "Chart Title", true, ""), |ui, app| {
-            mi_check(ui, app, "None", chart.title.is_none(), "chart.title", json!({"text": null}));
+            mi_icon_check(ui, app, "mi.chartTitle.none", "None", chart.title.is_none(), "chart.title", json!({"text": null}));
             let text = chart.title.clone().unwrap_or_else(|| tl!("Chart Title").to_string());
-            mi_check(ui, app, "Above Chart", chart.title.is_some(), "chart.title", json!({"text": text}));
+            mi_icon_check(ui, app, "mi.chartTitle.above", "Above Chart", chart.title.is_some(), "chart.title", json!({"text": text}));
         });
         menu_button(ui, app, crate::widgets::MenuButtonOptions::new("legend", Some("Legend"), "Legend", true, ""), |ui, app| {
-            mi_check(ui, app, "None", chart.legend.is_none(), "chart.legend", json!({"pos": "none"}));
+            mi_icon_check(ui, app, "mi.legend.none", "None", chart.legend.is_none(), "chart.legend", json!({"pos": "none"}));
             for (label, pos) in [
                 ("Right", warkah_doc::chart::LegendPos::Right),
                 ("Top", warkah_doc::chart::LegendPos::Top),
                 ("Left", warkah_doc::chart::LegendPos::Left),
                 ("Bottom", warkah_doc::chart::LegendPos::Bottom),
             ] {
-                mi_check(ui, app, label, chart.legend == Some(pos), "chart.legend", json!({"pos": pos.id()}));
+                mi_icon_check(
+                    ui,
+                    app,
+                    &format!("mi.legend.{}", pos.id()),
+                    label,
+                    chart.legend == Some(pos),
+                    "chart.legend",
+                    json!({"pos": pos.id()}),
+                );
             }
         });
         menu_button(ui, app, crate::widgets::MenuButtonOptions::new("dataLabels", Some("Data Labels"), "Data Labels", true, ""), |ui, app| {
-            mi_check(ui, app, "None", !chart.data_labels, "chart.dataLabels", json!({"on": false}));
-            mi_check(ui, app, "Show", chart.data_labels, "chart.dataLabels", json!({"on": true}));
+            mi_icon_check(ui, app, "mi.dataLabels.none", "None", !chart.data_labels, "chart.dataLabels", json!({"on": false}));
+            mi_icon_check(ui, app, "mi.dataLabels.show", "Show", chart.data_labels, "chart.dataLabels", json!({"on": true}));
         });
     });
     group(ui, "Data", None, app, |ui, app| {

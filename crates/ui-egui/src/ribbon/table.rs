@@ -1,4 +1,4 @@
-use super::common::{mi, stack};
+use super::common::{mi, mi_icon, stack};
 use super::{MeasureExt, Remember, Target, Ui, WordApp, big, group, json, menu_button, small, split, vec2};
 
 pub(super) fn table_design(app: &mut WordApp, ui: &mut Ui) {
@@ -89,7 +89,7 @@ pub(super) fn table_design(app: &mut WordApp, ui: &mut Ui) {
                 crate::widgets::ButtonAction::new("table.shading", json!({"color": app.canvas.last_shading.clone()}), false),
                 sw,
                 |ui, app| {
-                    mi(ui, app, "No Color", "table.shading", json!({"color": null}));
+                    mi_icon(ui, app, "mi.color.none", "No Color", "table.shading", json!({"color": null}));
                     let theme = app.session.doc.settings.theme_colors.clone();
                     crate::colors::menu(ui, app, &theme, Target::cmd("table.shading").remember(Remember::Shading));
                 },
@@ -106,7 +106,7 @@ pub(super) fn table_design(app: &mut WordApp, ui: &mut Ui) {
                 ("Top Border", "top"),
                 ("Bottom Border", "bottom"),
             ] {
-                mi(ui, app, l, "table.borders", json!({"kind": k}));
+                mi_icon(ui, app, &format!("mi.border.{k}"), l, "table.borders", json!({"kind": k}));
             }
         });
         big(ui, app, "borderPainter", "Border\nPainter", "table.borderPainter", json!({}), false);
@@ -184,10 +184,10 @@ pub(super) fn table_layout(app: &mut WordApp, ui: &mut Ui) {
                 app,
                 crate::widgets::MenuButtonOptions::new("selectTable", Some("Select"), "Select", false, "table.selectTable"),
                 |ui, app| {
-                    mi(ui, app, "Select Cell", "table.selectCell", json!({}));
-                    mi(ui, app, "Select Column", "table.selectColumn", json!({}));
-                    mi(ui, app, "Select Row", "table.selectRow", json!({}));
-                    mi(ui, app, "Select Table", "table.selectTable", json!({}));
+                    mi_icon(ui, app, "mi.tsel.cell", "Select Cell", "table.selectCell", json!({}));
+                    mi_icon(ui, app, "mi.tsel.column", "Select Column", "table.selectColumn", json!({}));
+                    mi_icon(ui, app, "mi.tsel.row", "Select Row", "table.selectRow", json!({}));
+                    mi_icon(ui, app, "mi.tsel.table", "Select Table", "table.selectTable", json!({}));
                 },
             );
             let g = app.session.view.table_gridlines;
@@ -221,10 +221,10 @@ pub(super) fn table_layout(app: &mut WordApp, ui: &mut Ui) {
             app,
             crate::widgets::MenuButtonOptions::new("deleteTable", Some("Delete"), "Delete", true, "table.deleteTable"),
             |ui, app| {
-                mi(ui, app, "Delete Cells", "table.deleteCells", json!({}));
-                mi(ui, app, "Delete Columns", "table.deleteColumn", json!({}));
-                mi(ui, app, "Delete Rows", "table.deleteRow", json!({}));
-                mi(ui, app, "Delete Table", "table.deleteTable", json!({}));
+                mi_icon(ui, app, "mi.tdel.cells", "Delete Cells", "table.deleteCells", json!({}));
+                mi_icon(ui, app, "mi.tdel.column", "Delete Columns", "table.deleteColumn", json!({}));
+                mi_icon(ui, app, "mi.tdel.row", "Delete Rows", "table.deleteRow", json!({}));
+                mi_icon(ui, app, "mi.tdel.table", "Delete Table", "table.deleteTable", json!({}));
             },
         );
         big(ui, app, "insertAbove", "Insert\nAbove", "table.insertRowAbove", json!({}), false);
@@ -264,9 +264,9 @@ pub(super) fn table_layout(app: &mut WordApp, ui: &mut Ui) {
     });
     group(ui, "Cell Size", None, app, |ui, app| {
         menu_button(ui, app, crate::widgets::MenuButtonOptions::new("autofit", Some("AutoFit"), "AutoFit", true, "table.autofit"), |ui, app| {
-            mi(ui, app, "AutoFit Contents", "table.autofit", json!({"mode": "contents"}));
-            mi(ui, app, "AutoFit Window", "table.autofit", json!({"mode": "window"}));
-            mi(ui, app, "Fixed Column Width", "table.autofit", json!({"mode": "fixed"}));
+            mi_icon(ui, app, "mi.autofit.contents", "AutoFit Contents", "table.autofit", json!({"mode": "contents"}));
+            mi_icon(ui, app, "mi.autofit.window", "AutoFit Window", "table.autofit", json!({"mode": "window"}));
+            mi_icon(ui, app, "mi.autofit.fixed", "Fixed Column Width", "table.autofit", json!({"mode": "fixed"}));
         });
         cell_size_boxes(ui, app);
         stack(ui, |ui| {

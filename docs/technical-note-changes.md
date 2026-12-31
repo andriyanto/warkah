@@ -3586,3 +3586,32 @@ Test: `the_watermark_menu_is_a_gallery_of_previews`: the tiles are pages, three 
 the two rows below; none is marked without a watermark, the one clicked is set and then
 marked, and words of the user's own mark none. The menu was looked at in pictures from it,
 without a watermark and with one.
+
+## 173. Icons on the rows of the Table, Chart and Shape Format tabs' drop-downs (31 December 2026)
+
+More of the owner's request for icons on every drop-down whose rows can carry one
+(`crates/ui-egui/src/icons/menu_rows/objects.rs`, 30 more `mi.…` names):
+
+- **Table Layout**: Select's and Delete's four rows each (the cell, column, row or table the
+  row is about, outlined or struck out on a small table) and AutoFit's three.
+- **Table Design**: Borders' six rows take the Home tab's border icons, and No Color above
+  Shading's swatches §167's.
+- **Chart Design**: Chart Title's two rows, Legend's five (the plot, and the legend's keys on
+  the side the row names) and Data Labels' two. The setting in force is marked on its icon,
+  where a check mark was.
+- **Shape Format**: Text Direction's four rows (three are Layout's, and Stacked) and Align
+  Text's three, the one in force marked on its icon; Drawing Canvas's Fit, Expand and Scale
+  Drawing; No Color above Shape Fill's and Shape Outline's swatches, and their Gradient and
+  Weight submenus; Shape Effects' Shadow, Glow and Soft Edges, and the Shadow submenu's rows
+  (the Home tab's shadow icons).
+
+Left as they are: the rows that are values (a weight, a glow's or soft edge's size, a scale)
+with the "No …" row above them, so that a menu's labels start at one place; the Table Styles
+menu's two rows, one of which is a plain button; and the Picture Format tab, which is its own
+change.
+
+Tests: `every_menu_row_icon_is_drawn_and_its_own` draws the new names too, and
+`the_table_chart_and_shape_drop_downs_have_an_icon_on_every_row` opens ten menus on the whole
+window, with a table, a chart and a shape selected in turn, and finds their rows and the
+setting in force. The ten were looked at in pictures from that test; the submenus and the
+Drawing Canvas menu were not opened.

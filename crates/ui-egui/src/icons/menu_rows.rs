@@ -16,6 +16,7 @@ pub(crate) mod design_draw;
 pub(crate) mod home_more;
 pub(crate) mod insert;
 pub(crate) mod layout;
+pub(crate) mod objects;
 pub(crate) mod refs_mail_review;
 
 /// The design's 16-unit grid on the set's 20-unit one.
@@ -184,6 +185,7 @@ pub(super) fn paint(pen: &Pen, name: &str) -> bool {
         || refs_mail_review::paint(&m, name)
         || design_draw::paint(&m, name)
         || arrange::paint(&m, name)
+        || objects::paint(&m, name)
     {
         return true;
     }

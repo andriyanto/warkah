@@ -1827,6 +1827,7 @@ mod tests {
             .chain(menu_rows::refs_mail_review::NAMES)
             .chain(menu_rows::design_draw::NAMES)
             .chain(menu_rows::arrange::NAMES)
+            .chain(menu_rows::objects::NAMES)
         {
             let mut own = false;
             let output = ctx.run_ui(egui::RawInput::default(), |ui| {
