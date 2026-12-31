@@ -2603,3 +2603,59 @@ fn the_table_chart_and_shape_drop_downs_have_an_icon_on_every_row() {
         ],
     );
 }
+
+/// Picture Format's Corrections, Color, Transparency, Styles and Border are galleries: each
+/// choice a tile showing what it does to a sample picture, with its name below, and a tile
+/// still runs its command.
+#[test]
+fn the_picture_menus_are_galleries_of_previews() {
+    use egui_kittest::kittest::{NodeT, Queryable};
+    let mut a = WordApp::new(Session::new(warkah_doc::Document::from_text("one two. three")), crate::Services::default());
+    a.run("insert.picture", json!({"data": png_data()})).unwrap();
+    let mut h = egui_kittest::Harness::builder().with_size(vec2(1700.0, 760.0)).build_ui_state(
+        |ui, app: &mut WordApp| {
+            let ctx = ui.ctx().clone();
+            app.logic(&ctx);
+            app.ui(ui);
+        },
+        a,
+    );
+    h.state_mut().run("ui.theme", json!({"value": "light"})).unwrap();
+    h.state_mut().run("ui.tab", json!({"tab": "Picture Format"})).unwrap();
+    h.run_steps(3);
+    let shots = std::env::var("WARKAH_MENU_SHOTS").ok();
+    // The menu's button, its tiles, and how many of them are in its first row.
+    let menus: [(&str, &[&str], usize); 5] = [
+        ("Brightness, contrast and sharpness", &["Brighter +20%", "Darker −20%", "More Contrast +20%", "Less Contrast −20%", "Sharpen", "Soften"], 3),
+        ("Saturation and recolor", &["Full Saturation 100%", "Muted 50%", "Gray 0%", "Vivid 200%", "Grayscale", "Sepia", "Washout"], 4),
+        ("Picture transparency", &["0%", "15%", "30%", "50%", "65%", "80%", "95%"], 4),
+        ("Frames and effects", &["Simple Frame", "Thick Frame", "Rounded", "Soft Edge", "Shadow"], 3),
+        ("Picture border", &["Thin", "Medium", "Thick"], 3),
+    ];
+    for (i, (button, tiles, per_row)) in menus.iter().enumerate() {
+        let names = [button.to_string(), format!("{button} ▾")];
+        let Some(opener) = names.iter().find_map(|n| h.query_all_by_label(n).next()) else {
+            let seen: Vec<String> = h.query_all_by_label_contains("").filter_map(|n| n.accesskit_node().label()).take(80).collect();
+            panic!("no {button}: {seen:?}")
+        };
+        opener.click();
+        h.run_steps(4);
+        let at: Vec<egui::Rect> = tiles.iter().map(|t| h.get_by_label(t).rect()).collect();
+        assert!(at.iter().all(|r| r.width() > 90.0 && r.height() > 90.0), "{button}: tiles, not rows: {at:?}");
+        let first_row = at.iter().filter(|r| r.min.y == at[0].min.y).count();
+        assert_eq!(first_row, (*per_row).min(tiles.len()), "{button}: tiles to a row");
+        if let Some(dir) = &shots {
+            h.render().unwrap().save(std::path::Path::new(dir).join(format!("pic-{i}.png"))).unwrap();
+        }
+        h.key_press(egui::Key::Escape);
+        h.run_steps(3);
+    }
+    // A tile runs its command: the picture is not as it was.
+    let picture = |a: &WordApp| format!("{:?}", warkah_engine::cmd::objects::selected(&a.session).map(|(_, o)| o));
+    let before = picture(h.state());
+    h.get_by_label("Picture border").click();
+    h.run_steps(4);
+    h.get_by_label("Medium").click();
+    h.run_steps(3);
+    assert_ne!(picture(h.state()), before);
+}

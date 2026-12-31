@@ -1,5 +1,6 @@
 use super::arrange::{align_menu, group_menu, rotate_menu, rotation_field, wrap_menu};
-use super::common::{mi, size_field, stack};
+use super::common::{size_field, stack};
+use super::picture_gallery::{Look, gallery, tile, transparency_tiles};
 use super::shape::alt_text_group;
 use super::{Target, Ui, WordApp, big, group, json, menu_button, small};
 
@@ -12,14 +13,16 @@ pub(super) fn picture_format(app: &mut WordApp, ui: &mut Ui) {
             app,
             crate::widgets::MenuButtonOptions::new("picture", Some("Corrections"), "Brightness, contrast and sharpness", true, "picture.corrections"),
             |ui, app| {
-                for (l, b, c) in
-                    [("Brighter +20%", 20.0, 0.0), ("Darker −20%", -20.0, 0.0), ("More Contrast +20%", 0.0, 20.0), ("Less Contrast −20%", 0.0, -20.0)]
-                {
-                    mi(ui, app, l, "picture.corrections", json!({"brightness": b, "contrast": c}));
-                }
-                ui.separator();
-                mi(ui, app, "Sharpen", "picture.corrections", json!({"sharpen": 40.0}));
-                mi(ui, app, "Soften", "picture.corrections", json!({"sharpen": -40.0}));
+                let corrected = |label, b: f32, c: f32| tile(label, Look::Corrected(b, c), json!({"brightness": b, "contrast": c}));
+                let tiles = [
+                    corrected("Brighter +20%", 20.0, 0.0),
+                    corrected("Darker −20%", -20.0, 0.0),
+                    corrected("More Contrast +20%", 0.0, 20.0),
+                    corrected("Less Contrast −20%", 0.0, -20.0),
+                    tile("Sharpen", Look::Sharpened, json!({"sharpen": 40.0})),
+                    tile("Soften", Look::Softened, json!({"sharpen": -40.0})),
+                ];
+                gallery(ui, app, "picture.corrections", 3, 122.0, &tiles);
             },
         );
         menu_button(
@@ -27,13 +30,17 @@ pub(super) fn picture_format(app: &mut WordApp, ui: &mut Ui) {
             app,
             crate::widgets::MenuButtonOptions::new("picture", Some("Color"), "Saturation and recolor", true, "picture.color"),
             |ui, app| {
-                for (l, v) in [("Full Saturation 100%", 100.0), ("Muted 50%", 50.0), ("Gray 0%", 0.0), ("Vivid 200%", 200.0)] {
-                    mi(ui, app, l, "picture.color", json!({"mode": "saturation", "saturation": v}));
-                }
-                ui.separator();
-                mi(ui, app, "Grayscale", "picture.color", json!({"mode": "grayscale"}));
-                mi(ui, app, "Sepia", "picture.color", json!({"mode": "sepia"}));
-                mi(ui, app, "Washout", "picture.color", json!({"mode": "washout"}));
+                let saturated = |label, v: f32| tile(label, Look::Saturated(v), json!({"mode": "saturation", "saturation": v}));
+                let tiles = [
+                    saturated("Full Saturation 100%", 100.0),
+                    saturated("Muted 50%", 50.0),
+                    saturated("Gray 0%", 0.0),
+                    saturated("Vivid 200%", 200.0),
+                    tile("Grayscale", Look::Grayscale, json!({"mode": "grayscale"})),
+                    tile("Sepia", Look::Sepia, json!({"mode": "sepia"})),
+                    tile("Washout", Look::Washout, json!({"mode": "washout"})),
+                ];
+                gallery(ui, app, "picture.color", 4, 122.0, &tiles);
             },
         );
         menu_button(
@@ -56,9 +63,8 @@ pub(super) fn picture_format(app: &mut WordApp, ui: &mut Ui) {
             app,
             crate::widgets::MenuButtonOptions::new("picture", Some("Transparency"), "Picture transparency", true, "picture.transparency"),
             |ui, app| {
-                for v in [0.0, 15.0, 30.0, 50.0, 65.0, 80.0, 95.0] {
-                    mi(ui, app, &format!("{v:.0}%"), "picture.transparency", json!({"percent": v}));
-                }
+                let values = [0.0_f32, 15.0, 30.0, 50.0, 65.0, 80.0, 95.0].map(|v| (v, format!("{v:.0}%")));
+                gallery(ui, app, "picture.transparency", 4, 92.0, &transparency_tiles(&values));
                 ui.separator();
                 // An exact value, dragged with a live preview: absolute from the original
                 // pixels, one undo step for the whole drag (same pattern as Size › W/H).
@@ -91,15 +97,14 @@ pub(super) fn picture_format(app: &mut WordApp, ui: &mut Ui) {
             app,
             crate::widgets::MenuButtonOptions::new("picture", Some("Styles"), "Frames and effects", true, "picture.style"),
             |ui, app| {
-                for (l, s) in [
-                    ("Simple Frame", "simpleFrame"),
-                    ("Thick Frame", "thickFrame"),
-                    ("Rounded", "rounded"),
-                    ("Soft Edge", "softEdge"),
-                    ("Shadow", "shadow"),
-                ] {
-                    mi(ui, app, l, "picture.style", json!({"style": s}));
-                }
+                let tiles = [
+                    tile("Simple Frame", Look::SimpleFrame, json!({"style": "simpleFrame"})),
+                    tile("Thick Frame", Look::ThickFrame, json!({"style": "thickFrame"})),
+                    tile("Rounded", Look::Rounded, json!({"style": "rounded"})),
+                    tile("Soft Edge", Look::SoftEdge, json!({"style": "softEdge"})),
+                    tile("Shadow", Look::Shadow, json!({"style": "shadow"})),
+                ];
+                gallery(ui, app, "picture.style", 3, 100.0, &tiles);
             },
         );
         menu_button(
@@ -107,9 +112,9 @@ pub(super) fn picture_format(app: &mut WordApp, ui: &mut Ui) {
             app,
             crate::widgets::MenuButtonOptions::new("picture", Some("Border"), "Picture border", true, "picture.border"),
             |ui, app| {
-                for (l, w) in [("Thin", 2), ("Medium", 4), ("Thick", 8)] {
-                    mi(ui, app, l, "picture.border", json!({"width": w}));
-                }
+                let tiles =
+                    [("Thin", 2, 1.0), ("Medium", 4, 2.0), ("Thick", 8, 4.0)].map(|(l, w, drawn)| tile(l, Look::Border(drawn), json!({"width": w})));
+                gallery(ui, app, "picture.border", 3, 100.0, &tiles);
             },
         );
     });

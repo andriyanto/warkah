@@ -1384,7 +1384,7 @@ mod tests {
     /// slide show). A new interface colour is a token; when you take one out, lower its number.
     #[test]
     fn interface_colours_are_tokens() {
-        const ALLOWED: [(&str, usize); 13] = [
+        const ALLOWED: [(&str, usize); 14] = [
             ("agent/show.rs", 2),
             ("backstage.rs", 5),
             ("canvas.rs", 3),
@@ -1397,6 +1397,8 @@ mod tests {
             ("dialogs/minutes_dialog.rs", 1),
             ("icons.rs", 17),
             ("previews.rs", 1),
+            // A sample picture's own colours, for Picture Format's galleries.
+            ("ribbon/picture_gallery.rs", 5),
             ("wordart_menus.rs", 1),
         ];
         const MAKERS: [&str; 6] =
