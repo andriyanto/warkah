@@ -126,6 +126,6 @@ modules:
       # keeps the two equal).
       - type: git
         url: https://github.com/andriyanto/warkah-support
-        commit: a4f7c0c2200f2bdebcc645ecc0c9d2c688c652bc
+        commit: 10e920fdbdb67aac4c9340e7dcc4b47069b7f4cf
         dest: warkah-support
       - cargo-sources.json

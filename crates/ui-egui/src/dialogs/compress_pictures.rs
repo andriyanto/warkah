@@ -308,7 +308,7 @@ fn pictures_page(app: &mut WordApp, ui: &mut Ui, plan: &CompressPlan, k: &Look) 
         });
     });
     let layout = app.session.layout();
-    let columns = [0.07, 0.19, 0.19, 0.12, 0.12, 0.31];
+    let columns = [0.10, 0.19, 0.19, 0.12, 0.12, 0.28];
     let heads = ["Page", "Pixels", "Shown at", "Now", "Size", "With these settings"];
     let mut go = None;
     egui::Frame::new().stroke(Stroke::new(1.0, k.tile_border)).corner_radius(8.0).show(ui, |ui| {

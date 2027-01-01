@@ -3888,3 +3888,19 @@ Test: `every_picture_icon_is_drawn_and_its_own` (each name drawn by the set, no 
 The colour guard counts the new file's seven colours as the icons' own artwork. Looked at:
 Picture Format and Insert in the Light theme, from the headless tests. Not run: the desktop
 app, other themes, 150% scale.
+
+## 181. Compress Pictures and the Picture Format menus in Indonesian (1 January 2027)
+
+The Compress Pictures dialog (§179) came without Indonesian: in that interface it showed in
+English. `warkah-support.rev` now pins the commit of andriyanto/warkah-support that adds its
+39 rows to `locales/id/warkah.tsv`, and 17 more for the Picture Format menus that had none
+(the buttons' descriptions and the gallery tiles' names). The words follow the catalogue's
+own: Gambar, Krop, Atur Ulang Gambar, Batas, Resolusi, Opsi, Hasil, Urungkan.
+
+One change here: the first column of the dialog's list of pictures is wider (a tenth of the
+list, from seven hundredths), because "Halaman" broke over two lines where "Page" fitted.
+
+The flatpak manifest pins the same commit (a test holds the two together).
+
+Looked at: both pages of the dialog in Indonesian, from a headless run, in the Light theme.
+Not looked at: each Picture Format menu in Indonesian.
