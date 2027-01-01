@@ -5564,3 +5564,44 @@ fn double_click_on_an_empty_part_of_the_cover_types_there() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A photograph is decoded off the interface's thread: its page is drawn at once with a box in
+/// the photograph's place, and drawn again, by itself, when the photograph is there.
+#[test]
+fn a_page_is_drawn_again_when_its_photograph_has_been_decoded() {
+    let mut a = WordApp::new(warkah_engine::Session::new(warkah_doc::Document::new()), Default::default());
+    let mut jpg = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpg, 90)
+        .encode_image(&image::RgbImage::from_pixel(2400, 1600, image::Rgb([200, 40, 40])))
+        .unwrap();
+    a.run("insert.picture", json!({"data": warkah_engine::cmd::insert::base64_encode(&jpg), "width": 300})).unwrap();
+    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1440.0, 900.0)).build_ui_state(
+        |ui, app: &mut WordApp| {
+            let ctx = ui.ctx().clone();
+            app.logic(&ctx);
+            app.ui(ui);
+        },
+        a,
+    );
+    // The first frame that draws the page leaves it waiting for its photograph.
+    let mut first = None;
+    for _ in 0..20 {
+        h.step();
+        if !h.state().canvas.awaiting_pictures.is_empty() {
+            first = Some(h.state().canvas.rasters);
+            break;
+        }
+    }
+    let first = first.expect("the page was drawn without waiting for the photograph");
+    // Nothing is clicked or typed from here on: the page is drawn again because the picture came.
+    let t = std::time::Instant::now();
+    while !h.state().canvas.awaiting_pictures.is_empty() && t.elapsed() < std::time::Duration::from_secs(20) {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        h.step();
+    }
+    assert!(h.state().canvas.awaiting_pictures.is_empty(), "the page has its photograph");
+    assert!(h.state().canvas.rasters > first, "and was drawn again with it");
+    let settled = h.state().canvas.rasters;
+    h.run_steps(5);
+    assert_eq!(h.state().canvas.rasters, settled, "once, not on every frame");
+}

@@ -22,8 +22,13 @@ pub(super) fn photo(w: u32, h: u32, seed: u32) -> Vec<u8> {
 
 /// A document of `n` photographs, each `w` × `h` pixels and shown 450 points wide, two a page.
 pub(super) fn album(n: u32, w: u32, h: u32) -> Document {
+    album_from(n, w, h, 0)
+}
+
+/// [`album`] with photographs `first`, `first + 1`, …
+pub(super) fn album_from(n: u32, w: u32, h: u32, first: u32) -> Document {
     let mut d = Document::from_text("");
-    for i in 0..n {
+    for i in first..first + n {
         let media = d.add_media(photo(w, h, i), "jpg");
         let obj = warkah_doc::para::InlineObject::Image {
             media,
@@ -59,6 +64,22 @@ fn photo_scroll_timing() {
         }
         println!("{pass}: {} pages in {:?}, slowest page {:?}", l.pages.len(), t.elapsed(), slowest);
     }
+    // The same for a window, which doesn't wait for a photograph: other photographs, so that
+    // none is kept yet.
+    let d = album_from(12, 4000, 3000, 100);
+    let l = layout(&d, &mut LayoutCache::new(), &LayoutOptions::default());
+    let t = std::time::Instant::now();
+    let mut slowest = std::time::Duration::ZERO;
+    for page in &l.pages {
+        let p = std::time::Instant::now();
+        render_later(&d, page, 2.0);
+        slowest = slowest.max(p.elapsed());
+    }
+    println!("down, not waiting: {} pages in {:?}, slowest page {:?}", l.pages.len(), t.elapsed(), slowest);
+    while pictures_waiting() {
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    println!("every photograph decoded {:?} after the first page was asked for", t.elapsed());
 }
 
 /// A document with one picture of `bytes`, shown `w` × `h` points and cropped by `crop`.
@@ -158,4 +179,101 @@ fn shrinking_by_a_step_averages_whole_blocks() {
     let out = super::media::shrink_by(&pm, 2).unwrap();
     assert_eq!(out.data().iter().map(|q| q.r).collect::<Vec<_>>(), [50, 120, 90], "the last block is what is left");
     assert!(super::media::shrink_by(&pm, 1).is_none());
+}
+
+/// A page raster that doesn't wait for its pictures, and whether it had to leave one out.
+fn render_later(d: &Document, page: &Page, scale: f32) -> (Rendered, bool) {
+    let flag = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let opts = RenderOptions { pictures: PictureLoad::Later(flag.clone()), ..Default::default() };
+    let img = render_page(d, page, scale, &opts);
+    (img, flag.load(std::sync::atomic::Ordering::Acquire))
+}
+
+/// The pixel in the middle of the page's one picture: of everything on it that is not paper.
+fn middle_of_the_picture(img: &Rendered) -> [u8; 4] {
+    let w = img.width as usize;
+    let inked = |i: usize| img.pixels[i * 4..i * 4 + 3] != [255, 255, 255];
+    let all: Vec<usize> = (0..img.pixels.len() / 4).filter(|i| inked(*i)).collect();
+    let (x0, x1) = (all.iter().map(|i| i % w).min().unwrap(), all.iter().map(|i| i % w).max().unwrap());
+    let (y0, y1) = (all[0] / w, all[all.len() - 1] / w);
+    let at = ((y0 + y1) / 2 * w + (x0 + x1) / 2) * 4;
+    [img.pixels[at], img.pixels[at + 1], img.pixels[at + 2], img.pixels[at + 3]]
+}
+
+/// Waits (ten seconds at most) until no picture is being decoded off this thread.
+fn until_decoded() {
+    let t = std::time::Instant::now();
+    while pictures_waiting() && t.elapsed() < std::time::Duration::from_secs(10) {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert!(!pictures_waiting(), "the decoding threads finished");
+}
+
+/// A red photograph-sized picture: large enough to be decoded off the drawing thread.
+fn large_red() -> Vec<u8> {
+    let mut out = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 90)
+        .encode_image(&image::RgbImage::from_pixel(2000, 1200, image::Rgb([220, 0, 0])))
+        .unwrap();
+    out
+}
+
+#[test]
+fn a_page_that_does_not_wait_shows_a_box_and_then_the_picture() {
+    let (d, media) = one_picture(large_red(), "jpg", 200.0, 120.0, [0.0; 4]);
+    let l = layout(&d, &mut LayoutCache::new(), &LayoutOptions::default());
+    let before = pictures_decoded();
+    let (first, waited) = render_later(&d, &l.pages[0], 2.0);
+    assert!(waited, "the raster says a picture of its page is still being decoded");
+    assert_eq!(middle_of_the_picture(&first), [0xEC, 0xEC, 0xEC, 255], "a pale box stands in its place");
+    until_decoded();
+    assert_ne!(pictures_decoded(), before, "and the count a window watches has moved");
+    assert_eq!(super::media::kept_widths(&d, &media), [500], "the decoding thread kept it at the size shown");
+    let (second, waited) = render_later(&d, &l.pages[0], 2.0);
+    assert!(!waited);
+    let [r, g, b, _] = middle_of_the_picture(&second);
+    assert!(r > 200 && g < 30 && b < 30, "the picture: {r} {g} {b}");
+    assert_eq!(second.pixels, render_page(&d, &l.pages[0], 2.0, &RenderOptions::default()).pixels, "the same page as one that waits");
+    // Zoomed in, the copy already kept stands in while the finer one is decoded.
+    let (zoomed, waited) = render_later(&d, &l.pages[0], 4.0);
+    assert!(waited);
+    let [r, g, b, _] = middle_of_the_picture(&zoomed);
+    assert!(r > 200 && g < 30 && b < 30, "the coarser copy, not a box: {r} {g} {b}");
+    until_decoded();
+    assert_eq!(super::media::kept_widths(&d, &media), [1000, 500]);
+}
+
+#[test]
+fn small_pictures_and_rasters_that_wait_are_drawn_at_once() {
+    // A small picture is decoded where it is drawn even by a raster that would not wait.
+    let mut png = Vec::new();
+    image::RgbaImage::from_pixel(300, 200, image::Rgba([0, 0, 220, 255]))
+        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .unwrap();
+    let (d, _) = one_picture(png, "png", 150.0, 100.0, [0.0; 4]);
+    let l = layout(&d, &mut LayoutCache::new(), &LayoutOptions::default());
+    let (img, waited) = render_later(&d, &l.pages[0], 2.0);
+    assert!(!waited);
+    assert!(middle_of_the_picture(&img)[2] > 200);
+    // And a raster that waits (an export, a print, a preview) always has its pictures.
+    let mut other = large_red();
+    other.push(0);
+    let (d, _) = one_picture(other, "jpg", 200.0, 120.0, [0.0; 4]);
+    let l = layout(&d, &mut LayoutCache::new(), &LayoutOptions::default());
+    let img = render_page(&d, &l.pages[0], 2.0, &RenderOptions::default());
+    assert!(middle_of_the_picture(&img)[0] > 200);
+}
+
+/// Two documents open at once each have an `image1.jpg`: neither pushes the other's out.
+#[test]
+fn two_documents_pictures_of_one_name_are_kept_side_by_side() {
+    let (a, key_a) = one_picture(photo(800, 600, 5), "jpg", 200.0, 150.0, [0.0; 4]);
+    let (b, key_b) = one_picture(photo(800, 600, 6), "jpg", 200.0, 150.0, [0.0; 4]);
+    assert_eq!(key_a, key_b, "the same name in both");
+    for d in [&a, &b, &a] {
+        let l = layout(d, &mut LayoutCache::new(), &LayoutOptions::default());
+        render_page(d, &l.pages[0], 2.0, &RenderOptions::default());
+    }
+    assert_eq!(super::media::kept_widths(&a, &key_a), [400]);
+    assert_eq!(super::media::kept_widths(&b, &key_b), [400]);
 }

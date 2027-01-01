@@ -30,8 +30,15 @@ fn now() -> u64 {
 }
 
 impl<T: Clone> MediaCache<T> {
+    /// The map's key for `key` of `src`. Two documents open at once both have an `image1.jpg`:
+    /// under the name alone each would push the other's picture out every time it was drawn.
+    /// (An entry holds its source's allocation weakly, so the address is its own while it lives.)
+    fn slot(key: &str, src: &Arc<Vec<u8>>) -> String {
+        format!("{:x}/{key}", Arc::as_ptr(src) as usize)
+    }
+
     pub(crate) fn get(&self, key: &str, src: &Arc<Vec<u8>>) -> Option<T> {
-        let e = self.map.get(key)?;
+        let e = self.map.get(&Self::slot(key, src))?;
         std::ptr::eq(e.src.as_ptr(), Arc::as_ptr(src)).then(|| {
             e.used.set(now());
             e.val.clone()
@@ -46,6 +53,7 @@ impl<T: Clone> MediaCache<T> {
         if size > CACHE_BYTES {
             return;
         }
+        let key = &Self::slot(key, src);
         if let Some(old) = self.map.remove(key) {
             self.bytes = self.bytes.saturating_sub(old.size);
         }
@@ -365,7 +373,7 @@ pub(crate) fn draw_page_picture(ctx: &mut RenderContext, doc: &Document, page: &
 }
 
 pub(crate) fn pixmap_for(doc: &Document, key: &str, fx: warkah_doc::picfx::PicFx) -> Option<Arc<Pixmap>> {
-    pixmap_at(doc, key, fx, None)
+    pixmap_at(doc, key, fx, None, false).pm
 }
 
 /// Largest step a picture is kept reduced by ([`step_for`]).
@@ -388,6 +396,25 @@ pub(crate) fn step_for(natural: (u32, u32), need: (f64, f64)) -> usize {
     k
 }
 
+/// A picture as [`pixmap_at`] has it now.
+pub(crate) struct Kept {
+    /// What to draw: the picture, a coarser copy standing in for it, or nothing.
+    pub(crate) pm: Option<Arc<Pixmap>>,
+    /// It is being decoded off this thread, and `pm` is a stand-in or missing until then.
+    pub(crate) waiting: bool,
+}
+
+/// Pictures of more pixels than this are decoded off the drawing thread when the caller can wait
+/// for them ([`crate::PictureLoad::Later`]): two megapixels decode in a few hundredths of a
+/// second, a camera's twelve in more than a tenth. Smaller ones are decoded where they are drawn,
+/// as every picture is for a caller that can't wait.
+const LATER_PIXELS: u64 = 2_000_000;
+
+/// The cache key of `base` kept reduced by `step`.
+fn stepped(base: &str, step: usize) -> String {
+    if step == 1 { base.to_string() } else { format!("{base}@{step}") }
+}
+
 /// The decoded picture `key`, at a size that serves drawing it `need` device pixels large (its
 /// whole frame, before cropping); `None` for `need` asks for the picture as it is.
 ///
@@ -397,23 +424,27 @@ pub(crate) fn step_for(natural: (u32, u32), need: (f64, f64)) -> usize {
 /// Kept at about the size it is shown ([`step_for`]) one takes a few megabytes, and averaging its
 /// pixels down first also draws it with less shimmer than sampling the full picture does. A
 /// larger need (a zoom, a print) asks for a finer copy, kept beside the coarser one.
-pub(crate) fn pixmap_at(doc: &Document, key: &str, fx: warkah_doc::picfx::PicFx, need: Option<(f64, f64)>) -> Option<Arc<Pixmap>> {
-    let bytes = doc.media.get(key)?;
+///
+/// With `later`, a large picture that is not kept yet is handed to the decoding threads
+/// ([`decode_later`]) and the answer says so: the caller draws a coarser copy if there is one, or
+/// a blank box, and asks again once [`pictures_decoded`] has moved.
+pub(crate) fn pixmap_at(doc: &Document, key: &str, fx: warkah_doc::picfx::PicFx, need: Option<(f64, f64)>, later: bool) -> Kept {
+    let Some(bytes) = doc.media.get(key) else { return Kept { pm: None, waiting: false } };
     // Corrected pixels are cached apart from the picture's own (the same picture can be shown
     // both ways).
     let fx = fx.clamped();
     let base =
         if fx.changes_pixels() { std::borrow::Cow::Owned(format!("{key}#fx{},{}", fx.bright, fx.contrast)) } else { std::borrow::Cow::Borrowed(key) };
-    let step = need.and_then(|need| image_size(bytes).map(|natural| step_for(natural, need))).unwrap_or(1);
-    let keyed = |k: usize| if k == 1 { base.to_string() } else { format!("{base}@{k}") };
+    let natural = image_size(bytes);
+    let step = need.zip(natural).map_or(1, |(need, natural)| step_for(natural, need));
     {
         // A finer copy that is already there serves as well, and a picture that did not decode is
         // remembered at step 1.
         let cache = lock(images());
         let mut k = step;
         loop {
-            if let Some(v) = cache.get(&keyed(k), bytes) {
-                return v;
+            if let Some(pm) = cache.get(&stepped(&base, k), bytes) {
+                return Kept { pm, waiting: false };
             }
             if k == 1 {
                 break;
@@ -421,18 +452,134 @@ pub(crate) fn pixmap_at(doc: &Document, key: &str, fx: warkah_doc::picfx::PicFx,
             k /= 2;
         }
     }
-    let Some(full) = decode_pixmap_fx(bytes, fx) else {
-        lock(images()).insert(&keyed(1), bytes, None, 0);
+    let large = natural.is_some_and(|(w, h)| u64::from(w) * u64::from(h) > LATER_PIXELS);
+    if later && large && decode_later(Job { base: base.to_string(), src: bytes.clone(), fx, step }) {
+        let cache = lock(images());
+        let mut k = step * 2;
+        let mut stand_in = None;
+        while k <= MAX_STEP && stand_in.is_none() {
+            stand_in = cache.get(&stepped(&base, k), bytes).flatten();
+            k *= 2;
+        }
+        return Kept { pm: stand_in, waiting: true };
+    }
+    Kept { pm: decode_and_keep(&base, bytes, fx, step), waiting: false }
+}
+
+/// Decodes `src`, averages it down by `step` and puts it in the cache; what it kept.
+fn decode_and_keep(base: &str, src: &Arc<Vec<u8>>, fx: warkah_doc::picfx::PicFx, step: usize) -> Option<Arc<Pixmap>> {
+    let Some(full) = decode_pixmap_fx(src, fx) else {
+        lock(images()).insert(&stepped(base, 1), src, None, 0);
         return None;
     };
     let (pm, k) = match (step > 1).then(|| shrink_by(&full, step)).flatten() {
         Some(small) => (small, step),
         None => (cacheable(full), 1),
     };
+    let size = pm.width() as usize * pm.height() as usize * 4;
     let pm = Some(Arc::new(pm));
-    let size = pm.as_ref().map_or(0, |p| p.width() as usize * p.height() as usize * 4);
-    lock(images()).insert(&keyed(k), bytes, pm.clone(), size);
+    lock(images()).insert(&stepped(base, k), src, pm.clone(), size);
     pm
+}
+
+/// A picture to decode off the drawing thread.
+struct Job {
+    base: String,
+    src: Arc<Vec<u8>>,
+    fx: warkah_doc::picfx::PicFx,
+    step: usize,
+}
+
+impl Job {
+    /// What tells one job from another: the copy asked for, of which allocation.
+    fn id(&self) -> (String, usize) {
+        (stepped(&self.base, self.step), Arc::as_ptr(&self.src) as usize)
+    }
+}
+
+/// The jobs waiting and the ones being decoded.
+#[derive(Default)]
+struct Waiting {
+    jobs: Vec<Job>,
+    known: std::collections::HashSet<(String, usize)>,
+    threads: usize,
+}
+
+/// Jobs kept waiting at most: a fast scroll through a long document asks for more pictures than
+/// it will show, and the ones asked for first are the ones no longer on screen. A job dropped is
+/// asked for again when its page is drawn again.
+const MAX_WAITING: usize = 64;
+
+fn waiting() -> &'static (Mutex<Waiting>, std::sync::Condvar) {
+    static W: std::sync::OnceLock<(Mutex<Waiting>, std::sync::Condvar)> = std::sync::OnceLock::new();
+    W.get_or_init(Default::default)
+}
+
+static DECODED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// A count that moves each time a picture handed to the decoding threads is ready (or has turned
+/// out not to decode). A page drawn while one of its pictures was still being decoded
+/// ([`crate::PictureLoad::Later`]) is drawn again when this has changed.
+pub fn pictures_decoded() -> u64 {
+    DECODED.load(std::sync::atomic::Ordering::Acquire)
+}
+
+/// Whether a picture is waiting for the decoding threads or being decoded by one.
+pub fn pictures_waiting() -> bool {
+    !lock(&waiting().0).known.is_empty()
+}
+
+/// Hands `job` to the decoding threads: at most three, one fewer than the machine's cores, each
+/// decoding one picture at a time, the one asked for last first (it is the one on screen).
+/// False when there is no thread to do it, and the caller decodes the picture itself.
+fn decode_later(job: Job) -> bool {
+    let (state, wake) = waiting();
+    let mut w = lock(state);
+    if !w.known.insert(job.id()) {
+        return true;
+    }
+    let most = std::thread::available_parallelism().map_or(1, |n| n.get().saturating_sub(1)).clamp(1, 3);
+    if w.threads < most && w.threads <= w.jobs.len() {
+        if std::thread::Builder::new().name("picture-decode".into()).spawn(decode_jobs).is_ok() {
+            w.threads += 1;
+        } else if w.threads == 0 {
+            w.known.remove(&job.id());
+            return false;
+        }
+    }
+    if w.jobs.len() >= MAX_WAITING {
+        let dropped = w.jobs.remove(0);
+        w.known.remove(&dropped.id());
+        // Its page is told as well, or it would wait for a picture nobody is decoding.
+        DECODED.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
+    }
+    w.jobs.push(job);
+    wake.notify_one();
+    true
+}
+
+/// A decoding thread: takes the newest job, decodes it, keeps the result, and says so.
+fn decode_jobs() {
+    let (state, wake) = waiting();
+    loop {
+        let job = {
+            let mut w = lock(state);
+            loop {
+                if let Some(job) = w.jobs.pop() {
+                    break job;
+                }
+                w = wake.wait(w).unwrap_or_else(std::sync::PoisonError::into_inner);
+            }
+        };
+        // A decoder that panicked on a broken file must not leave the picture waiting for ever:
+        // it is remembered as one that does not decode, as a refused one is.
+        let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| decode_and_keep(&job.base, &job.src, job.fx, job.step)));
+        if done.is_err() {
+            lock(images()).insert(&stepped(&job.base, 1), &job.src, None, 0);
+        }
+        lock(state).known.remove(&job.id());
+        DECODED.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
+    }
 }
 
 /// The sizes `key` of `doc` is kept at, widest first.

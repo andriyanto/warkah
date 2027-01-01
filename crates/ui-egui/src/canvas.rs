@@ -94,6 +94,17 @@ const TILE_HEIGHT_PX: usize = 1024;
 /// are rendered again when they come back.
 const TEXTURE_KEEP_SCREENS: f32 = 3.0;
 
+/// A page waits for its pictures only while its raster is kept. While one does and pictures are
+/// still being decoded, look again soon: a decoding thread can't wake the window itself. (Once
+/// none is, a waiting page off screen is drawn when it comes back.)
+fn watch_for_pictures(app: &mut WordApp, ctx: &egui::Context) {
+    let kept = &app.canvas.textures;
+    app.canvas.awaiting_pictures.retain(|k, _| kept.contains_key(k));
+    if !app.canvas.awaiting_pictures.is_empty() && warkah_render::pictures_waiting() {
+        ctx.request_repaint_after(std::time::Duration::from_millis(40));
+    }
+}
+
 /// The document's scroll bars (#5746): solid, so they show wherever the pointer is (egui's
 /// floating ones are invisible until the pointer nears them), and with their margin exactly as
 /// wide as the [`SCROLLBAR`] room the pages leave, so they neither cover nor move the pages.
@@ -117,6 +128,10 @@ pub struct CanvasState {
     /// raster scale; what the page showed ([`page_shows`]) doesn't, so a zoom can tell whether
     /// a raster may stand in for the page at another size.
     textures: HashMap<usize, (u64, u64, TextureHandle)>,
+    /// Pages whose raster was drawn while a large picture of theirs was still being decoded, with
+    /// [`warkah_render::pictures_decoded`] as it stood then: each is drawn again when that has
+    /// moved, until it has all its pictures.
+    awaiting_pictures: HashMap<usize, u64>,
     /// Visible full-resolution tiles of pages too tall for one GPU texture.
     tiles: HashMap<(usize, usize), (u64, TextureHandle)>,
     /// Page content fingerprints of the current layout, for the texture cache (#811).
@@ -402,6 +417,7 @@ impl Default for CanvasState {
     fn default() -> Self {
         CanvasState {
             textures: HashMap::new(),
+            awaiting_pictures: HashMap::new(),
             tiles: HashMap::new(),
             page_keys: PageKeys::default(),
             markup_facts: std::cell::Cell::new(None),
@@ -1130,7 +1146,10 @@ fn paint_pages(pass: PagePaint<'_>) -> PagePaintOutput {
         let cached = !tiled && app.canvas.textures.contains_key(&i);
         let key =
             if visible || cached { page_key(app, layout, i, view, scale_px) ^ if tiled { (tile_height_px as u64) << 32 } else { 0 } } else { 0 };
-        let mut fresh = cached && app.canvas.textures.get(&i).is_some_and(|(k, _, _)| *k == key);
+        // A picture this page was waiting for may have arrived: its raster is then out of date.
+        let decoded = warkah_render::pictures_decoded();
+        let arrived = app.canvas.awaiting_pictures.get(&i).is_some_and(|then| *then != decoded);
+        let mut fresh = cached && !arrived && app.canvas.textures.get(&i).is_some_and(|(k, _, _)| *k == key);
         // The page a drag took an object off: render it this frame whatever the budget, or the
         // raster with the object still on it shows for a frame.
         let forced = hidden.as_ref().is_some_and(|(page, _)| *page == i);
@@ -1152,7 +1171,17 @@ fn paint_pages(pass: PagePaint<'_>) -> PagePaintOutput {
             opts.subpixel = opts.subpixel.filter(|_| hinted);
             // Only on the page it is on: the `Pos` can't match an object of another page.
             opts.display.hide_object = hidden.as_ref().filter(|(page, _)| *page == i).map(|(_, p)| p.clone());
+            // A photograph not decoded yet doesn't hold the frame up: it is decoded off this
+            // thread, the page shows a pale box (or a coarser copy) in its place, and is drawn
+            // again when the picture is there.
+            let waits = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+            opts.pictures = warkah_render::PictureLoad::Later(waits.clone());
             let img = warkah_render::render_page(page_doc(app), page, scale_px, &opts);
+            if waits.load(std::sync::atomic::Ordering::Acquire) {
+                app.canvas.awaiting_pictures.insert(i, decoded);
+            } else {
+                app.canvas.awaiting_pictures.remove(&i);
+            }
             let ci = page_image(&img);
             match app.canvas.textures.get_mut(&i) {
                 Some((k, showed, tex)) => {
@@ -1705,6 +1734,7 @@ pub fn show(app: &mut WordApp, ui: &mut Ui) {
         let near = clip.expand2(vec2(clip.width(), clip.height() * TEXTURE_KEEP_SCREENS));
         app.canvas.textures.retain(|k, _| *k < n && geo.rects.get(*k).is_some_and(|r| r.translate(content_origin.to_vec2()).intersects(near)));
         app.canvas.tiles.retain(|id, _| visible_tile_keys.contains(id));
+        watch_for_pictures(app, ui.ctx());
         app.canvas.page_rects = rects.clone();
         let view_rect = ui.clip_rect();
         if floating_comments(app) {
