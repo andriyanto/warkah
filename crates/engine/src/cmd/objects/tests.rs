@@ -1664,3 +1664,150 @@ fn a_corrected_photograph_is_stored_as_a_jpeg() {
     s.run("picture.color", &json!({"mode": "grayscale"})).unwrap();
     assert_eq!(format(&s), image::ImageFormat::Png);
 }
+
+/// A session on a document of pictures, one a paragraph: each `(bytes, ext, w, h, crop)`. The
+/// first is selected.
+fn pictures(all: &[(Vec<u8>, &str, f32, f32, [f32; 4])]) -> (Session, Vec<String>) {
+    let mut d = warkah_doc::Document::new();
+    let mut keys = Vec::new();
+    d.body.clear();
+    for (bytes, ext, w, h, crop) in all {
+        let media = d.add_media(bytes.clone(), ext);
+        let pic = InlineObject::Image {
+            media: media.clone(),
+            w: *w,
+            h: *h,
+            alt: String::new(),
+            float: Default::default(),
+            crop: *crop,
+            fx: Default::default(),
+            ole: None,
+        };
+        let mut p = warkah_doc::Paragraph::new();
+        p.insert_object(0, pic, &Default::default()).unwrap();
+        d.body.push(warkah_doc::para_block(p));
+        keys.push(media);
+    }
+    let mut s = Session::new(d);
+    s.run("select.range", &json!({"anchor": {"block": 0, "off": 0}, "focus": {"block": 0, "off": 3}})).unwrap();
+    (s, keys)
+}
+
+/// The picture in body block `block`: its media key, its pixels and its crop.
+fn picture_at(s: &Session, block: usize) -> (String, (u32, u32), [f32; 4]) {
+    let p = s.doc.para_at(&warkah_doc::Pos::body(block, 0)).unwrap();
+    match p.objects.first().unwrap() {
+        InlineObject::Image { media, crop, .. } => (media.clone(), warkah_render::image_size(&s.doc.media[media]).unwrap(), *crop),
+        o => panic!("{o:?}"),
+    }
+}
+
+/// Compress Pictures brings a picture down to the resolution it is shown at, leaves alone one
+/// that is already below it, and never enlarges.
+#[test]
+fn compress_brings_pictures_down_to_the_size_they_are_shown() {
+    // Two inches wide: 2000 pixels are 1000 ppi, 300 pixels are 150 ppi.
+    let (mut s, keys) = pictures(&[(jpeg(2000, 1500), "jpeg", 144.0, 108.0, [0.0; 4]), (jpeg(300, 225), "jpeg", 144.0, 108.0, [0.0; 4])]);
+    let options = CompressOptions::default();
+    let plan = compress_plan(&s, &options);
+    assert_eq!((plan.rows.len(), plan.resampled, plan.small_enough, plan.cropped, plan.originals), (2, 1, 1, 0, 0));
+    assert_eq!(plan.rows[0].media, keys[0], "the largest first");
+    assert_eq!((plan.rows[0].ppi, plan.rows[0].new_pixels, plan.rows[1].ppi, plan.rows[1].new_pixels), (1000, Some((440, 330)), 150, None));
+    assert!(plan.after < plan.now && plan.rows[0].block == Some(0));
+    assert!(s.doc.media.contains_key(&keys[0]), "a plan changes nothing");
+
+    let before = s.doc.clone();
+    let done = s.run("picture.compress", &json!({})).unwrap();
+    assert_eq!((done["pictures"].as_u64(), done["resampled"].as_u64()), (Some(2), Some(1)));
+    assert!(done["after"].as_u64() < done["before"].as_u64());
+    let (now, pixels, _) = picture_at(&s, 0);
+    assert_eq!(pixels, (440, 330));
+    assert_eq!(image::guess_format(&s.doc.media[&now]).unwrap(), image::ImageFormat::Jpeg, "a photograph stays a JPEG");
+    assert!(!s.doc.media.contains_key(&keys[0]), "the large picture left the document");
+    assert_eq!(picture_at(&s, 1).0, keys[1], "the small one is left as it is");
+    // Again: nothing more to do, and nothing gets worse.
+    s.run("picture.compress", &json!({})).unwrap();
+    assert_eq!(picture_at(&s, 0).0, now);
+    // Undo brings the picture back.
+    s.run("edit.undo", &json!({})).unwrap();
+    s.run("edit.undo", &json!({})).unwrap();
+    assert!(s.doc.same_content(&before));
+    // Keeping the pixels changes nothing without a crop.
+    s.run("picture.compress", &json!({"ppi": 0})).unwrap();
+    assert_eq!(picture_at(&s, 0).0, keys[0]);
+}
+
+/// Cropped areas are cut out of the bitmap and the crop goes with them; the picture looks the
+/// same. A bitmap shown with two different crops keeps all of itself.
+#[test]
+fn compress_deletes_what_a_crop_hides() {
+    let crop = [0.25, 0.0, 0.25, 0.5];
+    let (mut s, keys) = pictures(&[(png(200, 100), "png", 100.0, 50.0, crop)]);
+    assert!(compress_plan(&s, &CompressOptions { ppi: 0, ..Default::default() }).rows[0].cropped);
+    s.run("picture.compress", &json!({"ppi": 0})).unwrap();
+    let (now, pixels, left) = picture_at(&s, 0);
+    assert_eq!((pixels, left), ((100, 50), [0.0; 4]), "the middle half across, the top half down");
+    assert!(now != keys[0] && !s.doc.media.contains_key(&keys[0]));
+    // Not asked for: the crop stays a crop.
+    let (mut s, keys) = pictures(&[(png(200, 100), "png", 100.0, 50.0, crop)]);
+    s.run("picture.compress", &json!({"ppi": 0, "deleteCropped": false})).unwrap();
+    assert_eq!(picture_at(&s, 0), (keys[0].clone(), (200, 100), crop));
+    // One bitmap, shown whole and shown cropped: nothing can be cut out of it.
+    let (mut s, keys) = pictures(&[(png(200, 100), "png", 100.0, 50.0, crop), (png(200, 100), "png", 100.0, 50.0, [0.0; 4])]);
+    assert_eq!(keys[0], keys[1]);
+    s.run("picture.compress", &json!({"ppi": 0})).unwrap();
+    assert_eq!((picture_at(&s, 0), picture_at(&s, 1)), ((keys[0].clone(), (200, 100), crop), (keys[0].clone(), (200, 100), [0.0; 4])));
+}
+
+/// A corrected picture's original is kept through a compression (Reset Picture still goes back
+/// to it) unless it is told to throw the originals away; then it is gone from the document.
+#[test]
+fn compress_keeps_or_discards_the_originals() {
+    let original = jpeg(1200, 900);
+    let corrected = |discard: bool| {
+        let (mut s, keys) = pictures(&[(original.clone(), "jpeg", 144.0, 108.0, [0.0; 4])]);
+        s.run("picture.color", &json!({"mode": "grayscale"})).unwrap();
+        let plan = compress_plan(&s, &CompressOptions { discard_originals: discard, ..Default::default() });
+        assert_eq!((plan.rows.len(), plan.originals), (1, usize::from(discard)));
+        assert!(plan.now > plan.rows[0].bytes, "the original counts toward what the document carries");
+        s.run("picture.compress", &json!({"discardOriginals": discard})).unwrap();
+        (s, keys)
+    };
+    let (mut s, keys) = corrected(false);
+    assert_eq!(picture_at(&s, 0).1, (440, 330));
+    assert_eq!(s.doc.media.len(), 2, "the compressed picture and the original");
+    s.run("picture.reset", &json!({})).unwrap();
+    assert_eq!(picture_at(&s, 0).0, keys[0]);
+    assert_eq!(s.doc.media[&keys[0]].as_slice(), original.as_slice());
+
+    let (mut s, keys) = corrected(true);
+    assert!(!s.doc.media.contains_key(&keys[0]) && s.doc.media_originals.is_empty() && s.doc.media.len() == 1);
+    let shown = picture_at(&s, 0).0;
+    s.run("picture.reset", &json!({})).unwrap();
+    assert_eq!(picture_at(&s, 0).0, shown, "nothing to go back to");
+    // And it is not in the file either.
+    let back = warkah_docx::read(&warkah_docx::write(&s.doc).unwrap()).unwrap();
+    assert!(back.media.len() == 1 && back.media_originals.is_empty());
+    // An original is thrown away even when the picture itself needs no compressing.
+    let (mut s, keys) = pictures(&[(jpeg(300, 225), "jpeg", 144.0, 108.0, [0.0; 4])]);
+    s.run("picture.color", &json!({"mode": "grayscale"})).unwrap();
+    let shown = picture_at(&s, 0).0;
+    s.run("picture.compress", &json!({"discardOriginals": true})).unwrap();
+    assert_eq!(picture_at(&s, 0).0, shown);
+    assert!(!s.doc.media.contains_key(&keys[0]) && s.doc.media_originals.is_empty());
+}
+
+/// "Selected picture only" leaves every other picture alone, one showing the same bitmap too.
+#[test]
+fn compress_can_be_kept_to_the_selected_picture() {
+    let (mut s, keys) = pictures(&[
+        (jpeg(2000, 1500), "jpeg", 144.0, 108.0, [0.0; 4]),
+        (jpeg(2000, 1500), "jpeg", 144.0, 108.0, [0.0; 4]),
+        (jpeg(1600, 1200), "jpeg", 144.0, 108.0, [0.0; 4]),
+    ]);
+    assert_eq!(compress_plan(&s, &CompressOptions { all: false, ..Default::default() }).rows.len(), 1);
+    s.run("picture.compress", &json!({"scope": "selected"})).unwrap();
+    assert_eq!(picture_at(&s, 0).1, (440, 330));
+    assert_eq!((picture_at(&s, 1).0, picture_at(&s, 2).0), (keys[0].clone(), keys[2].clone()));
+    assert!(s.doc.media.contains_key(&keys[0]), "still shown by the second picture");
+}

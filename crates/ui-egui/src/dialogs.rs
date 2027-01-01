@@ -21,6 +21,7 @@ use crate::theme::{Tokens, semibold};
 
 mod bookmarks;
 mod chrome;
+mod compress_pictures;
 mod cover_page;
 mod dispatch;
 mod find;
@@ -349,6 +350,16 @@ pub enum Dialog {
         page: String,
         setup: bool,
     },
+    /// Picture Format › Compress Pictures: the page shown and the options chosen. `can_select`:
+    /// a picture was selected when it opened, so "Selected picture only" can be chosen.
+    CompressPictures {
+        page: String,
+        all: bool,
+        ppi: u32,
+        delete_cropped: bool,
+        discard_originals: bool,
+        can_select: bool,
+    },
     /// Closing a window while it writes out a recording: stop that and close, or stay. `then`
     /// runs once Stop is answered (`ui.agentSpeechClose`).
     StopWork {
@@ -573,6 +584,7 @@ impl Dialog {
             Dialog::SaveChanges { .. } => "saveChanges",
             Dialog::StopWork { .. } => "stopWork",
             Dialog::Minutes { .. } => "minutes",
+            Dialog::CompressPictures { .. } => "compressPictures",
             Dialog::DiscardRecovery { .. } => "discardRecovery",
             Dialog::RecipientList { .. } => "recipientList",
             Dialog::SelectTable { .. } => "selectTable",
@@ -837,6 +849,18 @@ impl Dialog {
             "pasteSpecial" => Dialog::paste_special(app, &json!({})),
             "coverPage" => Dialog::cover_page(app),
             "renameDocument" => Dialog::RenameDocument { name: app.title_stem(), message: String::new(), focus: true },
+            "compressPictures" => {
+                let o = warkah_engine::cmd::objects::CompressOptions::default();
+                let can_select = matches!(warkah_engine::cmd::objects::selected(&app.session), Some((_, warkah_doc::InlineObject::Image { .. })));
+                Dialog::CompressPictures {
+                    page: "compress".into(),
+                    all: o.all,
+                    ppi: o.ppi,
+                    delete_cropped: o.delete_cropped,
+                    discard_originals: o.discard_originals,
+                    can_select,
+                }
+            }
             "about" => Dialog::About { tab: 0 },
             "contributors" => Dialog::About { tab: 1 },
             "models" => Dialog::About { tab: 2 },

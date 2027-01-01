@@ -3810,3 +3810,48 @@ picture that was not a photograph), `a_corrected_pictures_original_is_kept_in_th
 (the parts, the extension's place in the blip, read back, and an original no longer there).
 Not run: the file in Word or any other program, in particular what Word does with the
 extension when it saves.
+
+## 179. Compress Pictures: a dialog, a resolution, cropped areas, originals (1 January 2027)
+
+`picture.compress` brought the selected picture's longer side down to a number of pixels, and
+nothing in the interface ran it. It is now what the owner's design (Rancangan dialog Compress
+Pictures) lays out, and the way to throw away the originals that §178 began to keep.
+
+- **The engine** (`crates/engine/src/cmd/objects/compress.rs`). `CompressOptions`: every
+  picture or the selected one, a resolution in pixels per inch (0 keeps the pixels), whether
+  to cut out what a crop hides, whether to throw the originals away. `compress_plan` says what
+  they would do, picture by picture, and changes nothing; `compress` does it; both decide by
+  `decide`. A bitmap shown several times is brought down to the largest size any of them
+  needs, and a crop is cut out only when every showing crops it alike. Nothing is enlarged; a
+  picture within a tenth of the size asked for, or whose re-encoding came out larger, is left;
+  a picture that can't be decoded (a metafile, an SVG) is left. The result is stored by §178's
+  rule, so a photograph stays a JPEG. A kept original is handed on to the compressed picture,
+  so Reset Picture still goes back to it. What nothing names any more leaves the document's
+  media store (`named`: the document without its bytes, as text, searched for the key, so a
+  fill or a page background that names a picture keeps it). `picture.compress` takes `scope`,
+  `ppi`, `deleteCropped`, `discardOriginals` (default: all, 220, true, false); `maxPixels`
+  still does what it did. `Document::each_object` walks every story's objects as they stand.
+- **The dialog** (`crates/ui-egui/src/dialogs/compress_pictures.rs`), opened by a new Compress
+  button in Picture Format › Adjust (`ui.dialog` `compressPictures`): the Font dialog's side
+  menu with two pages. Compress has Apply to, Resolution (Keep as it is, Print 220, Screen
+  150, E-mail 96), Options, and beside them the plan's Result: the pictures' bytes now and
+  afterwards, and how many each part touches. The warning under "Discard original pictures"
+  shows only while it is ticked. Pictures lists the document's pictures, largest first, with
+  page, pixels, shown size, resolution now, size, and what the options would do; a row of a
+  picture in the body goes to it. Nothing changes until Compress; the status bar then says
+  what the pictures came to.
+
+Sizes in the plan are estimates by pixel count; the command answers with the real ones. The
+page in the list is the page of the picture's paragraph, and a picture only in a header,
+footer or note has none.
+
+Tests: in the engine, `compress_brings_pictures_down_to_the_size_they_are_shown` (the plan,
+the command, a second run, undo, keeping the pixels), `compress_deletes_what_a_crop_hides`,
+`compress_keeps_or_discards_the_originals` (Reset Picture after each, the file written, an
+original thrown away from a picture that needs no compressing),
+`compress_can_be_kept_to_the_selected_picture`; in the interface,
+`the_compress_pictures_dialog_chooses_and_then_compresses` (opened from its button, defaults,
+the warning, a resolution, the list, Compress, Cancel) and
+`compress_pictures_without_a_selected_picture_is_about_all_of_them`. Looked at: pictures of
+both pages in the Light theme. Not run: the desktop app, other themes, the Indonesian
+interface (the new text has no translation yet), real photographs.

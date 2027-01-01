@@ -14,6 +14,7 @@ use super::sel_result;
 use crate::{CmdError, CmdResult, CommandSpec, Selection, Session, p};
 
 mod arrange;
+mod compress;
 mod group;
 mod label;
 mod multi;
@@ -24,6 +25,7 @@ mod specs;
 
 pub use arrange::moves_with_text;
 pub(crate) use arrange::{anchor_paragraph, insert_floating, nearest_line};
+pub use compress::{CompressOptions, CompressPlan, PictureRow, compress_plan};
 #[cfg(test)]
 use group::ungroup;
 pub(crate) use label::{in_label, pick_labels, place_labels};

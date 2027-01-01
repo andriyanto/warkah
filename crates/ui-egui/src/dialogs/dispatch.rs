@@ -45,6 +45,7 @@ pub(super) fn body(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         Dialog::SaveChanges { .. } => save_changes_dialog(app, ui, d),
         Dialog::StopWork { .. } => stop_work_dialog(app, ui, d),
         Dialog::Minutes { .. } => super::minutes_dialog::minutes_dialog(app, ui, d),
+        Dialog::CompressPictures { .. } => super::compress_pictures::compress_pictures_dialog(app, ui, d),
         Dialog::RecipientList { fields, rows, message, filter } => recipient_list(app, ui, fields, rows, message, filter),
         Dialog::InsertMergeField { .. } => insert_merge_field_dialog(app, ui, d),
         Dialog::Password { .. } => password_dialog(app, ui, d),

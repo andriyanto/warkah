@@ -118,10 +118,21 @@ pub fn specs() -> Vec<CommandSpec> {
         .params(r#"{"tolerance"?: 0..255}"#)
         .when(has_picture),
         CommandSpec::new("picture.compress", "Compress Pictures", "Picture Format › Adjust", |s, v| {
-            let max = p::u64(v, "maxPixels").unwrap_or(1600).clamp(32, 20000) as u32;
-            adjust(s, move |img| Ok(if img.width().max(img.height()) > max { img.resize(max, max, image::imageops::FilterType::Lanczos3) } else { img }))
+            // The older form: the selected picture's longer side brought down to `maxPixels`.
+            if let Some(max) = p::u64(v, "maxPixels") {
+                let max = max.clamp(32, 20000) as u32;
+                return adjust(s, move |img| Ok(if img.width().max(img.height()) > max { img.resize(max, max, image::imageops::FilterType::Lanczos3) } else { img }));
+            }
+            let d = super::compress::CompressOptions::default();
+            let o = super::compress::CompressOptions {
+                all: p::str(v, "scope").map_or(d.all, |scope| scope != "selected"),
+                ppi: p::u64(v, "ppi").map_or(d.ppi, |ppi| if ppi == 0 { 0 } else { ppi.clamp(30, 1200) as u32 }),
+                delete_cropped: p::bool(v, "deleteCropped").unwrap_or(d.delete_cropped),
+                discard_originals: p::bool(v, "discardOriginals").unwrap_or(d.discard_originals),
+            };
+            super::compress::compress(s, &o)
         })
-        .params(r#"{"maxPixels"?: n}"#)
+        .params(r#"{"scope"?: "all"|"selected", "ppi"?: 0 (keep the pixels) | 30..1200, "deleteCropped"?: bool, "discardOriginals"?: bool} (default: all, 220, true, false); or {"maxPixels": n} for the selected picture's longer side"#)
         .when(has_picture),
         CommandSpec::new("picture.reset", "Reset Picture", "Picture Format › Adjust", reset).when(has_picture),
         CommandSpec::new("picture.change", "Change Picture", "Picture Format › Adjust", |s, v| {
