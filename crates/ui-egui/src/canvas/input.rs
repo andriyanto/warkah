@@ -351,8 +351,9 @@ fn handle_primary_press(
     let _ = app.run("caret.set", json!({"pos": pj, "extend": mods.shift}));
     // Double-click selects a word, triple-click a paragraph, Ctrl/⌘+click a sentence; holding
     // the button and dragging then extends by whole units (Word, #549).
-    // A double-click on an empty part of the cover page types there, in a box of its own.
-    if clicks == 2 && !mods.shift && !hf_switch && pos.story == StoryRef::Body && type_on_the_cover(app, layout, page, x, y) {
+    // A double-click on an empty part of the cover page types there, in a box of its own; on
+    // an empty part of any other page, in a paragraph put on that line (Click and Type).
+    if clicks == 2 && !mods.shift && !hf_switch && pos.story == StoryRef::Body && type_where_clicked(app, layout, page, x, y) {
         // The release of this double-click finds its word already dealt with.
         let at = app.session.sel.focus.clone();
         app.canvas.unit_drag = Some(UnitDrag { unit: "word", clicks, start: at.clone(), end: at.clone(), last: at });
@@ -452,7 +453,7 @@ fn handle_completed_click(app: &mut WordApp, pointer: &PagePointer<'_>) -> bool 
         }
         // Where the press did not count the clicks itself: the same, once (not when the press
         // already put a box there and the caret in it).
-        if story == StoryRef::Body && !in_text_box(app) && type_on_the_cover(app, layout, page, x, y) {
+        if story == StoryRef::Body && !in_text_box(app) && type_where_clicked(app, layout, page, x, y) {
             return true;
         }
         let _ = app.run("select.word", json!({}));
@@ -463,6 +464,21 @@ fn handle_completed_click(app: &mut WordApp, pointer: &PagePointer<'_>) -> bool 
         return true;
     }
     false
+}
+
+/// A double-click on an empty part of a page types where it was clicked: on the cover in a text
+/// box ([`type_on_the_cover`]), on any other page in a paragraph on that line, aligned by where
+/// across the page the click was (`text.clickAndType`, Word's Click and Type). Without it the
+/// caret went to the nearest text, which is the left end of the last line. False on text, in a
+/// table or a box, in a margin, and outside Print Layout: the double-click selects the word.
+fn type_where_clicked(app: &mut WordApp, layout: &warkah_layout::DocLayout, page: usize, x: f32, y: f32) -> bool {
+    if type_on_the_cover(app, layout, page, x, y) {
+        return true;
+    }
+    if app.session.view.read_mode || app.session.view.mode != warkah_layout::ViewMode::Print {
+        return false;
+    }
+    app.run("text.clickAndType", json!({"page": page, "x": x, "y": y})).is_ok_and(|v| v["typed"] == true)
 }
 
 /// A double-click on an empty part of the cover page: typing goes where it was clicked, in a

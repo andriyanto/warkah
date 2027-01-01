@@ -3965,3 +3965,32 @@ The older test `shading_selected_text_shades_the_text_and_no_color_clears_it` (t
 project's #4685) pinned Word's behaviour, that the highlighter's No Color leaves a shading; it
 now says a highlight colour leaves it and either No Color takes it off. Run for this change:
 the engine's whole suite and clippy on the engine.
+
+## 184. A double-click on an empty part of a page types there (1 January 2027)
+
+The owner's second finding: on the first page, and on any other, typing could only start at
+the left; a double-click anywhere else on the page did not put the caret there. A click goes
+to the nearest text, and below the last line that is the end of the last line. Only a cover
+page made by Insert › Cover Page had an answer (§ "type on the cover": a text box at the
+click), and a first page that is ordinary text is not one.
+
+`text.clickAndType` is Word's Click and Type, and the canvas runs it for a double-click in
+the body in Print Layout, after the cover's own rule. Below the document's last line it adds
+empty paragraphs down to the line clicked (as many as fit above the foot of that page, at most
+200), and it sets the paragraph by where across the text area the click was: at the left
+margin aligned left, in the middle centred, at the right aligned right, and anywhere else
+aligned left with a left tab stop under the click and a tab, so that typing starts under the
+pointer. On an empty paragraph's own line it only aligns it. On text, inside a table or a text
+box, in a margin and in the other views it answers `{"typed": false}` and the double-click
+selects the word as before. The commands it runs are made one undo step.
+
+The zones' widths are this repository's; Word's were not measured, and its first-line indent
+zone is not done. The paragraphs added take the last paragraph's style, as Enter gives it, so
+under a heading they are what follows a heading. `docs/typing-parity.md` has the table.
+
+Tests: `a_double_click_on_an_empty_part_of_the_page_types_there` (engine: the line, the three
+alignments, the tab stop and where the caret is, one undo, an empty line, the refusals, the
+foot of the page), `the_zone_is_where_across_the_text_the_click_was`, and
+`double_click_on_an_empty_part_of_a_page_types_there` (through the mouse, then typing). Not
+run: the desktop app; pages with columns, a floating picture or a footnote under the click.
+Run: the whole engine and ui-egui suites, and clippy on both.

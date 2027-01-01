@@ -5565,6 +5565,65 @@ fn double_click_on_an_empty_part_of_the_cover_types_there() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A double-click on an empty part of an ordinary page types there (Click and Type): the caret
+/// goes to the line clicked, and what is typed starts under the click. (The owner's finding, 1
+/// January 2027: the caret went to the left end of the last line, wherever the click was.) On a
+/// word it selects the word, as before.
+#[test]
+fn double_click_on_an_empty_part_of_a_page_types_there() {
+    use egui::{Event, PointerButton};
+    let mut a = WordApp::new(warkah_engine::Session::new(warkah_doc::Document::from_text("Body text")), Default::default());
+    a.run("view.commentsPane", json!({"value": false})).unwrap();
+    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1440.0, 2200.0)).with_step_dt(1.0 / 60.0).build_ui_state(
+        |ui, app: &mut WordApp| {
+            let ctx = ui.ctx().clone();
+            app.logic(&ctx);
+            app.ui(ui);
+        },
+        a,
+    );
+    for _ in 0..6 {
+        h.step();
+    }
+    let double_click = |h: &mut egui_kittest::Harness<'_, WordApp>, at: Pos2| {
+        h.event(Event::PointerMoved(at));
+        for _ in 0..2 {
+            h.event(Event::PointerButton { pos: at, button: PointerButton::Primary, pressed: true, modifiers: Default::default() });
+            h.step();
+            h.event(Event::PointerButton { pos: at, button: PointerButton::Primary, pressed: false, modifiers: Default::default() });
+            h.step();
+        }
+        for _ in 0..40 {
+            h.step();
+        }
+    };
+    let page = h.state_mut().session.layout().pages[0].clone();
+    let word = page_to_screen(h.state_mut(), 0, page.body.x + 12.0, page.body.y + 8.0).expect("the text on screen");
+    double_click(&mut h, word);
+    assert_eq!((h.state().session.doc.body.len(), h.state().session.selected_text().trim()), (1, "Body"));
+
+    // Left of the middle, well below the text.
+    let (x, y) = (page.body.x + 130.0, page.body.y + 260.0);
+    let empty = page_to_screen(h.state_mut(), 0, x, y).expect("the page on screen");
+    double_click(&mut h, empty);
+    let lines = h.state().session.doc.body.len();
+    assert!(lines > 5, "paragraphs down to the line clicked, once: {lines}");
+    assert!(h.state().session.sel.is_collapsed(), "a caret, not a word");
+    let caret = {
+        let s = &mut h.state_mut().session;
+        let pos = s.sel.focus.clone();
+        s.layout().caret_on(&pos, 0).expect("the caret is laid out")
+    };
+    assert!((caret.x - x).abs() < 2.0 && caret.top <= y && y <= caret.top + caret.height * 2.0, "{caret:?} for a click at {x}, {y}");
+    h.event(Event::Text("Typed here".into()));
+    for _ in 0..3 {
+        h.step();
+    }
+    let s = &h.state().session;
+    assert_eq!(s.doc.para_at(&s.sel.focus).map(|p| p.text.as_str()), Some("\tTyped here"));
+    assert_eq!(s.doc.body.len(), lines);
+}
+
 /// A photograph is decoded off the interface's thread: its page is drawn at once with a box in
 /// the photograph's place, and drawn again, by itself, when the photograph is there.
 #[test]
