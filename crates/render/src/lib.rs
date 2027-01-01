@@ -20,7 +20,7 @@ mod media;
 
 #[cfg(test)]
 use media::{CACHE_BYTES, MediaCache, OVERSIZED_GLYPHS_NOTED, cacheable, decode_pixmap_within, note_oversized_glyphs, shrink};
-pub use media::{decode_pixmap, decode_pixmap_fx, image_size, metafile_size};
+pub use media::{decode_pixmap, decode_pixmap_fx, image_size, metafile_size, pictures_decoded, pictures_waiting};
 use media::{draw_page_picture, draw_vector, lock, pixmap_at, premul_pixmap, vector_for};
 
 mod color_glyph;
@@ -183,6 +183,21 @@ pub struct RenderOptions {
     /// Read Mode's Page Color: paper drawn instead of the document's page color and page
     /// picture. `None` shows the document's page background. Screen only.
     pub read_paper: Option<Rgb>,
+    /// Whether a large picture that is not decoded yet holds the raster up.
+    pub pictures: PictureLoad,
+}
+
+/// What a raster does about a large picture that is not decoded yet.
+#[derive(Clone, Debug, Default)]
+pub enum PictureLoad {
+    /// Decode it now: the raster always shows every picture. For exports, prints, previews and
+    /// anything drawn once.
+    #[default]
+    Now,
+    /// Hand it to the decoding threads, draw a coarser copy of it or a blank box in its place, and
+    /// set the flag: the caller draws the page again once [`pictures_decoded`] has moved. For
+    /// the pages on screen, where decoding a photograph in the middle of a scroll is a stutter.
+    Later(Arc<std::sync::atomic::AtomicBool>),
 }
 
 /// Default grey for a dark page's paper.
@@ -282,6 +297,7 @@ impl Default for RenderOptions {
             dark: false,
             dark_paper: DARK_PAPER,
             read_paper: None,
+            pictures: PictureLoad::Now,
         }
     }
 }
@@ -926,9 +942,17 @@ fn draw_image(ctx: &mut RenderContext, fr: &Frame, it: &Draw) {
     // decides how large a copy of it is decoded and kept (`pixmap_at`).
     let [a, b, c, d, ..] = view.as_coeffs();
     let need = (r.width() / vis_w * a.hypot(b), r.height() / vis_h * c.hypot(d));
-    let Some(pm) = pixmap_at(doc, media, *fx, Some(need)) else {
+    let kept = pixmap_at(doc, media, *fx, Some(need), matches!(fr.opts.pictures, PictureLoad::Later(_)));
+    if kept.waiting
+        && let PictureLoad::Later(flag) = &fr.opts.pictures
+    {
+        flag.store(true, std::sync::atomic::Ordering::Release);
+    }
+    let Some(pm) = kept.pm else {
+        // A picture that can't be drawn is a grey box; one still being decoded a paler one.
+        let grey = if kept.waiting { 0xEC } else { 0xD0 };
         ctx.set_transform(view);
-        ctx.set_paint(color(fr.opts.ink(Rgb(0xD0, 0xD0, 0xD0)), 1.0));
+        ctx.set_paint(color(fr.opts.ink(Rgb(grey, grey, grey)), 1.0));
         ctx.fill_rect(&r);
         return;
     };

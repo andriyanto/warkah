@@ -3696,3 +3696,45 @@ numbers; a photograph shown small is kept small, draws the same page twice, and 
 copy when zoomed; a reduced copy lands where the whole picture does, cropped or not; a full
 cache keeps what was used last; a step averages whole blocks. Not run: the desktop app, and no
 real document of the owner's photographs.
+
+## 176. Photographs are decoded off the interface's thread (1 January 2027)
+
+After §175 a page of photographs is drawn in a few milliseconds once its photographs are kept,
+but the first time one is shown it was still decoded where it is drawn: some 150 ms for twelve
+megapixels, on the interface's thread, in the middle of a scroll. Now the pages on screen don't
+wait for it.
+
+- **In the renderer** (`crates/render/src/media.rs`): `RenderOptions::pictures` says what a
+  raster does about a large picture (more than two megapixels) that is not kept yet.
+  `PictureLoad::Now`, the default, decodes it there, as before: exports, prints, previews,
+  thumbnails, screenshots and the command line always have their pictures. `PictureLoad::Later`
+  hands it to decoding threads (`decode_later`: at most three, one fewer than the machine's
+  cores; the picture asked for last is decoded first, being the one on screen; at most 64 wait),
+  draws a coarser copy of it if one is kept (a zoom) or a pale box, and sets the flag it
+  carries. `pictures_decoded()` is a count that moves when a picture is ready, and
+  `pictures_waiting()` says whether any is still on its way. A decoder that panicked on a broken
+  file leaves the picture remembered as one that does not decode, not waiting for ever.
+- **In the window** (`crates/ui-egui/src/canvas.rs`): the whole-page rasters of the document
+  view ask for `Later`. A page drawn with a picture missing is remembered
+  (`awaiting_pictures`) and drawn again when the count has moved; while pictures are on their
+  way the window looks again every 40 ms, since a decoding thread can't wake it. The tiled
+  rasters of very tall Web and Draft pages still wait for their pictures.
+- **Two documents, one picture name** (found by the tests): the cache was keyed by the media
+  name alone, so two documents open at once, each with an `image1.jpg`, pushed each other's
+  picture out every time one was drawn. The key now carries the source's allocation as well.
+
+There is no decoding at a reduced size: the JPEG decoder in use cannot do it. A photograph is
+still decoded whole once, but not where the page is drawn.
+
+**Measured** (`photo_scroll_timing`, as in §175): twelve 4000 × 3000 JPEGs never shown before,
+drawn without waiting, took 49 ms for the twelve pages (slowest page 6 ms, against 170 ms
+waiting); the last photograph was there 1.6 s after the first page was asked for, on this
+workspace's two cores, which leave one decoding thread.
+
+Tests: in `crates/render/src/tests/photo_scroll.rs`, a page that does not wait shows a box,
+then the picture, the same pixels as a page that waits, and a coarser copy while zoomed; small
+pictures and rasters that wait are drawn at once; two documents' pictures of one name are kept
+side by side. In `crates/ui-egui/src/canvas/tests.rs`,
+`a_page_is_drawn_again_when_its_photograph_has_been_decoded`: nothing is clicked or typed, and
+the page is drawn again once, not on every frame (it fails with the redraw taken out). Not
+run: the desktop app, a machine with more cores, and the owner's own photographs.
