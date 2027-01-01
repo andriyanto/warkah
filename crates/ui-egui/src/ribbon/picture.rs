@@ -89,6 +89,14 @@ pub(super) fn picture_format(app: &mut WordApp, ui: &mut Ui) {
         stack(ui, |ui| {
             small(ui, app, "picture", Some("Change"), "Change Picture", crate::widgets::ButtonAction::new("ui.changePicture", json!({}), false));
             small(ui, app, "picture", Some("Reset"), "Reset Picture", crate::widgets::ButtonAction::new("picture.reset", json!({}), false));
+            small(
+                ui,
+                app,
+                "picture",
+                Some("Compress"),
+                "Compress Pictures",
+                crate::widgets::ButtonAction::new("ui.dialog", json!({"name": "compressPictures"}), false),
+            );
         });
     });
     group(ui, "Picture Styles", None, app, |ui, app| {

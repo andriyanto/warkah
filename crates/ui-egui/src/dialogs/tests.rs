@@ -2444,3 +2444,121 @@ fn font_dialog_boxes_reach_the_pages_right_edge() {
         assert!((right - tiles_right).abs() < 1.5, "{label} ends at {right}, the tiles at {tiles_right}");
     }
 }
+
+/// An app on a document of three photographs: two large (one of them cropped), one small. The
+/// first is selected.
+fn app_with_photographs() -> WordApp {
+    let jpeg = |w: u32, h: u32, seed: u32| {
+        let mut out = Vec::new();
+        let img = image::RgbImage::from_fn(w, h, |x, y| image::Rgb([(x * 3 + seed) as u8, (y * 5) as u8, 90]));
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 90).encode_image(&img).unwrap();
+        out
+    };
+    let mut d = warkah_doc::Document::new();
+    d.body.clear();
+    for (w, h, seed, shown, crop) in [(2000, 1500, 1, 144.0, [0.0; 4]), (1600, 1200, 2, 72.0, [0.25, 0.0, 0.25, 0.0]), (300, 225, 3, 144.0, [0.0; 4])]
+    {
+        let media = d.add_media(jpeg(w, h, seed), "jpeg");
+        let pic = warkah_doc::InlineObject::Image {
+            media,
+            w: shown,
+            h: 108.0,
+            alt: String::new(),
+            float: Default::default(),
+            crop,
+            fx: Default::default(),
+            ole: None,
+        };
+        let mut p = warkah_doc::Paragraph::new();
+        p.insert_object(0, pic, &Default::default()).unwrap();
+        d.body.push(warkah_doc::para_block(p));
+    }
+    let mut a = WordApp::new(Session::new(d), Default::default());
+    a.run("ui.theme", json!({"value": "light"})).unwrap();
+    a.run("select.range", json!({"anchor": {"block": 0, "off": 0}, "focus": {"block": 0, "off": 3}})).unwrap();
+    a
+}
+
+/// Compress Pictures, as its design: the side menu's two pages, the options with what they
+/// would do beside them, and nothing changed until Compress. Pictures of both pages are kept
+/// with `WARKAH_MENU_SHOTS`.
+#[test]
+fn the_compress_pictures_dialog_chooses_and_then_compresses() {
+    use egui_kittest::kittest::Queryable;
+    let mut h = app_harness(app_with_photographs());
+    let media_before = h.state().session.doc.media.clone();
+    let shot = |h: &mut egui_kittest::Harness<'static, WordApp>, name: &str| {
+        if let Ok(dir) = std::env::var("WARKAH_MENU_SHOTS") {
+            h.render().unwrap().save(std::path::Path::new(&dir).join(name)).unwrap();
+        }
+    };
+    // The button is in Picture Format › Adjust, under Change and Reset.
+    h.run_steps(3);
+    shot(&mut h, "compress-0.png");
+    h.get_by_label("Compress Pictures").click();
+    h.run_steps(3);
+    // Word's defaults, with the originals kept; a picture was selected, so both scopes are offered.
+    assert!(matches!(
+        h.state().dialog,
+        Some(Dialog::CompressPictures { all: true, ppi: 220, delete_cropped: true, discard_originals: false, can_select: true, .. })
+    ));
+    for text in [
+        "All pictures in this document (3)",
+        "Selected picture only",
+        "Delete cropped areas of pictures",
+        "Discard original pictures",
+        "Resampled to 220 ppi",
+        "Already small enough",
+        "Cropped areas deleted",
+    ] {
+        assert!(h.query_all_by_label_contains(text).next().is_some(), "{text}");
+    }
+    assert!(h.query_all_by_label_contains("Originals discarded").next().is_none(), "not asked for, so not counted");
+    assert!(h.query_all_by_label_contains("Reset Picture will no longer").next().is_none(), "and no warning");
+    shot(&mut h, "compress-1.png");
+    // The warning comes with the option it is about.
+    h.get_by_label("Discard original pictures").click();
+    h.run_steps(3);
+    assert!(h.query_all_by_label_contains("Reset Picture will no longer").next().is_some());
+    assert!(h.query_all_by_label_contains("Originals discarded").next().is_some());
+    shot(&mut h, "compress-2.png");
+    // A resolution is one of four, and choosing one is not compressing.
+    h.get_by_label_contains("Screen, 150 ppi").click();
+    h.run_steps(3);
+    assert!(matches!(h.state().dialog, Some(Dialog::CompressPictures { ppi: 150, .. })));
+    assert!(h.query_all_by_label_contains("Resampled to 150 ppi").next().is_some());
+    assert_eq!(h.state().session.doc.media, media_before, "nothing has changed yet");
+    // The second page lists the pictures, the largest first, with what would happen to each.
+    h.get_by_role_and_label(egui::accesskit::Role::Tab, "Pictures").click();
+    h.run_steps(3);
+    assert!(h.query_all_by_label_contains("Pictures in this document, largest first").next().is_some());
+    assert!(h.query_all_by_label_contains("2000 × 1500").next().is_some());
+    assert!(h.query_all_by_label_contains("Left as it is").next().is_some(), "the small photograph");
+    shot(&mut h, "compress-3.png");
+    // Compress does it, says so, and closes.
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Compress").click();
+    h.run_steps(3);
+    assert!(h.state().dialog.is_none());
+    let after = &h.state().session.doc.media;
+    let bytes = |m: &std::collections::BTreeMap<String, std::sync::Arc<Vec<u8>>>| m.values().map(|b| b.len()).sum::<usize>();
+    assert!(after.len() == 3 && bytes(after) < bytes(&media_before) / 2, "{} of {}", bytes(after), bytes(&media_before));
+    // Cancel leaves the document alone.
+    let kept = after.clone();
+    h.state_mut().run("ui.dialog", json!({"name": "compressPictures"})).unwrap();
+    h.run_steps(3);
+    h.get_by_label("Cancel").click();
+    h.run_steps(3);
+    assert!(h.state().dialog.is_none() && h.state().session.doc.media == kept);
+}
+
+/// With no picture selected the dialog is about every picture: "Selected picture only" can't be
+/// chosen.
+#[test]
+fn compress_pictures_without_a_selected_picture_is_about_all_of_them() {
+    let mut d = app_with_photographs().session.doc.clone();
+    d.body.insert(0, warkah_doc::para_block(warkah_doc::Paragraph::with_text("Words", Default::default())));
+    let mut a = WordApp::new(Session::new(d), Default::default());
+    a.run("select.range", json!({"anchor": {"block": 0, "off": 1}, "focus": {"block": 0, "off": 1}})).unwrap();
+    a.run("ui.dialog", json!({"name": "compressPictures"})).unwrap();
+    assert!(matches!(a.dialog, Some(Dialog::CompressPictures { all: true, can_select: false, .. })));
+}

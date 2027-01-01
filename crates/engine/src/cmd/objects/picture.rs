@@ -182,7 +182,7 @@ pub(super) fn original_of(s: &Session, media: &str) -> Option<String> {
 /// photograph (a JPEG, or a WebP stored with loss) and the result has nothing transparent in
 /// it, since a photograph as a PNG is several times the size; otherwise a PNG, which loses
 /// nothing. Corrections are made from the original each time, so the JPEG is encoded once.
-fn stored(out: &image::DynamicImage, from: &[u8]) -> Result<(Vec<u8>, &'static str), CmdError> {
+pub(super) fn stored(out: &image::DynamicImage, from: &[u8]) -> Result<(Vec<u8>, &'static str), CmdError> {
     let photograph = matches!(image::guess_format(from), Ok(image::ImageFormat::Jpeg))
         || (warkah_geom::picture::is_webp(from) && !warkah_geom::picture::webp_lossless(from));
     let opaque = !out.color().has_alpha() || out.to_rgba8().pixels().all(|p| p.0[3] == 255);
