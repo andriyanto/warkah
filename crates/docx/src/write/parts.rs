@@ -27,6 +27,7 @@ pub(crate) fn write_parts(doc: &Document, flavor: Flavor) -> Result<Vec<(String,
         formulas: 0,
         doc,
         media_files: BTreeMap::new(),
+        media_rewritten: HashMap::new(),
         bookmarks: HashMap::new(),
         next_rev_id: 0,
         open_moves: Vec::new(),
@@ -173,7 +174,8 @@ pub(crate) fn write_parts(doc: &Document, flavor: Flavor) -> Result<Vec<(String,
         if let Some(bytes) = doc.media.get(key) {
             let ext = file.rsplit('.').next().unwrap_or("bin").to_ascii_lowercase();
             media_types.insert(ext, content_type_for(file));
-            entries.push((format!("word/media/{file}"), bytes.to_vec()));
+            let bytes = wr.media_rewritten.remove(key).unwrap_or_else(|| bytes.to_vec());
+            entries.push((format!("word/media/{file}"), bytes));
         }
     }
 

@@ -573,6 +573,12 @@ impl Writer {
                 let data = if img.data.starts_with(&[0xD7, 0xCD, 0xC6, 0x9A]) { img.data.get(22..).unwrap_or_default() } else { img.data.as_slice() };
                 (data.to_vec(), "\\wmetafile8")
             }
+            // A WebP photograph goes in as a JPEG, not as a PNG several times its size; one with
+            // transparency or stored without loss as a PNG (the rule `.docx` is written by).
+            _ if warkah_geom::picture::is_webp(&img.data) => {
+                let Some((data, ext)) = warkah_geom::picture::webp_for_export(&img.data, warkah_geom::MAX_DECODED_BYTES) else { return };
+                (data, if ext == "png" { "\\pngblip" } else { "\\jpegblip" })
+            }
             _ => {
                 // Re-encode other formats as PNG, bounding the decode so a tiny file declaring
                 // huge dimensions can't exhaust memory on export.

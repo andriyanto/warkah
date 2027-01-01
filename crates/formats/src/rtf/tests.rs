@@ -1819,3 +1819,44 @@ fn compound_borders_round_trip() {
     let back = import(export(&d).as_bytes()).unwrap();
     assert_eq!(tops(&back), want);
 }
+
+/// A 16 × 12 WebP stored with loss (`VP8 `), made for these tests: a colour ramp.
+const LOSSY: &[u8] = &[
+    82, 73, 70, 70, 88, 0, 0, 0, 87, 69, 66, 80, 86, 80, 56, 32, 76, 0, 0, 0, 208, 1, 0, 157, 1, 42, 16, 0, 12, 0, 1, 64, 38, 37, 176, 2, 116, 1, 14,
+    188, 38, 155, 0, 0, 254, 253, 179, 179, 141, 90, 217, 253, 27, 63, 32, 181, 80, 148, 85, 72, 15, 245, 93, 186, 98, 93, 53, 220, 170, 125, 211,
+    78, 99, 243, 250, 244, 247, 255, 233, 97, 191, 119, 255, 255, 72, 60, 152, 48, 94, 63, 226, 121, 1, 164, 0, 0,
+];
+
+/// A WebP photograph is written as a JPEG (as a PNG it was several times the size), one with
+/// transparency as a PNG: the rule `.docx` is written by.
+#[test]
+fn a_webp_picture_is_written_as_a_jpeg_or_a_png() {
+    let picture = |data: Vec<u8>| {
+        let mut d = warkah_doc::Document::new();
+        let media = d.add_media(data, "webp");
+        let pic = warkah_doc::InlineObject::Image {
+            media,
+            w: 72.0,
+            h: 54.0,
+            alt: String::new(),
+            float: Default::default(),
+            crop: [0.0; 4],
+            fx: Default::default(),
+            ole: None,
+        };
+        let mut p = warkah_doc::Paragraph::new();
+        p.insert_object(0, pic, &Default::default()).unwrap();
+        d.body.push(warkah_doc::para_block(p));
+        export(&d)
+    };
+    let rtf = picture(LOSSY.to_vec());
+    assert!(rtf.contains("\\jpegblip") && !rtf.contains("\\pngblip"), "a photograph");
+    // The picture is there in hex, and starts as a JPEG does.
+    assert!(rtf.to_ascii_lowercase().contains("ffd8ff"), "the picture is a JPEG");
+    let mut glass = Vec::new();
+    image::RgbaImage::from_fn(8, 8, |x, _| image::Rgba([200, 10, 10, if x < 4 { 0 } else { 255 }]))
+        .write_to(&mut std::io::Cursor::new(&mut glass), image::ImageFormat::WebP)
+        .unwrap();
+    let rtf = picture(glass);
+    assert!(rtf.contains("\\pngblip") && !rtf.contains("\\jpegblip"), "transparency");
+}

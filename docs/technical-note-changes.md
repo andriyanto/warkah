@@ -3738,3 +3738,35 @@ side by side. In `crates/ui-egui/src/canvas/tests.rs`,
 `a_page_is_drawn_again_when_its_photograph_has_been_decoded`: nothing is clicked or typed, and
 the page is drawn again once, not on every frame (it fails with the redraw taken out). Not
 run: the desktop app, a machine with more cores, and the owner's own photographs.
+
+## 177. A WebP picture is written as a JPEG or a PNG for other programs (1 January 2027)
+
+Warkah keeps a pasted or inserted WebP picture as it is, and wrote it into a `.docx` as it is
+(`word/media/image1.webp`, `image/webp`). Word reads WebP only in its newest versions; older
+ones and other word processors show a broken picture. The owner chose to convert on the way
+out only: the document, and Warkah's own `.json`, keep the WebP.
+
+- **The rule** (`warkah_geom::picture::webp_for_export`): a picture with transparency, or one
+  stored without loss (`VP8L`: a screenshot, a drawing), becomes a PNG, so nothing of it is
+  lost; any other (a photograph) becomes a JPEG at quality 92 (`EXPORT_JPEG_QUALITY`), because
+  as a PNG it would be several times the size; of an animation, the first frame. An alpha
+  channel with nothing transparent in it is not transparency. A WebP that does not decode
+  within the picture budget is left as it is.
+- **`.docx`** (`Writer::assign_media`, `crates/docx/src/write.rs`): the converted bytes go
+  into the package under the new extension, so the relationship, the content type and the part
+  agree. Word 2003 XML is written from that package and now carries the picture too (it left a
+  WebP out).
+- **RTF** (`crates/formats/src/rtf/export.rs`): a WebP was already re-encoded, always as a PNG;
+  it now follows the rule, so a photograph is a `\jpegblip`.
+- **PDF**: nothing to change. A picture that is not a JPEG is decoded and its pixels embedded
+  (`load_image`); a test now says so for WebP.
+
+Not changed: ODT and HTML, which carry WebP and whose readers show it. A `.docx` saved and
+opened again has the JPEG or PNG, not the WebP: converting back would lose more.
+
+Tests: the rule in `crates/geom/src/picture.rs` (photograph, lossless, transparency, opaque
+alpha, animation, not WebP, broken, past the budget); `a_webp_picture_is_written_as_a_jpeg_or_a_png`
+for `.docx` (the parts, content types and relationships, the document untouched, read back) and
+for RTF; `a_webp_picture_is_embedded_as_pixels` for PDF. The lossy and animated WebP in the
+tests are a few dozen bytes each, made for them. Not run: the file in Word, in WPS or in any
+other program.

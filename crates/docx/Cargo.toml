@@ -10,7 +10,7 @@ workspace = true
 
 [dependencies]
 warkah-doc = { workspace = true }
-warkah-geom = { workspace = true }
+warkah-geom = { workspace = true, features = ["image"] }
 quick-xml = { workspace = true }
 zip = { workspace = true }
 thiserror = { workspace = true }

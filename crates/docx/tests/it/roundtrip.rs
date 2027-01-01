@@ -3076,3 +3076,68 @@ fn new_documents_are_in_arial_and_files_without_a_theme_keep_aptos() {
     let read = warkah_docx::read(&themeless).expect("read");
     assert_eq!((read.settings.minor_font.as_str(), read.settings.major_font.as_str()), ("Aptos", "Aptos Display"));
 }
+
+/// A 16 × 12 WebP stored with loss (`VP8 `), made for these tests: a colour ramp.
+const LOSSY_WEBP: &[u8] = &[
+    82, 73, 70, 70, 88, 0, 0, 0, 87, 69, 66, 80, 86, 80, 56, 32, 76, 0, 0, 0, 208, 1, 0, 157, 1, 42, 16, 0, 12, 0, 1, 64, 38, 37, 176, 2, 116, 1, 14,
+    188, 38, 155, 0, 0, 254, 253, 179, 179, 141, 90, 217, 253, 27, 63, 32, 181, 80, 148, 85, 72, 15, 245, 93, 186, 98, 93, 53, 220, 170, 125, 211,
+    78, 99, 243, 250, 244, 247, 255, 233, 97, 191, 119, 255, 255, 72, 60, 152, 48, 94, 63, 226, 121, 1, 164, 0, 0,
+];
+
+fn one_picture(d: &mut Document, media: String) {
+    let pic = InlineObject::Image {
+        media,
+        w: 72.0,
+        h: 54.0,
+        alt: String::new(),
+        float: Float::default(),
+        crop: [0.0; 4],
+        fx: Default::default(),
+        ole: None,
+    };
+    let mut p = Paragraph::new();
+    p.insert_object(0, pic, &Default::default()).unwrap();
+    d.body.push(para_block(p));
+}
+
+/// Word reads WebP only in its newest versions, so a `.docx` carries a WebP picture as a JPEG (a
+/// photograph) or a PNG (transparency, or stored without loss). The document keeps its WebP.
+#[test]
+fn a_webp_picture_is_written_as_a_jpeg_or_a_png() {
+    use std::io::Read;
+    let mut d = Document::new();
+    let photo = d.add_media(LOSSY_WEBP.to_vec(), "webp");
+    let mut glass = Vec::new();
+    image::RgbaImage::from_fn(8, 8, |x, _| image::Rgba([200, 10, 10, if x < 4 { 0 } else { 255 }]))
+        .write_to(&mut std::io::Cursor::new(&mut glass), image::ImageFormat::WebP)
+        .unwrap();
+    let glass = d.add_media(glass, "webp");
+    one_picture(&mut d, photo.clone());
+    one_picture(&mut d, glass);
+    let bytes = warkah_docx::write(&d).unwrap();
+    assert!(d.media.get(&photo).is_some_and(|b| b.starts_with(b"RIFF")), "the document's own picture is not touched");
+
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).unwrap();
+    let names: Vec<String> = z.file_names().filter_map(Result::ok).filter(|n| n.starts_with("word/media/")).map(|n| n.to_string()).collect();
+    assert_eq!(names.len(), 2, "{names:?}");
+    assert!(names.iter().any(|n| n.ends_with(".jpeg")) && names.iter().any(|n| n.ends_with(".png")), "{names:?}");
+    for name in &names {
+        let mut data = Vec::new();
+        z.by_name(name).unwrap().read_to_end(&mut data).unwrap();
+        let format = image::guess_format(&data).unwrap();
+        assert_eq!(format, if name.ends_with(".png") { image::ImageFormat::Png } else { image::ImageFormat::Jpeg }, "{name}");
+    }
+    let mut part = |name: &str| {
+        let mut text = String::new();
+        z.by_name(name).unwrap().read_to_string(&mut text).unwrap();
+        text
+    };
+    let (types, rels) = (part("[Content_Types].xml"), part("word/_rels/document.xml.rels"));
+    assert!(!types.contains("webp") && types.contains("image/jpeg") && types.contains("image/png"), "{types}");
+    assert!(!rels.contains("webp") && rels.contains(".jpeg") && rels.contains(".png"), "{rels}");
+
+    // Read back, both pictures are there, as what the file carries.
+    let back = warkah_docx::read(&bytes).unwrap();
+    assert_eq!(back.media.len(), 2);
+    assert!(back.media.values().all(|b| image::guess_format(b).is_ok_and(|f| f != image::ImageFormat::WebP)));
+}
