@@ -554,7 +554,16 @@ fn highlight(s: &mut Session, v: &Value) -> CmdResult {
     let remove = color.is_none() && target_has_highlight(s, h);
     let value = if remove { Highlight::None } else { h };
     // A caret highlights what is typed next, not the word it's in, as in Word (#4086).
-    let result = apply_to(s, selection, &|x| x.highlight = Some(value))?;
+    // No Color takes off a character shading as well: a file from Word may colour text behind
+    // with either, the page shows them alike, and someone who asks for no colour behind the
+    // text means whichever it is. (Left in place, the shading showed again under a highlight
+    // that had just been taken off: the colour could be changed but never removed.)
+    let result = apply_to(s, selection, &|x| {
+        x.highlight = Some(value);
+        if value == Highlight::None {
+            x.shading = None;
+        }
+    })?;
     s.last_highlight = h;
     Ok(result)
 }
