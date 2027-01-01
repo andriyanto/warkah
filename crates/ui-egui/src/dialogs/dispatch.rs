@@ -40,7 +40,7 @@ pub(super) fn body(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         Dialog::Macros { name } => macros(app, ui, name),
         Dialog::Icons { query, category, selected } => icons_body(app, ui, query, category, selected),
         Dialog::PasteSpecial { .. } => paste_special_dialog(app, ui, d),
-        Dialog::About { .. } => about_dialog(ui, d, app.is_store_copy()),
+        Dialog::About { .. } => about_dialog(ui, d),
         Dialog::DiscardRecovery { .. } => discard_recovery_dialog(app, ui, d),
         Dialog::SaveChanges { .. } => save_changes_dialog(app, ui, d),
         Dialog::StopWork { .. } => stop_work_dialog(app, ui, d),
@@ -973,15 +973,12 @@ fn paste_special_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool 
 }
 
 /// `store`: this copy is the Microsoft Store's, which has no Dukungan tab (`crate::support`).
-fn about_dialog(ui: &mut Ui, d: &mut Dialog, store: bool) -> bool {
+fn about_dialog(ui: &mut Ui, d: &mut Dialog) -> bool {
     let Dialog::About { tab } = d else {
         return false;
     };
     ui.set_width(820.0);
-    let mut names = vec![tl!("About").to_string(), tl!("Contributors").to_string(), tl!("Models").to_string(), tl!("Language data").to_string()];
-    if !store {
-        names.push(tl!("Dukungan").to_string());
-    }
+    let names = [tl!("About"), tl!("Contributors"), tl!("Models"), tl!("Language data"), tl!("Dukungan")].map(str::to_string);
     if let Some(i) = crate::widgets::dialog_tabs(ui, &names, *tab as usize) {
         *tab = i as u8;
     }
@@ -990,7 +987,7 @@ fn about_dialog(ui: &mut Ui, d: &mut Dialog, store: bool) -> bool {
         1 => crate::credits::contributors_ui(ui),
         2 => crate::credits::models_ui(ui),
         3 => crate::language_packs::about_tab(ui),
-        4 if !store => crate::support::support_ui(ui),
+        4 => crate::support::support_ui(ui),
         _ => {
             ui.label(egui::RichText::new(tl!("Warkah")).font(semibold(22.0)));
             let build = option_env!("WARKAH_BUILD_SHA").map(|s| s.get(..8).unwrap_or(s)).unwrap_or(tl!("development build"));

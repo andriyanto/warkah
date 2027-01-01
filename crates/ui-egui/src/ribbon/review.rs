@@ -198,11 +198,9 @@ pub(super) fn help(app: &mut WordApp, ui: &mut Ui) {
         big(ui, app, "help", "Help", "ui.dialog", json!({"name": "about"}), false);
         // The owner's YouTube playlist, in the user's browser.
         big(ui, app, "video", "Video\nTutorial", "ui.videoTutorial", json!({}), false);
-        // How to support Warkah's development: About, on its Dukungan tab (not in the Microsoft
-        // Store's copy, `crate::support`).
-        if !app.is_store_copy() {
-            big(ui, app, "support", "Dukungan", "ui.dialog", json!({"name": "support"}), false);
-        }
+        // How to support Warkah's development: About, on its Dukungan tab. The Microsoft Store's
+        // copy has it too, at the owner's decision (`crate::support`).
+        big(ui, app, "support", "Dukungan", "ui.dialog", json!({"name": "support"}), false);
         big(ui, app, "checkForUpdates", "Check for\nUpdates…", "ui.checkForUpdates", json!({}), false);
         big(ui, app, "downloadUpdate", "Download\nLatest…", "ui.downloadUpdate", json!({}), false);
     });

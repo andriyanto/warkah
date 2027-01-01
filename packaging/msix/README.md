@@ -48,4 +48,10 @@ To check, none of it tried yet:
 - The Store asks for a privacy policy; the AI Agent sends what the user asks about to Claude.
 - Say that the app uses live generative AI, in Partner Center and in the description (policy
   11.16). The AI Agent pane has Report an Answer… for the same policy.
-- The Store's copy has no Dukungan page: policy 10.8.2 takes donations only through a payment API.
+- The Store's copy shows the Dukungan page (Help and About) like every other copy, at the owner's
+  decision of 1 January 2027. Policy 10.8.2 takes voluntary donations through Microsoft's payment
+  request API or a secure third-party purchase API, and asks that a third-party one be noted in
+  Partner Center; the page shows a QRIS code to scan instead. Say so in the notes for
+  certification: a voluntary contribution, nothing given in return, paid in the person's own
+  payment app. If certification refuses the submission over it, the page is
+  `crates/ui-egui/src/support.rs` and the two places that open it.
