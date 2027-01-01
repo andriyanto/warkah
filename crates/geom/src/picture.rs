@@ -201,7 +201,7 @@ pub fn is_webp(bytes: &[u8]) -> bool {
 
 /// Whether a WebP picture's pixels are stored without loss (`VP8L`), read from its chunk
 /// headers: a plain file's one chunk, or the first picture chunk of an extended or animated one.
-fn webp_lossless(bytes: &[u8]) -> bool {
+pub fn webp_lossless(bytes: &[u8]) -> bool {
     let mut at = 12usize;
     for _ in 0..64 {
         let (Some(name), Some(size)) = (bytes.get(at..at + 4), bytes.get(at + 4..at + 8)) else { return false };

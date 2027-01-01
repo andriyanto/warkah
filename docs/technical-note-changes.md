@@ -3770,3 +3770,43 @@ for `.docx` (the parts, content types and relationships, the document untouched,
 for RTF; `a_webp_picture_is_embedded_as_pixels` for PDF. The lossy and animated WebP in the
 tests are a few dozen bytes each, made for them. Not run: the file in Word, in WPS or in any
 other program.
+
+## 178. A corrected picture keeps its original in the file (1 January 2027)
+
+A correction (brightness, recolouring, a style, a border…) draws a new bitmap and shows that.
+The picture it was made from was remembered by the session only: after a save and an open the
+original was gone, and Reset Picture could not go back to it. The owner chose to keep it in
+the file, with a corrected photograph stored as a JPEG so that the file does not grow by a PNG
+of every photograph, and with Compress Pictures able to throw the originals away (next stage).
+
+- **In the document**: `Document::media_originals` maps a corrected picture's media key to its
+  original's. It counts as content (`same_content`) and is written to Warkah's own JSON, whose
+  media store already held both pictures. The session's own map stays as it was; the engine
+  asks both (`original_of`), and not for an original that is no longer in the document.
+- **In `.docx`**: the original is written to `word/media/` beside the corrected picture and
+  named in an extension of the picture's `a:blip`, after its effects:
+  `<a:ext uri="urn:warkah:picture-original"><wk:original xmlns:wk="urn:warkah:picture"
+  r:embed="rId…"/></a:ext>`. The reader takes it back into `media_originals`. A program that
+  does not know the extension shows the corrected picture, which is all the standard markup
+  says; saved from there, the extension and the original are most likely dropped, and the file
+  is then as Warkah's were before this. An original that was WebP is written as a JPEG or PNG
+  like any other picture (§177).
+- **The corrected picture's format** (`stored`, `crates/engine/src/cmd/objects/picture.rs`): a
+  JPEG at quality 92 when the original is a photograph (a JPEG, or a WebP stored with loss) and
+  the result has nothing transparent in it; otherwise a PNG as before. Corrections are made
+  from the original each time, so a photograph is encoded once, not once per correction.
+
+RTF and ODT do not carry the original: a file saved as either resets to what it was saved as.
+
+**For someone who shares a file**: the original is in it. A picture whitened or blurred by a
+correction can be had back by Reset Picture, or taken out of the package, until Compress
+Pictures is told to throw the originals away. That option is the next stage, and until it is
+there this is a thing the file did not do before.
+
+Tests: `reset_picture_goes_back_to_the_original_after_save_and_open` (as `.docx` and as JSON,
+to the very bytes, also after a further correction; a picture never corrected gets no
+extension), `a_corrected_photograph_is_stored_as_a_jpeg` (and a PNG for transparency and for a
+picture that was not a photograph), `a_corrected_pictures_original_is_kept_in_the_package`
+(the parts, the extension's place in the blip, read back, and an original no longer there).
+Not run: the file in Word or any other program, in particular what Word does with the
+extension when it saves.

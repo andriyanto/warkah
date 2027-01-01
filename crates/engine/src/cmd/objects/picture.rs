@@ -52,8 +52,8 @@ pub struct OriginalSize {
 /// adjustments started from (Compress Pictures may have resampled the current one); None when the
 /// image can't be read.
 pub fn original_size(s: &Session, media: &str) -> Option<OriginalSize> {
-    let key = s.originals.get(media).map_or(media, String::as_str);
-    let bytes = s.doc.media.get(key).or_else(|| s.doc.media.get(media))?;
+    let key = original_of(s, media).unwrap_or_else(|| media.to_string());
+    let bytes = s.doc.media.get(&key).or_else(|| s.doc.media.get(media))?;
     if let Some((pw, ph)) = warkah_render::image_size(bytes) {
         return Some(OriginalSize { w: pw as f32 * 0.75, h: ph as f32 * 0.75, pixels: Some((pw, ph)) });
     }
@@ -156,7 +156,7 @@ pub fn fit_size(w: f32, h: f32, keep: bool) -> (f32, f32) {
     (side(w), side(h))
 }
 
-/// Apply an image operation to the selected picture's bitmap (stored as a new PNG).
+/// Apply an image operation to the selected picture's bitmap (stored as a new picture, [`stored`]).
 pub(super) fn adjust(s: &mut Session, f: impl Fn(image::DynamicImage) -> Result<image::DynamicImage, CmdError>) -> CmdResult {
     let (_, o) = selected(s).ok_or_else(|| CmdError::Disabled("no picture".into()))?;
     let InlineObject::Image { media, .. } = o else { return Err(CmdError::Disabled("not a picture".into())) };
@@ -167,7 +167,34 @@ pub(super) fn adjust(s: &mut Session, f: impl Fn(image::DynamicImage) -> Result<
 pub(super) fn original_media(s: &Session) -> Result<String, CmdError> {
     let (_, o) = selected(s).ok_or_else(|| CmdError::Disabled("no picture".into()))?;
     let InlineObject::Image { media, .. } = o else { return Err(CmdError::Disabled("not a picture".into())) };
-    Ok(s.originals.get(&media).cloned().unwrap_or(media))
+    Ok(original_of(s, &media).unwrap_or(media))
+}
+
+/// The picture `media` was corrected from: as this session made it, or as the document was
+/// saved with it ([`Document::media_originals`]). None for a picture never corrected, and when
+/// the original is no longer in the document (Compress Pictures threw it away).
+pub(super) fn original_of(s: &Session, media: &str) -> Option<String> {
+    let key = s.originals.get(media).or_else(|| s.doc.media_originals.get(media))?;
+    s.doc.media.contains_key(key).then(|| key.clone())
+}
+
+/// A corrected picture as it is stored: a JPEG when the picture it was made from is a
+/// photograph (a JPEG, or a WebP stored with loss) and the result has nothing transparent in
+/// it, since a photograph as a PNG is several times the size; otherwise a PNG, which loses
+/// nothing. Corrections are made from the original each time, so the JPEG is encoded once.
+fn stored(out: &image::DynamicImage, from: &[u8]) -> Result<(Vec<u8>, &'static str), CmdError> {
+    let photograph = matches!(image::guess_format(from), Ok(image::ImageFormat::Jpeg))
+        || (warkah_geom::picture::is_webp(from) && !warkah_geom::picture::webp_lossless(from));
+    let opaque = !out.color().has_alpha() || out.to_rgba8().pixels().all(|p| p.0[3] == 255);
+    let mut bytes = Vec::new();
+    if photograph && opaque {
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut bytes, warkah_geom::picture::EXPORT_JPEG_QUALITY)
+            .encode_image(&out.to_rgb8())
+            .map_err(|e| CmdError::Failed(e.to_string()))?;
+        return Ok((bytes, "jpeg"));
+    }
+    out.write_to(&mut std::io::Cursor::new(&mut bytes), image::ImageFormat::Png).map_err(|e| CmdError::Failed(e.to_string()))?;
+    Ok((bytes, "png"))
 }
 
 /// Drops brightness and contrast read from the file: an edit baked them from the original.
@@ -194,21 +221,21 @@ pub(super) fn adjust_media(
         e => CmdError::Failed(format!("can't decode the picture: {e}")),
     })?;
     let out = f(img)?;
-    let mut png = Vec::new();
-    out.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).map_err(|e| CmdError::Failed(e.to_string()))?;
-    let key = s.doc.add_media(png, "png");
     // Chain onto the ultimate original (the base's, or the current picture's when the base
     // is itself derived), so Reset Picture always finds it.
     let cur = selected(s).and_then(|(_, o)| match o {
         InlineObject::Image { media, .. } => Some(media),
         _ => None,
     });
-    let orig = s
-        .originals
-        .get(base)
-        .cloned()
-        .or_else(|| cur.as_ref().and_then(|m| s.originals.get(m).cloned()))
-        .unwrap_or_else(|| cur.clone().unwrap_or_else(|| key.clone()));
+    let orig = original_of(s, base).or_else(|| cur.as_ref().and_then(|m| original_of(s, m))).or_else(|| cur.clone());
+    let from = orig.as_ref().and_then(|o| s.doc.media.get(o)).cloned().unwrap_or(bytes);
+    let (data, ext) = stored(&out, &from)?;
+    let key = s.doc.add_media(data, ext);
+    let orig = orig.unwrap_or_else(|| key.clone());
+    if orig != key {
+        // In the document as well, which is what is saved.
+        s.doc.media_originals.entry(key.clone()).or_insert_with(|| orig.clone());
+    }
     s.originals.entry(key.clone()).or_insert(orig);
     with_obj(s, |o| {
         if let InlineObject::Image { media, fx: pic_fx, .. } = o {
@@ -337,7 +364,7 @@ fn artistic_effect(img: image::DynamicImage, effect: &str) -> image::DynamicImag
 pub(super) fn reset(s: &mut Session, _: &Value) -> CmdResult {
     let (_, o) = selected(s).ok_or_else(|| CmdError::Disabled("no picture".into()))?;
     let InlineObject::Image { media, .. } = o else { return Err(CmdError::Disabled("not a picture".into())) };
-    let orig = s.originals.get(&media).cloned().unwrap_or(media);
+    let orig = original_of(s, &media).unwrap_or(media);
     // Like Word, Reset Picture discards every correction, those read from the file (`fx`:
     // brightness, contrast, transparency, #1711, #1766) included.
     with_obj(s, |o| {

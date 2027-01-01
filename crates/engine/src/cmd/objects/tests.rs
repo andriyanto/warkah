@@ -1575,3 +1575,92 @@ fn an_inline_picture_made_to_float_stays_where_it_was() {
         assert_eq!(s.undo_depth(), before.1 + 1, "{wrap}: one undo step");
     }
 }
+
+/// A session on a document with one selected picture of `bytes`.
+fn one_picture(bytes: Vec<u8>, ext: &str) -> (Session, String) {
+    let mut d = warkah_doc::Document::new();
+    let media = d.add_media(bytes, ext);
+    let pic = InlineObject::Image {
+        media: media.clone(),
+        w: 80.0,
+        h: 60.0,
+        alt: String::new(),
+        float: Default::default(),
+        crop: [0.0; 4],
+        fx: Default::default(),
+        ole: None,
+    };
+    let mut p = warkah_doc::Paragraph::new();
+    p.insert_object(0, pic, &Default::default()).unwrap();
+    d.body = vec![warkah_doc::para_block(p)];
+    let mut s = Session::new(d);
+    s.run("select.range", &json!({"anchor": {"block": 0, "off": 0}, "focus": {"block": 0, "off": 3}})).unwrap();
+    (s, media)
+}
+
+fn shown(s: &Session) -> String {
+    match selected(s).unwrap().1 {
+        InlineObject::Image { media, .. } => media,
+        o => panic!("{o:?}"),
+    }
+}
+
+fn jpeg(w: u32, h: u32) -> Vec<u8> {
+    let mut out = Vec::new();
+    let img = image::RgbImage::from_fn(w, h, |x, y| image::Rgb([(x * 5) as u8, (y * 7) as u8, 90]));
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 90).encode_image(&img).unwrap();
+    out
+}
+
+/// The picture a corrected one was made from is saved with the document, so Reset Picture goes
+/// back to it after the file is closed and opened again: as `.docx`, and as Warkah's own JSON.
+#[test]
+fn reset_picture_goes_back_to_the_original_after_save_and_open() {
+    let original = jpeg(64, 48);
+    let (mut s, media) = one_picture(original.clone(), "jpeg");
+    s.run("picture.color", &json!({"mode": "grayscale"})).unwrap();
+    let corrected = shown(&s);
+    assert_ne!(corrected, media);
+    assert_eq!(s.doc.media_originals.get(&corrected), Some(&media));
+
+    let docx = warkah_docx::write(&s.doc).unwrap();
+    let json = serde_json::to_string(&s.doc).unwrap();
+    for (how, doc) in [("docx", warkah_docx::read(&docx).unwrap()), ("json", serde_json::from_str::<warkah_doc::Document>(&json).unwrap())] {
+        assert_eq!(doc.media.len(), 2, "{how}: the corrected picture and its original");
+        let mut s = Session::new(doc);
+        s.run("select.range", &json!({"anchor": {"block": 0, "off": 0}, "focus": {"block": 0, "off": 3}})).unwrap();
+        let before = shown(&s);
+        assert_ne!(s.doc.media.get(&before).unwrap().as_slice(), original.as_slice(), "{how}: it opens corrected");
+        s.run("picture.reset", &json!({})).unwrap();
+        assert_eq!(s.doc.media.get(&shown(&s)).unwrap().as_slice(), original.as_slice(), "{how}: and resets to the very bytes it started from");
+        // A second correction after opening is made from the original too, not from the first.
+        s.run("picture.color", &json!({"mode": "sepia"})).unwrap();
+        s.run("picture.reset", &json!({})).unwrap();
+        assert_eq!(s.doc.media.get(&shown(&s)).unwrap().as_slice(), original.as_slice(), "{how}");
+    }
+    // A picture never corrected has no original, and its file no extension of ours.
+    let (plain, _) = one_picture(jpeg(64, 48), "jpeg");
+    let back = warkah_docx::read(&warkah_docx::write(&plain.doc).unwrap()).unwrap();
+    assert!(back.media_originals.is_empty() && back.media.len() == 1);
+}
+
+/// A corrected photograph is stored as a JPEG (as a PNG it is several times the size); a
+/// picture that was not a photograph, and a result with transparency, as a PNG.
+#[test]
+fn a_corrected_photograph_is_stored_as_a_jpeg() {
+    let format = |s: &Session| image::guess_format(s.doc.media.get(&shown(s)).unwrap()).unwrap();
+    let (mut s, _) = one_picture(jpeg(64, 48), "jpeg");
+    s.run("picture.color", &json!({"mode": "grayscale"})).unwrap();
+    assert_eq!(format(&s), image::ImageFormat::Jpeg);
+    assert!(shown(&s).ends_with(".jpeg"), "{}", shown(&s));
+    // A second correction is still made from the original, and is still a JPEG.
+    s.run("picture.corrections", &json!({"brightness": 20})).unwrap();
+    assert_eq!(format(&s), image::ImageFormat::Jpeg);
+    // Transparency can't be a JPEG.
+    s.run("picture.removeBackground", &json!({"tolerance": 255})).unwrap();
+    assert_eq!(format(&s), image::ImageFormat::Png);
+    // A PNG (a screenshot, a drawing) stays a PNG: nothing of it is lost.
+    let (mut s, _) = one_picture(png(20, 10), "png");
+    s.run("picture.color", &json!({"mode": "grayscale"})).unwrap();
+    assert_eq!(format(&s), image::ImageFormat::Png);
+}

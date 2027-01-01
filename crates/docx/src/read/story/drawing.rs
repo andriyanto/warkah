@@ -305,6 +305,18 @@ impl Reader<'_> {
             return None;
         };
         let media = self.media_for(rels, embed)?;
+        // The picture it was corrected from, which we keep beside it ([`crate::PICTURE_ORIGINAL_EXT`]).
+        let original = blip
+            .child("a:extLst")
+            .and_then(|l| l.children("a:ext").find(|e| e.attr("uri") == Some(crate::PICTURE_ORIGINAL_EXT)))
+            .and_then(|e| e.els().find(|c| c.name.ends_with("original")))
+            .and_then(|o| o.attr("r:embed"))
+            .and_then(|id| rels.by_id(id).filter(|r| !r.external).map(|_| id.to_string()));
+        if let Some(original) = original.and_then(|id| self.media_for(rels, &id))
+            && original != media
+        {
+            self.doc.media_originals.insert(media.clone(), original);
+        }
         let mut crop = [0.0f32; 4];
         if let Some(sr) = pic.find("a:srcRect") {
             for (i, n) in ["l", "t", "r", "b"].iter().enumerate() {
