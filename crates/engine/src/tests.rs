@@ -9531,7 +9531,7 @@ fn colour_commands_take_any_custom_hex() {
 
 /// #4685: Home › Paragraph › Shading on text selected inside a paragraph shades that text, as in
 /// Word, so No Color takes off a text shading a file gave it (an orange "highlight" from a .docx is
-/// `w:shd`, which Text Highlight Color › No Color leaves, in Word too). A caret or a whole
+/// `w:shd`, which Text Highlight Color › No Color leaves in Word, and takes off here). A caret or a whole
 /// paragraph still shades the paragraph.
 #[test]
 fn shading_selected_text_shades_the_text_and_no_color_clears_it() {
@@ -9542,10 +9542,14 @@ fn shading_selected_text_shades_the_text_and_no_color_clears_it() {
     run(&mut s, "para.shading", json!({"color": "FFA500"}));
     let p = s.doc.para_at(&s.sel.focus).unwrap();
     assert_eq!((p.props.shading, p.props_of_char(0).shading, p.props_of_char(7).shading), (None, orange, None));
-    // Highlight › No Color doesn't take it off; Shading › No Color does.
-    run(&mut s, "format.highlight", json!({"color": "none"}));
+    // A highlight colour leaves it; Shading › No Color takes it off, and so does Highlight › No
+    // Color (since 1 January 2027, unlike Word: `no_color_takes_off_a_shading_a_file_gave_the_text`).
+    run(&mut s, "format.highlight", json!({"color": "yellow"}));
     assert_eq!(s.doc.para_at(&s.sel.focus).unwrap().props_of_char(0).shading, orange);
     run(&mut s, "para.shading", json!({"color": null}));
+    assert_eq!(s.doc.para_at(&s.sel.focus).unwrap().props_of_char(0).shading, None);
+    run(&mut s, "para.shading", json!({"color": "FFA500"}));
+    run(&mut s, "format.highlight", json!({"color": "none"}));
     assert_eq!(s.doc.para_at(&s.sel.focus).unwrap().props_of_char(0).shading, None);
     // A caret, or the whole paragraph, shades the paragraph and leaves the text alone.
     for whole in [false, true] {

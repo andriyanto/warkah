@@ -3960,3 +3960,8 @@ means.
 Test: `no_color_takes_off_a_shading_a_file_gave_the_text`. Seen on the owner's file through
 `warkah-cli` before the fix (the three cases above) and not committed. Not run: the desktop
 app.
+
+The older test `shading_selected_text_shades_the_text_and_no_color_clears_it` (the original
+project's #4685) pinned Word's behaviour, that the highlighter's No Color leaves a shading; it
+now says a highlight colour leaves it and either No Color takes it off. Run for this change:
+the engine's whole suite and clippy on the engine.
