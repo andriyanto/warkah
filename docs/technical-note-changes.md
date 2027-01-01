@@ -3855,3 +3855,36 @@ the warning, a resolution, the list, Compress, Cancel) and
 `compress_pictures_without_a_selected_picture_is_about_all_of_them`. Looked at: pictures of
 both pages in the Light theme. Not run: the desktop app, other themes, the Indonesian
 interface (the new text has no translation yet), real photographs.
+
+## 180. The picture icons are a house in a frame (1 January 2027)
+
+The picture icon was a sun over two mountains in a frame, which the owner found too like
+Word's; and every button of Picture Format that had an icon (Corrections, Color,
+Transparency, Styles, Border, Change, Reset, Compress) showed that same one. The owner's
+design ("Rancangan ikon Picture"), after a building that read as a table at small sizes: a
+house with a pitched roof.
+
+`crates/ui-egui/src/icons/picture.rs`, drawn in code like the rest of the set. The frame, the
+house's lines and its door take the theme's line colour; the roof (brick red), the wall
+(cream) and the window (pale blue) are the picture's own colours.
+
+| Name | Where | Its mark |
+| --- | --- | --- |
+| `picture` | Insert › Pictures, and inside Online Pictures | none |
+| `pic.corrections` | Corrections | a sun |
+| `pic.color` | Color | three dots of colour |
+| `pic.transparency` | Transparency | the far half fades |
+| `pic.styles` | Styles | a frame around the frame |
+| `pic.border` | Border | a heavy frame in the accent |
+| `pic.change` | Change | two arrows passing |
+| `pic.reset` | Reset | an arrow turning round |
+| `pic.compress` | Compress | two arrows meeting |
+
+Alt Text's small picture shows the house's outline in place of a mountain line. The previews
+in the picture menus keep the photograph (§174): at the size of a menu tile a photograph
+reads; at 16 or 28 pixels it does not, which is why the icons are drawn.
+
+Test: `every_picture_icon_is_drawn_and_its_own` (each name drawn by the set, no two alike).
+The colour guard counts the new file's seven colours as the icons' own artwork. Looked at:
+Picture Format and Insert in the Light theme, from the headless tests. Not run: the desktop
+app, other themes, 150% scale.
