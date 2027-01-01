@@ -3904,3 +3904,37 @@ The flatpak manifest pins the same commit (a test holds the two together).
 
 Looked at: both pages of the dialog in Indonesian, from a headless run, in the Light theme.
 Not looked at: each Picture Format menu in Indonesian.
+
+## 182. The Bullet Library (1 January 2027)
+
+The Bullets menu offered seven bullets as a row of buttons showing the characters themselves,
+one of them (➢) painted by hand because the interface font has no such glyph. It is now the
+library of the owner's design: twenty-one bullets, and a way to take any character.
+
+- **The bullets** (`warkah_doc::numbering::BULLET_LIBRARY`): the seven there were (• ○ ▪ ◆ ➢ ✓ –)
+  and fourteen more (● ◇ □ ■ ► → ★ ☑ ✗ + ◉ » ☆ ›). The rule of the design was that a bullet
+  comes in only if the bundled fonts have its glyph and it survives Word. Every one is in
+  Noto Sans Symbols or Noto Sans Symbols 2 (checked against the fonts' character maps), and a
+  page of all twenty-one was drawn by `warkah-cli render --strict` with none refused. In a
+  `.docx` each goes as itself: the three first in Arial, the text characters (– + » ›) in the
+  paragraph's own font (`bullet_level`, which had only the dash), the rest in Segoe UI Symbol.
+  ► is the pointer and not ▶, which some programs draw as a coloured emoji.
+- **The menu** (`bullet_library`, `crates/ui-egui/src/ribbon/home.rs`): a heading as the other
+  galleries have, three rows of seven tiles, each bullet drawn as a shape
+  (`crates/ui-egui/src/icons/bullets.rs`) so that a tile shows its bullet whatever the
+  interface font has; the tile of the bullet the paragraph has is turned on. Under them None
+  and Define New Bullet…, each with an icon (`mi.bullet.none`, `mi.bullet.define`).
+- **Define New Bullet** (`Dialog::DefineBullet`): a box for one character, typed or pasted; the
+  first that is not a space is kept and becomes the bullet (`para.defineBullet`, which had no
+  dialog). The engine already took any single character.
+
+The Indonesian rows for the new text are in andriyanto/warkah-support, which
+`warkah-support.rev` and the flatpak manifest now pin; the catalogue's word for a bullet is
+"Poin".
+
+Tests: `every_bullet_of_the_library_is_a_bullet_and_survives_a_docx` (each becomes the
+bullet, in the font the rule gives, comes back from a `.docx`, and picked again takes the list
+off) and `the_bullets_menu_is_the_bullet_library` (the tiles, the one in force, a tile picked,
+Define New Bullet… and None). Looked at: the open menu in the Light theme, and a page of the
+twenty-one bullets as Warkah draws them. Not run: the file in Word, so "survives Word" rests
+on the fonts Word has, not on having opened it there; the desktop app; other themes.

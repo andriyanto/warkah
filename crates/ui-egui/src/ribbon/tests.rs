@@ -2659,3 +2659,68 @@ fn the_picture_menus_are_galleries_of_previews() {
     h.run_steps(3);
     assert_ne!(picture(h.state()), before);
 }
+
+/// The Bullets menu is the Bullet Library (the owner's design): twenty-one bullets as drawn
+/// tiles, the one in force turned on, then None and Define New Bullet…, which asks for a
+/// character. A picture of the open menu is kept with `WARKAH_MENU_SHOTS`.
+#[test]
+fn the_bullets_menu_is_the_bullet_library() {
+    use egui_kittest::kittest::{NodeT, Queryable};
+    let a = WordApp::new(Session::new(warkah_doc::Document::from_text("one two. three")), crate::Services::default());
+    let mut h = egui_kittest::Harness::builder().with_size(vec2(1500.0, 760.0)).build_ui_state(
+        |ui, app: &mut WordApp| {
+            let ctx = ui.ctx().clone();
+            app.logic(&ctx);
+            app.ui(ui);
+        },
+        a,
+    );
+    h.state_mut().run("ui.theme", json!({"value": "light"})).unwrap();
+    h.state_mut().run("ui.tab", json!({"tab": "Home"})).unwrap();
+    h.run_steps(3);
+    let open = |h: &mut egui_kittest::Harness<'_, WordApp>| {
+        h.get_by_label("Bullets options").click();
+        h.run_steps(3);
+    };
+    let bullet = |h: &egui_kittest::Harness<'_, WordApp>| {
+        let s = &h.state().session;
+        let n = s.doc.para_at(&s.sel.focus).unwrap().props.numbering?;
+        s.doc.numbering.level(n.num, n.level).map(|l| l.text.clone())
+    };
+    open(&mut h);
+    assert!(h.query_all_by_label("Bullet Library").next().is_some());
+    for b in warkah_doc::numbering::BULLET_LIBRARY {
+        assert_eq!(h.query_all_by_role_and_label(egui::accesskit::Role::Button, &b.to_string()).count(), 1, "{b}");
+    }
+    for row in ["None", "Define New Bullet…"] {
+        assert!(h.query_all_by_label(row).next().is_some(), "{row}");
+    }
+    if let Ok(dir) = std::env::var("WARKAH_MENU_SHOTS") {
+        h.render().unwrap().save(std::path::Path::new(&dir).join("bullets.png")).unwrap();
+    }
+    // A tile makes the paragraph a list with its bullet, and is the one turned on afterwards.
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "★").click();
+    h.run_steps(3);
+    assert_eq!(bullet(&h).as_deref(), Some("★"));
+    open(&mut h);
+    let on = |h: &egui_kittest::Harness<'_, WordApp>, b: &str| {
+        h.get_by_role_and_label(egui::accesskit::Role::Button, b).accesskit_node().toggled() == Some(egui::accesskit::Toggled::True)
+    };
+    assert!(on(&h, "★") && !on(&h, "•"));
+    // Define New Bullet… asks for a character: the first one typed is the bullet.
+    h.get_by_label("Define New Bullet…").click();
+    h.run_steps(3);
+    let Some(crate::dialogs::Dialog::DefineBullet { text }) = &mut h.state_mut().dialog else { panic!("no Define New Bullet dialog") };
+    *text = " ♦ and more".into();
+    h.run_steps(2);
+    assert!(matches!(&h.state().dialog, Some(crate::dialogs::Dialog::DefineBullet { text }) if text == "♦"), "one character is kept");
+    h.get_by_label("OK").click();
+    h.run_steps(3);
+    assert!(h.state().dialog.is_none());
+    assert_eq!(bullet(&h).as_deref(), Some("♦"));
+    // None takes the list off.
+    open(&mut h);
+    h.get_by_label("None").click();
+    h.run_steps(3);
+    assert_eq!(bullet(&h), None);
+}

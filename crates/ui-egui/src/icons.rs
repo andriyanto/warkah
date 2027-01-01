@@ -4,6 +4,7 @@
 
 use egui::{Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, pos2, vec2};
 
+mod bullets;
 mod menu_rows;
 mod picture;
 
@@ -83,6 +84,7 @@ pub fn paint(p: &Painter, r: Rect, name: &str, c: Color32, accent: Color32) {
         return;
     }
     if picture::paint(&pen, name)
+        || bullets::paint(&pen, name)
         || paint_clipboard_to_insert(&pen, name)
         || paint_draw_to_review(&pen, name)
         || paint_view_and_tables(&pen, name)

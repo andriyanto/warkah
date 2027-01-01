@@ -46,6 +46,7 @@ pub(super) fn body(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         Dialog::StopWork { .. } => stop_work_dialog(app, ui, d),
         Dialog::Minutes { .. } => super::minutes_dialog::minutes_dialog(app, ui, d),
         Dialog::CompressPictures { .. } => super::compress_pictures::compress_pictures_dialog(app, ui, d),
+        Dialog::DefineBullet { text } => define_bullet(app, ui, text),
         Dialog::RecipientList { fields, rows, message, filter } => recipient_list(app, ui, fields, rows, message, filter),
         Dialog::InsertMergeField { .. } => insert_merge_field_dialog(app, ui, d),
         Dialog::Password { .. } => password_dialog(app, ui, d),
@@ -1479,4 +1480,25 @@ fn check_errors_dialog(ui: &mut Ui, d: &mut Dialog) -> bool {
     ui.label(egui::RichText::new(crate::i18n::fmt(tl!("Recipients: {count}"), &[("count", &records.to_string())])).weak());
     let (ok, cancel) = buttons(ui, tl!("Close"));
     ok || cancel
+}
+
+/// Define New Bullet: one character, typed or pasted, becomes the paragraphs' bullet.
+fn define_bullet(app: &mut WordApp, ui: &mut Ui, text: &mut String) -> bool {
+    ui.label(tl!("Type or paste the character to use as the bullet."));
+    ui.add_space(4.0);
+    let field = ui.add(egui::TextEdit::singleline(text).desired_width(80.0).char_limit(8).font(egui::FontId::proportional(18.0)));
+    field.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, tl!("Bullet character")));
+    // A bullet is one character: what is typed after the first is dropped.
+    let bullet = text.chars().find(|c| !c.is_whitespace() && !c.is_control());
+    if let Some(first) = bullet {
+        *text = first.to_string();
+    }
+    let (ok, cancel) = super::chrome::buttons(ui, tl!("OK"));
+    if ok && let Some(bullet) = bullet {
+        if let Err(e) = app.run("para.defineBullet", json!({"char": bullet.to_string()})) {
+            app.status(e.to_string());
+        }
+        return true;
+    }
+    cancel
 }

@@ -205,6 +205,7 @@ pub fn show(app: &mut WordApp, ctx: &egui::Context) {
         Dialog::SaveChanges { .. } | Dialog::StopWork { .. } => "Warkah",
         Dialog::Minutes { .. } => "Notulen Offline",
         Dialog::CompressPictures { .. } => "Compress Pictures",
+        Dialog::DefineBullet { .. } => "Define New Bullet",
         Dialog::DiscardRecovery { .. } => "Discard recovery copy",
         Dialog::RecipientList { .. } => "Recipient List",
         Dialog::SelectTable { .. } => "Select Table",

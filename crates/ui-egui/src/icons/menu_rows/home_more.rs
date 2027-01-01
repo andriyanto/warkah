@@ -91,6 +91,25 @@ fn color(m: &M, kind: &str) -> bool {
     true
 }
 
+/// The two rows under the Bullet Library.
+fn bullet(m: &M, kind: &str) -> bool {
+    match kind {
+        // No bullet: a circle struck through.
+        "none" => {
+            m.pen.circle(8.0 * super::K, 8.0 * super::K, 5.5 * super::K, m.pen.c);
+            m.l(&[(4.2, 11.8), (11.8, 4.2)]);
+        }
+        // A bullet of one's own: a bullet, and a plus in the accent.
+        "define" => {
+            m.pen.fcircle(4.0 * super::K, 8.0 * super::K, 2.0 * super::K, m.pen.c);
+            m.a(&[(11.0, 5.0), (11.0, 11.0)]);
+            m.a(&[(8.0, 8.0), (14.0, 8.0)]);
+        }
+        _ => return false,
+    }
+    true
+}
+
 /// Paints the row icon `name` (without its `mi.`); false when it is not one of these.
 pub(super) fn paint(m: &M, name: &str) -> bool {
     if let Some(kind) = name.strip_prefix("case.") {
@@ -99,6 +118,8 @@ pub(super) fn paint(m: &M, name: &str) -> bool {
         spacing(m, kind)
     } else if let Some(kind) = name.strip_prefix("color.") {
         color(m, kind)
+    } else if let Some(kind) = name.strip_prefix("bullet.") {
+        bullet(m, kind)
     } else {
         false
     }
@@ -106,7 +127,7 @@ pub(super) fn paint(m: &M, name: &str) -> bool {
 
 /// Every one of these icons' names, for the tests that draw them all.
 #[cfg(test)]
-pub(crate) const NAMES: [&str; 16] = [
+pub(crate) const NAMES: [&str; 18] = [
     "mi.case.sentence",
     "mi.case.lower",
     "mi.case.upper",
@@ -123,4 +144,6 @@ pub(crate) const NAMES: [&str; 16] = [
     "mi.spacing.options",
     "mi.color.auto",
     "mi.color.none",
+    "mi.bullet.none",
+    "mi.bullet.define",
 ];

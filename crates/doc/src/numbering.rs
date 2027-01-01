@@ -161,6 +161,12 @@ pub fn default_bullet(level: usize) -> char {
     ['•', '○', '▪'][level % 3]
 }
 
+/// The Bullet Library: the bullets the Bullets menu offers, in its order. Each is one character
+/// the bundled symbol fonts have (Noto Sans Symbols, Noto Sans Symbols 2) and that a `.docx`
+/// carries as itself with a font Word has ([`bullet_level`]). ► is the pointer, not ▶, which
+/// some programs draw as a coloured emoji.
+pub const BULLET_LIBRARY: [char; 21] = ['•', '○', '▪', '◆', '➢', '✓', '–', '●', '◇', '□', '■', '►', '→', '★', '☑', '✗', '+', '◉', '»', '☆', '›'];
+
 fn bullet_level(i: usize, c: char) -> Level {
     Level {
         format: NumFormat::Bullet,
@@ -170,8 +176,9 @@ fn bullet_level(i: usize, c: char) -> Level {
         chr: CharProps {
             font: match c {
                 '•' | '▪' | '○' => Some("Arial".into()),
-                // Plain text characters (a dash bullet) use the paragraph's font.
-                c if c.is_ascii() || c == '–' => None,
+                // Plain text characters (a dash, a plus, a guillemet) use the paragraph's font:
+                // every text font has them.
+                c if c.is_ascii() || matches!(c, '–' | '»' | '›') => None,
                 _ => Some("Segoe UI Symbol".into()),
             },
             ..CharProps::default()
