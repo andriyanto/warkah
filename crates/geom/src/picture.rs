@@ -194,6 +194,63 @@ pub fn decode(bytes: &[u8], budget: u64) -> Result<DynamicImage, Refusal> {
     probe(bytes)?.decode(budget)
 }
 
+/// Whether `bytes` are a WebP picture.
+pub fn is_webp(bytes: &[u8]) -> bool {
+    bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP")
+}
+
+/// Whether a WebP picture's pixels are stored without loss (`VP8L`), read from its chunk
+/// headers: a plain file's one chunk, or the first picture chunk of an extended or animated one.
+fn webp_lossless(bytes: &[u8]) -> bool {
+    let mut at = 12usize;
+    for _ in 0..64 {
+        let (Some(name), Some(size)) = (bytes.get(at..at + 4), bytes.get(at + 4..at + 8)) else { return false };
+        match name {
+            b"VP8L" => return true,
+            b"VP8 " => return false,
+            // An animation frame: a 16-byte header, then the frame's own chunks.
+            b"ANMF" => at = at.saturating_add(24),
+            _ => {
+                let size = u32::from_le_bytes([size[0], size[1], size[2], size[3]]) as usize;
+                at = at.saturating_add(8).saturating_add(size).saturating_add(size & 1);
+            }
+        }
+    }
+    false
+}
+
+/// JPEG quality a WebP photograph is written at for other programs ([`webp_for_export`]): high
+/// enough that a second lossy encoding adds nothing a reader would see.
+pub const EXPORT_JPEG_QUALITY: u8 = 92;
+
+/// A WebP picture as a file for other programs carries it, with the new file extension: Word
+/// reads WebP only in its newest versions, and older ones and other word processors show a
+/// broken picture. The picture in the document stays WebP; this is for what is written out.
+///
+/// - A picture with transparency, or one stored without loss (a screenshot, a drawing), becomes
+///   a PNG: nothing of it is lost.
+/// - Any other (a photograph) becomes a JPEG at [`EXPORT_JPEG_QUALITY`]: as a PNG it would be
+///   several times the size.
+/// - Of an animation, the first frame.
+///
+/// `None` for bytes that are not WebP, and for a WebP that does not decode within `budget`
+/// bytes: the caller writes it as it is.
+pub fn webp_for_export(bytes: &[u8], budget: u64) -> Option<(Vec<u8>, &'static str)> {
+    if !is_webp(bytes) {
+        return None;
+    }
+    let picture = decode(bytes, budget).ok()?;
+    let transparent = picture.color().has_alpha() && picture.to_rgba8().pixels().any(|p| p.0[3] != 255);
+    let mut out = Vec::new();
+    if transparent || webp_lossless(bytes) {
+        let kept = if transparent { DynamicImage::ImageRgba8(picture.into_rgba8()) } else { DynamicImage::ImageRgb8(picture.into_rgb8()) };
+        kept.write_to(&mut Cursor::new(&mut out), ImageFormat::Png).ok()?;
+        return Some((out, "png"));
+    }
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, EXPORT_JPEG_QUALITY).encode_image(&picture.into_rgb8()).ok()?;
+    Some((out, "jpeg"))
+}
+
 /// Why a picture can't be drawn, as strict export reports it (#6005).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DrawFailure {
@@ -673,5 +730,57 @@ mod tests {
         for d in [short, lying] {
             assert!(probe_dib(d).and_then(|p| p.decode(1 << 20)).is_err());
         }
+    }
+
+    /// A 16 × 12 WebP stored with loss (`VP8 `), made for these tests: a colour ramp.
+    const LOSSY: &[u8] = &[
+        82, 73, 70, 70, 88, 0, 0, 0, 87, 69, 66, 80, 86, 80, 56, 32, 76, 0, 0, 0, 208, 1, 0, 157, 1, 42, 16, 0, 12, 0, 1, 64, 38, 37, 176, 2, 116, 1,
+        14, 188, 38, 155, 0, 0, 254, 253, 179, 179, 141, 90, 217, 253, 27, 63, 32, 181, 80, 148, 85, 72, 15, 245, 93, 186, 98, 93, 53, 220, 170, 125,
+        211, 78, 99, 243, 250, 244, 247, 255, 233, 97, 191, 119, 255, 255, 72, 60, 152, 48, 94, 63, 226, 121, 1, 164, 0, 0,
+    ];
+    /// A two-frame animated WebP, 16 × 12, made for these tests: a red frame, then a blue one.
+    const ANIMATED: &[u8] = &[
+        82, 73, 70, 70, 196, 0, 0, 0, 87, 69, 66, 80, 86, 80, 56, 88, 10, 0, 0, 0, 2, 0, 0, 0, 15, 0, 0, 11, 0, 0, 65, 78, 73, 77, 6, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 65, 78, 77, 70, 74, 0, 0, 0, 0, 0, 0, 0, 0, 0, 15, 0, 0, 11, 0, 0, 100, 0, 0, 2, 86, 80, 56, 32, 50, 0, 0, 0, 48, 1, 0, 157, 1,
+        42, 16, 0, 12, 0, 1, 64, 38, 37, 160, 0, 3, 112, 0, 254, 242, 235, 127, 255, 249, 176, 63, 246, 243, 255, 4, 122, 1, 255, 255, 210, 224, 255,
+        254, 151, 7, 255, 244, 184, 63, 244, 164, 0, 0, 0, 65, 78, 77, 70, 70, 0, 0, 0, 0, 0, 0, 0, 0, 0, 15, 0, 0, 11, 0, 0, 100, 0, 0, 0, 86, 80,
+        56, 32, 46, 0, 0, 0, 52, 1, 0, 157, 1, 42, 16, 0, 12, 0, 0, 0, 38, 37, 160, 0, 3, 112, 0, 254, 251, 85, 227, 255, 255, 75, 131, 255, 250, 92,
+        31, 255, 210, 224, 255, 210, 224, 255, 250, 213, 229, 87, 172, 171, 160, 0,
+    ];
+
+    fn written(bytes: &[u8]) -> (DynamicImage, &'static str) {
+        let (data, ext) = webp_for_export(bytes, crate::MAX_DECODED_BYTES).unwrap();
+        let format = image::guess_format(&data).unwrap();
+        assert_eq!(format, if ext == "png" { ImageFormat::Png } else { ImageFormat::Jpeg }, "the extension is the format");
+        (image::load_from_memory(&data).unwrap(), ext)
+    }
+
+    /// A WebP is written for other programs as what loses least: a photograph as a JPEG, a
+    /// picture with transparency or stored without loss as a PNG, an animation as its first frame.
+    #[test]
+    fn a_webp_is_written_as_a_jpeg_or_a_png_for_other_programs() {
+        let (photo, ext) = written(LOSSY);
+        assert_eq!((ext, photo.width(), photo.height()), ("jpeg", 16, 12));
+        // Stored without loss and opaque: a PNG of the same pixels, with no alpha it never had.
+        let drawing = image::RgbImage::from_fn(8, 8, |x, y| image::Rgb([x as u8 * 30, y as u8 * 30, 7]));
+        let (back, ext) = written(&encode(drawing.clone(), ImageFormat::WebP));
+        assert_eq!(ext, "png");
+        assert_eq!((back.color(), back.into_rgb8()), (image::ColorType::Rgb8, drawing));
+        // With transparency: a PNG that keeps it.
+        let glass = image::RgbaImage::from_fn(8, 8, |x, _| image::Rgba([200, 10, 10, if x < 4 { 0 } else { 255 }]));
+        let (back, ext) = written(&encode(glass.clone(), ImageFormat::WebP));
+        assert_eq!((ext, back.into_rgba8()), ("png", glass));
+        // An alpha channel with nothing transparent in it is not transparency.
+        let opaque = image::RgbaImage::from_pixel(8, 8, image::Rgba([1, 2, 3, 255]));
+        assert_eq!(written(&encode(opaque, ImageFormat::WebP)).0.color(), image::ColorType::Rgb8);
+        // An animation: its first frame, which is red.
+        let (frame, ext) = written(ANIMATED);
+        let p = frame.into_rgb8().get_pixel(8, 6).0;
+        assert!(ext == "jpeg" && p[0] > 200 && p[2] < 60, "{ext} {p:?}");
+        // Anything else, and a WebP that does not decode, is left to the caller as it is.
+        assert!(webp_for_export(&encode(image::RgbImage::new(4, 4), ImageFormat::Png), crate::MAX_DECODED_BYTES).is_none());
+        assert!(webp_for_export(&LOSSY[..40], crate::MAX_DECODED_BYTES).is_none());
+        assert!(webp_for_export(LOSSY, 16).is_none(), "nor one past the budget");
+        assert!(is_webp(LOSSY) && !is_webp(b"RIFF\0\0\0\0WAVE"));
     }
 }

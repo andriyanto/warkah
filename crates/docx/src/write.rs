@@ -93,6 +93,9 @@ pub(crate) struct Writer<'d> {
     pub(crate) formulas: u32,
     /// Media key → file name under `word/media/`.
     media_files: BTreeMap<String, String>,
+    /// WebP pictures as the package carries them (PNG or JPEG), by media key: see
+    /// [`warkah_geom::picture::webp_for_export`].
+    media_rewritten: HashMap<String, Vec<u8>>,
     bookmarks: HashMap<String, u32>,
     next_rev_id: u32,
     /// Move ranges open in the output: (revision, range `w:id`, destination?).
@@ -168,7 +171,14 @@ impl Writer<'_> {
                 let stem = if stem.is_empty() { "image" } else { stem };
                 format!("{stem}.{}", sniff(bytes))
             };
-            let (stem, ext) = base.rsplit_once('.').map(|(s, e)| (s.to_string(), e.to_string())).unwrap_or((base.clone(), "bin".into()));
+            let (stem, mut ext) = base.rsplit_once('.').map(|(s, e)| (s.to_string(), e.to_string())).unwrap_or((base.clone(), "bin".into()));
+            // Word reads WebP only in its newest versions: the package carries a PNG or a JPEG
+            // of it, under that extension. The document keeps its WebP.
+            if let Some((data, as_ext)) = warkah_geom::picture::webp_for_export(bytes, warkah_geom::MAX_DECODED_BYTES) {
+                self.media_rewritten.insert(key.clone(), data);
+                ext = as_ext.to_string();
+                base = format!("{stem}.{ext}");
+            }
             let mut i = 1;
             while used.contains(&base.to_ascii_lowercase()) {
                 i += 1;

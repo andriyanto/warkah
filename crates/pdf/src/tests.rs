@@ -3034,3 +3034,35 @@ fn drawn_pages_are_written() {
     assert!(pdf.pages().iter().all(|p| p.page_stream().is_some_and(|s| s.windows(2).any(|w| w == b"BT"))), "text is text");
     assert!(matches!(export_drawn(&[], "x"), Err(PdfError::NoPages)));
 }
+
+/// A 16 × 12 WebP stored with loss (`VP8 `), made for these tests: a colour ramp.
+const LOSSY: &[u8] = &[
+    82, 73, 70, 70, 88, 0, 0, 0, 87, 69, 66, 80, 86, 80, 56, 32, 76, 0, 0, 0, 208, 1, 0, 157, 1, 42, 16, 0, 12, 0, 1, 64, 38, 37, 176, 2, 116, 1, 14,
+    188, 38, 155, 0, 0, 254, 253, 179, 179, 141, 90, 217, 253, 27, 63, 32, 181, 80, 148, 85, 72, 15, 245, 93, 186, 98, 93, 53, 220, 170, 125, 211,
+    78, 99, 243, 250, 244, 247, 255, 233, 97, 191, 119, 255, 255, 72, 60, 152, 48, 94, 63, 226, 121, 1, 164, 0, 0,
+];
+
+/// A WebP picture never goes into a PDF as WebP (the format has no such picture): it is decoded
+/// and its pixels are embedded.
+#[test]
+fn a_webp_picture_is_embedded_as_pixels() {
+    assert!(load_image(&Arc::new(LOSSY.to_vec()), PicFx::default()).is_some());
+    let mut d = warkah_doc::Document::new();
+    let media = d.add_media(LOSSY.to_vec(), "webp");
+    let pic = warkah_doc::InlineObject::Image {
+        media,
+        w: 72.0,
+        h: 54.0,
+        alt: String::new(),
+        float: Default::default(),
+        crop: [0.0; 4],
+        fx: Default::default(),
+        ole: None,
+    };
+    let mut p = warkah_doc::Paragraph::new();
+    p.insert_object(0, pic, &Default::default()).unwrap();
+    d.body.push(warkah_doc::para_block(p));
+    let pdf = export(&d, &PdfOptions { compress: false, ..Default::default() }).unwrap();
+    assert!(pdf.windows(6).any(|w| w == b"/Image"), "the page has a picture");
+    assert!(!pdf.windows(4).any(|w| w == b"WEBP"), "and no WebP bytes");
+}
