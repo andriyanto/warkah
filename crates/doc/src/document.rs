@@ -73,6 +73,7 @@ impl Document {
             footnote_separators: NoteSeparators::default(),
             endnote_separators: NoteSeparators::default(),
             media: BTreeMap::new(),
+            media_originals: BTreeMap::new(),
             passthrough: BTreeMap::new(),
             glossary: Vec::new(),
             media_index: MediaIndex::default(),
@@ -151,6 +152,7 @@ impl Document {
             footnote_separators,
             endnote_separators,
             media,
+            media_originals,
             passthrough,
             glossary,
             media_index: _,
@@ -172,6 +174,7 @@ impl Document {
             footnote_separators: other_footnotes,
             endnote_separators: other_endnotes,
             media: other_media,
+            media_originals: other_originals,
             passthrough: other_passthrough,
             glossary: other_glossary,
             media_index: _,
@@ -192,6 +195,7 @@ impl Document {
             && footnote_separators == other_footnotes
             && endnote_separators == other_endnotes
             && same_bytes(media, other_media)
+            && media_originals == other_originals
             && same_bytes(passthrough, other_passthrough)
             && same_glossary(glossary, other_glossary)
     }

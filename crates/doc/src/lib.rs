@@ -133,6 +133,12 @@ pub struct Document {
     /// Embedded media (images) by key. Native JSON writes each as base64 (`byte_store.rs`).
     #[serde(skip_serializing_if = "BTreeMap::is_empty", with = "byte_store")]
     pub media: BTreeMap<String, Arc<Vec<u8>>>,
+    /// The picture each corrected picture was made from, by media key: a correction (brightness,
+    /// recolouring, a style, a border…) draws a new bitmap, and Reset Picture goes back to this
+    /// one. Saved with the document, so Reset Picture still can after it is closed and opened
+    /// again; Compress Pictures can throw the originals away.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub media_originals: BTreeMap<String, String>,
     /// Source-format parts we keep verbatim for round-trip (e.g. custom XML), by part name.
     #[serde(skip_serializing_if = "BTreeMap::is_empty", with = "byte_store")]
     pub passthrough: BTreeMap<String, Arc<Vec<u8>>>,

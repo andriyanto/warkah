@@ -96,6 +96,11 @@ pub(crate) const CANVAS_SPIN_EXT_OLD: &str = "urn:wordcraft:canvas-xfrm";
 pub(crate) const CANVAS_GRID_EXT: &str = "urn:warkah:canvas-grid";
 /// [`CANVAS_GRID_EXT`] as WordKu 2.1.0 and earlier wrote it. Still read, never written.
 pub(crate) const CANVAS_GRID_EXT_OLD: &str = "urn:wordku:canvas-grid";
+/// The `a:ext` in a picture's `a:blip` that names the picture it was corrected from (Reset
+/// Picture): `<wk:original r:embed="rId7"/>`. Word shows the corrected picture and passes over it.
+pub(crate) const PICTURE_ORIGINAL_EXT: &str = "urn:warkah:picture-original";
+/// The namespace of the element inside [`PICTURE_ORIGINAL_EXT`].
+pub(crate) const PICTURE_ORIGINAL_NS: &str = "urn:warkah:picture";
 /// The namespace of the element inside [`CANVAS_GRID_EXT`].
 pub(crate) const CANVAS_NS: &str = "urn:warkah:canvas";
 

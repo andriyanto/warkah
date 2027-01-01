@@ -39,7 +39,14 @@ impl Writer<'_> {
         // Brightness, contrast and transparency (#1711, #1766) as `a:blip` effects (ECMA-376
         // §20.1.8.13 CT_Blip: an unbounded choice of effects, in any order).
         let fx = fx.clamped();
-        if fx.is_identity() {
+        // The picture this one was corrected from goes into the package too, named in our
+        // extension, so Reset Picture can go back to it after the file is opened again.
+        let original = self.doc.media_originals.get(media).filter(|o| *o != media).and_then(|o| Some((o, self.media_files.get(o)?.clone())));
+        let original = original.map(|(key, file)| {
+            self.used_media.insert(key.clone());
+            rels.add(rt::IMAGE, &format!("media/{file}"), false)
+        });
+        if fx.is_identity() && original.is_none() {
             w.empty("a:blip", &[("r:embed", &rid)]);
         } else {
             w.open("a:blip", &[("r:embed", &rid)]);
@@ -48,6 +55,13 @@ impl Writer<'_> {
             }
             if fx.bright != 0 || fx.contrast != 0 {
                 w.empty("a:lum", &[("bright", &n(i64::from(fx.bright))), ("contrast", &n(i64::from(fx.contrast)))]);
+            }
+            if let Some(rid) = &original {
+                w.open("a:extLst", &[]);
+                w.open("a:ext", &[("uri", crate::PICTURE_ORIGINAL_EXT)]);
+                w.empty("wk:original", &[("xmlns:wk", crate::PICTURE_ORIGINAL_NS), ("r:embed", rid)]);
+                w.close("a:ext");
+                w.close("a:extLst");
             }
             w.close("a:blip");
         }

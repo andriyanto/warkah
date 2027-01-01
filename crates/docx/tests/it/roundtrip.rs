@@ -3141,3 +3141,47 @@ fn a_webp_picture_is_written_as_a_jpeg_or_a_png() {
     assert_eq!(back.media.len(), 2);
     assert!(back.media.values().all(|b| image::guess_format(b).is_ok_and(|f| f != image::ImageFormat::WebP)));
 }
+
+/// A corrected picture's original goes into the package beside it, named in our extension of
+/// the picture's `a:blip`, after the blip's effects (where the schema has `a:extLst`).
+#[test]
+fn a_corrected_pictures_original_is_kept_in_the_package() {
+    use std::io::Read;
+    let mut d = Document::new();
+    let original = d.add_media(tiny_png(), "png");
+    let mut other = Vec::new();
+    image::RgbImage::from_pixel(3, 3, image::Rgb([9, 9, 9])).write_to(&mut std::io::Cursor::new(&mut other), image::ImageFormat::Png).unwrap();
+    let corrected = d.add_media(other, "png");
+    d.media_originals.insert(corrected.clone(), original.clone());
+    let pic = InlineObject::Image {
+        media: corrected.clone(),
+        w: 72.0,
+        h: 54.0,
+        alt: String::new(),
+        float: Float::default(),
+        crop: [0.0; 4],
+        fx: warkah_doc::picfx::PicFx::new(20_000, 0, 0),
+        ole: None,
+    };
+    let mut p = Paragraph::new();
+    p.insert_object(0, pic, &Default::default()).unwrap();
+    d.body.push(para_block(p));
+    let bytes = warkah_docx::write(&d).unwrap();
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).unwrap();
+    assert_eq!(z.file_names().filter_map(Result::ok).filter(|n| n.starts_with("word/media/")).count(), 2);
+    let mut xml = String::new();
+    z.by_name("word/document.xml").unwrap().read_to_string(&mut xml).unwrap();
+    let (lum, ext, end) = (xml.find("<a:lum ").unwrap(), xml.find("urn:warkah:picture-original").unwrap(), xml.find("</a:blip>").unwrap());
+    assert!(lum < ext && ext < end, "the extension list closes the blip");
+    assert!(xml.contains("<wk:original xmlns:wk=\"urn:warkah:picture\" r:embed=\"rId"), "{}", &xml[ext..end]);
+
+    let back = warkah_docx::read(&bytes).unwrap();
+    assert_eq!(back.media_originals.len(), 1);
+    let (now, was) = back.media_originals.iter().next().unwrap();
+    assert_eq!(back.media.get(now).unwrap().as_slice(), d.media.get(&corrected).unwrap().as_slice());
+    assert_eq!(back.media.get(was).unwrap().as_slice(), d.media.get(&original).unwrap().as_slice());
+    // An original that is no longer in the document is simply not written.
+    d.media.remove(&original);
+    let back = warkah_docx::read(&warkah_docx::write(&d).unwrap()).unwrap();
+    assert!(back.media_originals.is_empty() && back.media.len() == 1);
+}
