@@ -5,6 +5,7 @@
 use egui::{Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, pos2, vec2};
 
 mod menu_rows;
+mod picture;
 
 struct Pen<'a> {
     p: &'a Painter,
@@ -81,7 +82,8 @@ pub fn paint(p: &Painter, r: Rect, name: &str, c: Color32, accent: Color32) {
     {
         return;
     }
-    if paint_clipboard_to_insert(&pen, name)
+    if picture::paint(&pen, name)
+        || paint_clipboard_to_insert(&pen, name)
         || paint_draw_to_review(&pen, name)
         || paint_view_and_tables(&pen, name)
         || paint_file_and_tools(&pen, name)
@@ -348,12 +350,6 @@ fn paint_clipboard_to_insert(pen: &Pen, name: &str) -> bool {
             pen.line(&[(3.0, 12.0), (17.0, 12.0)]);
             pen.line(&[(8.0, 3.0), (8.0, 17.0)]);
             pen.line(&[(12.5, 3.0), (12.5, 17.0)]);
-        }
-        "picture" => {
-            pen.rect(2.5, 4.0, 17.5, 16.0, c);
-            pen.fill(&[(4.0, 14.5), (8.5, 8.0), (12.0, 14.5)], a);
-            pen.fill(&[(9.5, 14.5), (13.0, 10.0), (16.0, 14.5)], green);
-            pen.fcircle(13.5, 7.0, 1.5, yellow);
         }
         "onlinePicture" => {
             paint(pen.p, Rect::from_min_size(pen.r.min, pen.r.size() * 0.8), "picture", c, a);
@@ -953,9 +949,12 @@ fn paint_draw_to_review(pen: &Pen, name: &str) -> bool {
             pen.line(&[(10.0, 12.0), (13.0, 17.5)]);
         }
         "altText" => {
-            // A small picture with lines of text beside and below it.
+            // A small picture (the house of the picture icons) with lines of text beside and
+            // below it.
             pen.rect(2.5, 3.5, 11.5, 11.0, c);
-            pen.line_c(&[(3.5, 10.0), (6.0, 6.5), (8.0, 8.5), (9.0, 7.5), (10.5, 10.0)], a);
+            pen.line_c(&[(4.2, 7.8), (7.0, 5.2), (9.8, 7.8)], a);
+            pen.line_c(&[(5.0, 7.8), (5.0, 11.0)], a);
+            pen.line_c(&[(9.0, 7.8), (9.0, 11.0)], a);
             for (x0, x1, y) in [(13.5, 17.5, 5.0), (13.5, 17.5, 8.0), (2.5, 17.5, 14.0), (2.5, 13.0, 17.0)] {
                 pen.line_c(&[(x0, y), (x1, y)], c);
             }
@@ -1810,6 +1809,29 @@ mod tests {
         let found = output.shapes.iter().any(|shape| matches!(&shape.shape, Shape::Rect(rect) if rect.fill == yellow));
         output.drop_without_applying_deltas();
         found
+    }
+
+    /// The picture icons (the house in a frame): each of Picture Format's buttons has one of its
+    /// own, where every one used to show the same picture, and none is the fallback tile.
+    #[test]
+    fn every_picture_icon_is_drawn_and_its_own() {
+        let ctx = egui::Context::default();
+        let mut drawn: Vec<(String, &str)> = Vec::new();
+        for name in picture::NAMES {
+            let mut own = false;
+            let output = ctx.run_ui(egui::RawInput::default(), |ui| {
+                let r = Rect::from_min_size(Pos2::ZERO, egui::vec2(20.0, 20.0));
+                let pen = Pen { p: ui.painter(), r, c: Color32::BLACK, a: Color32::RED, w: 1.25 };
+                own = picture::paint(&pen, name);
+            });
+            assert!(own && !output.shapes.is_empty(), "{name} is not drawn");
+            let shapes = format!("{:?}", output.shapes.iter().map(|s| &s.shape).collect::<Vec<_>>());
+            output.drop_without_applying_deltas();
+            if let Some((_, same)) = drawn.iter().find(|(s, _)| *s == shapes) {
+                panic!("{name} and {same} are the same picture");
+            }
+            drawn.push((shapes, name));
+        }
     }
 
     /// The drop-down rows' icons (`mi.…`): each name the menus use is drawn by the set, not by

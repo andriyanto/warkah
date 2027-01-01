@@ -11,7 +11,13 @@ pub(super) fn picture_format(app: &mut WordApp, ui: &mut Ui) {
         menu_button(
             ui,
             app,
-            crate::widgets::MenuButtonOptions::new("picture", Some("Corrections"), "Brightness, contrast and sharpness", true, "picture.corrections"),
+            crate::widgets::MenuButtonOptions::new(
+                "pic.corrections",
+                Some("Corrections"),
+                "Brightness, contrast and sharpness",
+                true,
+                "picture.corrections",
+            ),
             |ui, app| {
                 let corrected = |label, b: f32, c: f32| tile(label, Look::Corrected(b, c), json!({"brightness": b, "contrast": c}));
                 let tiles = [
@@ -28,7 +34,7 @@ pub(super) fn picture_format(app: &mut WordApp, ui: &mut Ui) {
         menu_button(
             ui,
             app,
-            crate::widgets::MenuButtonOptions::new("picture", Some("Color"), "Saturation and recolor", true, "picture.color"),
+            crate::widgets::MenuButtonOptions::new("pic.color", Some("Color"), "Saturation and recolor", true, "picture.color"),
             |ui, app| {
                 let saturated = |label, v: f32| tile(label, Look::Saturated(v), json!({"mode": "saturation", "saturation": v}));
                 let tiles = [
@@ -61,7 +67,7 @@ pub(super) fn picture_format(app: &mut WordApp, ui: &mut Ui) {
         menu_button(
             ui,
             app,
-            crate::widgets::MenuButtonOptions::new("picture", Some("Transparency"), "Picture transparency", true, "picture.transparency"),
+            crate::widgets::MenuButtonOptions::new("pic.transparency", Some("Transparency"), "Picture transparency", true, "picture.transparency"),
             |ui, app| {
                 let values = [0.0_f32, 15.0, 30.0, 50.0, 65.0, 80.0, 95.0].map(|v| (v, format!("{v:.0}%")));
                 gallery(ui, app, "picture.transparency", 4, 106.0, &transparency_tiles(&values));
@@ -87,12 +93,12 @@ pub(super) fn picture_format(app: &mut WordApp, ui: &mut Ui) {
             },
         );
         stack(ui, |ui| {
-            small(ui, app, "picture", Some("Change"), "Change Picture", crate::widgets::ButtonAction::new("ui.changePicture", json!({}), false));
-            small(ui, app, "picture", Some("Reset"), "Reset Picture", crate::widgets::ButtonAction::new("picture.reset", json!({}), false));
+            small(ui, app, "pic.change", Some("Change"), "Change Picture", crate::widgets::ButtonAction::new("ui.changePicture", json!({}), false));
+            small(ui, app, "pic.reset", Some("Reset"), "Reset Picture", crate::widgets::ButtonAction::new("picture.reset", json!({}), false));
             small(
                 ui,
                 app,
-                "picture",
+                "pic.compress",
                 Some("Compress"),
                 "Compress Pictures",
                 crate::widgets::ButtonAction::new("ui.dialog", json!({"name": "compressPictures"}), false),
@@ -103,7 +109,7 @@ pub(super) fn picture_format(app: &mut WordApp, ui: &mut Ui) {
         menu_button(
             ui,
             app,
-            crate::widgets::MenuButtonOptions::new("picture", Some("Styles"), "Frames and effects", true, "picture.style"),
+            crate::widgets::MenuButtonOptions::new("pic.styles", Some("Styles"), "Frames and effects", true, "picture.style"),
             |ui, app| {
                 let tiles = [
                     tile("Simple Frame", Look::SimpleFrame, json!({"style": "simpleFrame"})),
@@ -118,7 +124,7 @@ pub(super) fn picture_format(app: &mut WordApp, ui: &mut Ui) {
         menu_button(
             ui,
             app,
-            crate::widgets::MenuButtonOptions::new("picture", Some("Border"), "Picture border", true, "picture.border"),
+            crate::widgets::MenuButtonOptions::new("pic.border", Some("Border"), "Picture border", true, "picture.border"),
             |ui, app| {
                 let tiles =
                     [("Thin", 2, 1.0), ("Medium", 4, 2.0), ("Thick", 8, 4.0)].map(|(l, w, drawn)| tile(l, Look::Border(drawn), json!({"width": w})));
