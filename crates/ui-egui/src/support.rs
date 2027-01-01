@@ -4,9 +4,13 @@
 //! page also says where suggestions go: his WhatsApp number. The text is the owner's, in
 //! Indonesian (QRIS is Indonesian); it is his to change.
 //!
-//! The Microsoft Store's copy shows none of it (`WordApp::is_store_copy`): its policy 10.8.2
-//! takes donations only through Microsoft's payment API or a secure third-party one, and a
-//! QRIS code is neither.
+//! The Microsoft Store's copy shows the same page, in Help and in About, at the owner's decision
+//! of 1 January 2027. It was hidden there from 29 December 2026, because the Store's policy
+//! 10.8.2 (version 7.20) takes voluntary donations "through the Microsoft payment request API or
+//! a secure third-party purchase API" and a QRIS code is a code to scan with one's own payment
+//! app, not an API the program calls. Whether the Store accepts it is the Store's to say: if a
+//! submission is refused over it, this is the page it means. Nothing is given in return for a
+//! contribution, which is what keeps it out of the in-product purchase rule (10.8.1).
 
 use egui::{RichText, Ui};
 
@@ -264,10 +268,11 @@ mod tests {
         out
     }
 
-    /// The Microsoft Store's copy has no Dukungan button in Help and no such tab in About, and
-    /// asking for the page by name opens About itself. Any other copy has both.
+    /// Every copy, the Microsoft Store's too, has the Dukungan button in Help and the tab in
+    /// About, and asking for the page by name opens it (the Store's copy had neither from 29
+    /// December 2026 to 1 January 2027).
     #[test]
-    fn the_store_copy_does_not_ask_for_support() {
+    fn the_store_copy_has_the_support_page_too() {
         for store in [false, true] {
             let mut a = crate::WordApp::new(warkah_engine::Session::new(warkah_doc::Document::new()), Default::default());
             if store {
@@ -286,13 +291,13 @@ mod tests {
             h.run_steps(4);
             let help = drawn(&h.output().shapes);
             assert!(help.iter().any(|t| t == "Tutorial"), "the Help tab shows: {help:?}");
-            assert_eq!(help.iter().filter(|t| *t == "Dukungan").count(), usize::from(!store), "the button, store: {store}");
+            assert_eq!(help.iter().filter(|t| *t == "Dukungan").count(), 1, "the button, store: {store}");
             h.state_mut().run("ui.dialog", serde_json::json!({"name": "support"})).unwrap();
             h.run_steps(4);
             assert!(h.query_by_label("Contributors").is_some(), "About is open");
-            assert_eq!(h.query_by_label("Dukung pengembangan Warkah").is_some(), !store, "the page, store: {store}");
-            assert_eq!(h.query_all_by_label("Dukungan").count(), usize::from(!store), "the tab, store: {store}");
-            assert_eq!(h.query_all_by_label("085110534589").count(), if store { 0 } else { 1 });
+            assert!(h.query_by_label("Dukung pengembangan Warkah").is_some(), "the page, store: {store}");
+            assert_eq!(h.query_all_by_label("Dukungan").count(), 1, "the tab, store: {store}");
+            assert_eq!(h.query_all_by_label("085110534589").count(), 1, "store: {store}");
         }
     }
 }

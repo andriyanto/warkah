@@ -3994,3 +3994,21 @@ foot of the page), `the_zone_is_where_across_the_text_the_click_was`, and
 `double_click_on_an_empty_part_of_a_page_types_there` (through the mouse, then typing). Not
 run: the desktop app; pages with columns, a floating picture or a footnote under the click.
 Run: the whole engine and ui-egui suites, and clippy on both.
+
+## 185. The Microsoft Store's copy shows the Dukungan page (1 January 2027)
+
+The owner's third finding, and his decision: the copy uploaded to the Store keeps the support
+page, in Help and in About. It had been hidden there since 29 December 2026 (§ "the Store's
+copy"), because the Store's policy 10.8.2 takes voluntary donations through Microsoft's payment
+request API or a secure third-party purchase API, and a QRIS code is neither: it is scanned
+with the person's own payment app. The policy was read again for this change (version 7.20,
+effective 22 October 2026) and says the same.
+
+Now every copy has the Help › Dukungan button and the About › Dukungan tab, and `ui.dialog`
+`support` opens that tab. `WordApp::is_store_copy` had no other use and is removed; the update
+buttons still open the Store's page (`set_store_page`). `packaging/msix/README.md` says what to write in the notes for
+certification and where the page is, should the Store refuse a submission over it. That risk
+is the owner's to take and is not removed by this change.
+
+Test: `the_store_copy_has_the_support_page_too` (it was
+`the_store_copy_does_not_ask_for_support`). Not run: an MSIX package; the Store's certification.
