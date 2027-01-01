@@ -1,4 +1,4 @@
-use super::common::{mi, mi_icon, mi_text, stack, submenu_icon};
+use super::common::{gallery_heading, mi, mi_icon, mi_text, stack, submenu_icon};
 use super::underline::underline_menu;
 use super::{Remember, Stroke, Target, Tokens, Ui, Value, WordApp, big, group, json, menu_button, small, split, vec2};
 
@@ -206,25 +206,10 @@ pub(super) fn home(app: &mut WordApp, ui: &mut Ui) {
         stack(ui, |ui| {
             crate::widgets::row(ui, |ui| {
                 split(ui, app, "bullets", "Bullets", crate::widgets::ButtonAction::new("para.bullets", json!({}), lists.bullets), None, |ui, app| {
-                    ui.label(egui::RichText::new(tl!("Bullet Library")).small().weak());
-                    ui.horizontal(|ui| {
-                        for c in ["•", "○", "▪", "◆", "➢", "✓", "–"] {
-                            // The interface fonts have no ➢, so its tile draws the arrowhead.
-                            let label = if c == "➢" { " " } else { c };
-                            let resp = ui.button(egui::RichText::new(label).size(16.0));
-                            if c == "➢" {
-                                let m = resp.rect.center();
-                                let pts = [(-4.0, -5.0), (5.0, 0.0), (-4.0, 5.0), (-1.5, 0.0)].map(|(x, y)| m + vec2(x, y));
-                                ui.painter().add(egui::Shape::convex_polygon(vec![pts[0], pts[1], pts[3]], Tokens::get(ui.ctx()).text, Stroke::NONE));
-                                ui.painter().add(egui::Shape::convex_polygon(vec![pts[3], pts[1], pts[2]], Tokens::get(ui.ctx()).text, Stroke::NONE));
-                            }
-                            if resp.clicked() {
-                                let _ = app.run("para.bullets", json!({"kind": c}));
-                                ui.close();
-                            }
-                        }
-                    });
-                    mi(ui, app, "None", "para.bullets", json!({"off": true}));
+                    bullet_library(ui, app);
+                    ui.separator();
+                    mi_icon(ui, app, "mi.bullet.none", "None", "para.bullets", json!({"off": true}));
+                    mi_icon(ui, app, "mi.bullet.define", "Define New Bullet…", "ui.dialog", json!({"name": "defineBullet"}));
                 });
                 split(
                     ui,
@@ -413,4 +398,58 @@ pub(super) fn home(app: &mut WordApp, ui: &mut Ui) {
     group(ui, "Editor", None, app, |ui, app| {
         big(ui, app, "editor", "Editor", "review.spelling", json!({}), false);
     });
+}
+
+/// The Bullet Library (the owner's design): every bullet of [`warkah_doc::numbering::BULLET_LIBRARY`]
+/// as a tile, seven a row, each drawn as a shape. The tile of the bullet the paragraph has is on.
+fn bullet_library(ui: &mut Ui, app: &mut WordApp) {
+    const PER_ROW: usize = 7;
+    const TILE: f32 = 30.0;
+    let t = Tokens::get(ui.ctx());
+    let width = PER_ROW as f32 * TILE + (PER_ROW - 1) as f32 * 4.0;
+    ui.set_min_width(width);
+    gallery_heading(ui, tl!("Bullet Library"), width);
+    // The bullet in force where the caret is, if its paragraph is bulleted.
+    let now = app
+        .session
+        .doc
+        .para_at(&app.session.sel.focus)
+        .and_then(|p| p.props.numbering)
+        .and_then(|n| app.session.doc.numbering.level(n.num, n.level))
+        .filter(|l| l.format == warkah_doc::section::NumFormat::Bullet)
+        .and_then(|l| l.text.chars().next());
+    let mut picked = None;
+    for row in warkah_doc::numbering::BULLET_LIBRARY.chunks(PER_ROW) {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 4.0;
+            for bullet in row {
+                let (r, resp) = ui.allocate_exact_size(vec2(TILE, TILE), egui::Sense::click());
+                let on = now == Some(*bullet);
+                let fill = if on {
+                    t.checked
+                } else if resp.hovered() {
+                    t.hover
+                } else {
+                    t.input
+                };
+                ui.painter().rect(r, 4.0, fill, Stroke::new(1.0, if on { t.accent } else { t.border }), egui::StrokeKind::Inside);
+                crate::icons::paint(
+                    ui.painter(),
+                    egui::Rect::from_center_size(r.center(), vec2(20.0, 20.0)),
+                    &format!("bullet.{bullet}"),
+                    t.text,
+                    t.accent,
+                );
+                // The tile is named by its bullet: a name in words would be one more thing to translate.
+                resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, bullet.to_string()));
+                if resp.clicked() {
+                    picked = Some(*bullet);
+                }
+            }
+        });
+    }
+    if let Some(bullet) = picked {
+        let _ = app.run("para.bullets", json!({"kind": bullet.to_string()}));
+        ui.close();
+    }
 }

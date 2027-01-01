@@ -4036,3 +4036,36 @@ fn issues_1281_1045_english_dialects_proof_typed_text() {
     let words: Vec<&str> = issues.as_array().unwrap().iter().filter(|i| i["kind"] == "spelling").filter_map(|i| i["text"].as_str()).collect();
     assert_eq!(words, ["21th"]);
 }
+
+/// The Bullet Library: every bullet it offers becomes the paragraph's bullet, in a font that has
+/// it, and comes back from a `.docx` as itself. Picking the same one again takes the list off.
+#[test]
+fn every_bullet_of_the_library_is_a_bullet_and_survives_a_docx() {
+    use warkah_doc::numbering::BULLET_LIBRARY;
+    let mut seen = std::collections::BTreeSet::new();
+    for bullet in BULLET_LIBRARY {
+        assert!(seen.insert(bullet), "{bullet} is offered twice");
+        let mut s = Session::new(warkah_doc::Document::from_text("An item"));
+        s.run("para.bullets", &json!({"kind": bullet.to_string()})).unwrap();
+        let level = |d: &warkah_doc::Document| {
+            let n = d.para_at(&warkah_doc::Pos::body(0, 0)).unwrap().props.numbering.unwrap();
+            d.numbering.level(n.num, n.level).unwrap().clone()
+        };
+        let l = level(&s.doc);
+        assert_eq!((l.format, l.text.as_str()), (warkah_doc::section::NumFormat::Bullet, bullet.to_string().as_str()));
+        // A text character takes the paragraph's font; a symbol one that has it.
+        let font = l.chr.font.as_deref();
+        match bullet {
+            '•' | '○' | '▪' => assert_eq!(font, Some("Arial"), "{bullet}"),
+            '–' | '+' | '»' | '›' => assert_eq!(font, None, "{bullet}"),
+            _ => assert_eq!(font, Some("Segoe UI Symbol"), "{bullet}"),
+        }
+        let back = warkah_docx::read(&warkah_docx::write(&s.doc).unwrap()).unwrap();
+        let b = level(&back);
+        assert_eq!((b.text, b.chr.font), (l.text, l.chr.font), "{bullet} through a .docx");
+        s.run("para.bullets", &json!({"kind": bullet.to_string()})).unwrap();
+        let numbering = s.doc.para_at(&warkah_doc::Pos::body(0, 0)).unwrap().props.numbering;
+        assert!(numbering.is_none_or(|n| n.num == 0), "{bullet} picked again takes the list off");
+    }
+    assert_eq!(seen.len(), 21);
+}

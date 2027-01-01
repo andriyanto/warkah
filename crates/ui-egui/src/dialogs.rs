@@ -350,6 +350,10 @@ pub enum Dialog {
         page: String,
         setup: bool,
     },
+    /// Home › Bullets › Define New Bullet: the character typed.
+    DefineBullet {
+        text: String,
+    },
     /// Picture Format › Compress Pictures: the page shown and the options chosen. `can_select`:
     /// a picture was selected when it opened, so "Selected picture only" can be chosen.
     CompressPictures {
@@ -585,6 +589,7 @@ impl Dialog {
             Dialog::StopWork { .. } => "stopWork",
             Dialog::Minutes { .. } => "minutes",
             Dialog::CompressPictures { .. } => "compressPictures",
+            Dialog::DefineBullet { .. } => "defineBullet",
             Dialog::DiscardRecovery { .. } => "discardRecovery",
             Dialog::RecipientList { .. } => "recipientList",
             Dialog::SelectTable { .. } => "selectTable",
@@ -849,6 +854,7 @@ impl Dialog {
             "pasteSpecial" => Dialog::paste_special(app, &json!({})),
             "coverPage" => Dialog::cover_page(app),
             "renameDocument" => Dialog::RenameDocument { name: app.title_stem(), message: String::new(), focus: true },
+            "defineBullet" => Dialog::DefineBullet { text: String::new() },
             "compressPictures" => {
                 let o = warkah_engine::cmd::objects::CompressOptions::default();
                 let can_select = matches!(warkah_engine::cmd::objects::selected(&app.session), Some((_, warkah_doc::InlineObject::Image { .. })));
