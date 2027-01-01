@@ -507,3 +507,53 @@ fn libreoffice_font_fallback_lists_are_not_reported_as_missing_when_installed() 
         "drawn: {drawn}"
     );
 }
+
+/// Text a file coloured behind with a character shading (a `.doc` from Word does) can have the
+/// colour taken off with No Color, from the highlighter and from Shading, over one paragraph or
+/// several. It could be recoloured but not removed: the highlighter left the shading, which
+/// showed again, and Shading over several paragraphs only cleared the paragraphs' own.
+#[test]
+fn no_color_takes_off_a_shading_a_file_gave_the_text() {
+    use warkah_doc::props::{Highlight, Rgb};
+    let shaded = || {
+        let mut s = Session::new(warkah_doc::Document::from_text("Nomor: 04.46\nTanggal: 18"));
+        for (block, from, to, colour) in [(0, 7, 12, "00FFFF"), (1, 9, 11, "00FF00")] {
+            s.run("select.range", &json!({"anchor": {"block": block, "off": from}, "focus": {"block": block, "off": to}})).unwrap();
+            s.run("format.shading", &json!({"color": colour})).unwrap();
+        }
+        s
+    };
+    let shadings = |s: &Session| -> Vec<Option<Rgb>> {
+        (0..2).flat_map(|b| s.doc.para_at(&warkah_doc::Pos::body(b, 0)).unwrap().runs.iter().map(|r| r.props.shading).collect::<Vec<_>>()).collect()
+    };
+    let one = json!({"anchor": {"block": 0, "off": 7}, "focus": {"block": 0, "off": 12}});
+    let both = json!({"anchor": {"block": 0, "off": 0}, "focus": {"block": 1, "off": 11}});
+    assert!(shadings(&shaded()).iter().any(Option::is_some));
+
+    // The highlighter's No Color, also after another colour was put over the shading.
+    let mut s = shaded();
+    s.run("select.range", &one).unwrap();
+    s.run("format.highlight", &json!({"color": "yellow"})).unwrap();
+    s.run("format.highlight", &json!({"color": "none"})).unwrap();
+    let p = s.doc.para_at(&warkah_doc::Pos::body(0, 0)).unwrap();
+    assert!(p.runs.iter().all(|r| r.props.shading.is_none() && r.props.highlight.is_none_or(|h| h == Highlight::None)));
+    assert!(shadings(&s).iter().any(Option::is_some), "the other paragraph's text keeps its colour");
+    // A colour from the highlighter leaves a shading alone: only No Color takes it off.
+    let mut s = shaded();
+    s.run("select.range", &one).unwrap();
+    s.run("format.highlight", &json!({"color": "yellow"})).unwrap();
+    assert!(shadings(&s).iter().filter(|c| c.is_some()).count() == 2);
+
+    // Shading › No Color over both paragraphs, and the highlighter's over both.
+    for command in ["para.shading", "format.highlight"] {
+        let mut s = shaded();
+        s.run("select.range", &both).unwrap();
+        s.run(command, &if command == "para.shading" { json!({}) } else { json!({"color": "none"}) }).unwrap();
+        assert!(shadings(&s).iter().all(Option::is_none), "{command}");
+    }
+    // Shading the paragraphs themselves (Borders and Shading › Apply to: Paragraph) leaves the text's.
+    let mut s = shaded();
+    s.run("select.range", &both).unwrap();
+    s.run("para.shading", &json!({"paragraph": true})).unwrap();
+    assert!(shadings(&s).iter().any(Option::is_some));
+}

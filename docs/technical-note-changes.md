@@ -3938,3 +3938,30 @@ off) and `the_bullets_menu_is_the_bullet_library` (the tiles, the one in force, 
 Define New Bullet… and None). Looked at: the open menu in the Light theme, and a page of the
 twenty-one bullets as Warkah draws them. Not run: the file in Word, so "survives Word" rests
 on the fonts Word has, not on having opened it there; the desktop app; other themes.
+
+## 183. No Color takes off a shading a file gave the text (1 January 2027)
+
+The owner opened a `.doc` from Word in which some text has a colour behind it, and found the
+colour could be changed but not removed. The file colours that text with a character shading,
+not a highlight, and the two look alike on the page:
+
+- the highlighter's **No Color** took off the highlight only, so a highlight put over the
+  shading hid it and taking the highlight off showed it again;
+- Shading › **No Color** took the shading off text selected inside one paragraph (§ "shades
+  text"), but over several paragraphs it cleared the paragraphs' own shading and left the text's.
+
+Now the highlighter's No Color clears the selected text's shading as well
+(`format.highlight`), and Shading › No Color over several paragraphs clears their text's too
+(`para.shading`; not when it is told to shade the paragraphs themselves). A colour from the
+highlighter still leaves a shading alone. This is not Word's behaviour for the highlighter,
+which leaves a shading where it is; it is what someone asking for no colour behind the text
+means.
+
+Test: `no_color_takes_off_a_shading_a_file_gave_the_text`. Seen on the owner's file through
+`warkah-cli` before the fix (the three cases above) and not committed. Not run: the desktop
+app.
+
+The older test `shading_selected_text_shades_the_text_and_no_color_clears_it` (the original
+project's #4685) pinned Word's behaviour, that the highlighter's No Color leaves a shading; it
+now says a highlight colour leaves it and either No Color takes it off. Run for this change:
+the engine's whole suite and clippy on the engine.

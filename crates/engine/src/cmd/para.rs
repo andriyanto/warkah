@@ -197,6 +197,12 @@ pub fn specs() -> Vec<CommandSpec> {
             if p::bool(v, "paragraph") != Some(true) && shades_text(s) {
                 return super::format::apply(s, &|x| x.shading = c);
             }
+            // No Color over several paragraphs takes the shading off their text too: with only
+            // the paragraphs' own taken off, text a file had shaded kept its colour.
+            let (from, to) = s.sel.ordered();
+            if c.is_none() && from != to && p::bool(v, "paragraph") != Some(true) {
+                super::format::apply(s, &|x| x.shading = None)?;
+            }
             fmt(s, &|p| p.shading = c)
         })
         .params(
