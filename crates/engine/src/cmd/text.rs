@@ -9,6 +9,7 @@ use super::{delete_selection, delete_selection_effect, non_mac, sel_result, spli
 use crate::{CmdError, CmdResult, CommandSpec, Selection, Session, p};
 
 mod autoformat;
+mod click_type;
 mod delete;
 mod enter_tab;
 mod unicode;
@@ -25,6 +26,9 @@ pub fn specs() -> Vec<CommandSpec> {
     vec![
         CommandSpec::new("text.insert", "Type Text", "Editing", insert).params(r#"{"text": string, "raw"?: bool, "paragraphs"?: bool} (paragraphs: each line a paragraph, one undo step, at most 10000 lines)"#),
         CommandSpec::new("text.newParagraph", "New Paragraph", "Editing", new_paragraph).key("Enter"),
+        CommandSpec::new("text.clickAndType", "Click and Type", "Editing", click_type::click_and_type).params(
+            r#"{"page": n, "x": pt, "y": pt} (a double-click on an empty part of a page: empty paragraphs down to that line, aligned left with a tab stop under the click, centred or right by where across the page it is; answers {"typed": false} where there is text)"#,
+        ),
         CommandSpec::new("text.lineBreak", "Line Break", "Editing", |s, _| ins_char(s, '\n')).key("Shift+Enter"),
         CommandSpec::new("text.pageBreak", "Page Break", "Insert › Pages", |s, _| ins_char(s, PAGE_BREAK)).key("Mod+Enter"),
         CommandSpec::new("text.columnBreak", "Column Break", "Layout › Breaks", |s, _| ins_char(s, COLUMN_BREAK)).key("Mod+Shift+Enter"),

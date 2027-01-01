@@ -4069,3 +4069,68 @@ fn every_bullet_of_the_library_is_a_bullet_and_survives_a_docx() {
     }
     assert_eq!(seen.len(), 21);
 }
+
+/// Click and Type: a double-click on an empty part of a page types there. Empty paragraphs are
+/// added down to the line clicked, and the paragraph is aligned by where across the page the
+/// click was. On text, and inside a table, it does nothing, so the word is selected as before.
+#[test]
+fn a_double_click_on_an_empty_part_of_the_page_types_there() {
+    use warkah_doc::props::Align;
+    let fresh = || {
+        let mut s = Session::new(warkah_doc::Document::from_text("A title"));
+        let l = s.layout();
+        let (area, top) = (l.pages[0].body, l.caret(&Pos::body(0, 0)).unwrap());
+        (s, area, top)
+    };
+    let here = |s: &mut Session| {
+        let p = s.doc.para_at(&s.sel.focus).unwrap();
+        (s.sel.focus.path.0[0] as usize, s.doc.styles.resolve_para(&p.props).align, p.text.clone(), p.props.tabs.clone())
+    };
+    let click = |s: &mut Session, x: f32, y: f32| s.run("text.clickAndType", &json!({"page": 0, "x": x, "y": y})).unwrap()["typed"] == true;
+
+    // Far down and in the middle: lines are added, and the caret's line is the one clicked, centred.
+    let (mut s, area, top) = fresh();
+    let y = top.top + 300.0;
+    assert!(click(&mut s, area.x + area.w / 2.0, y));
+    let (block, align, text, _) = here(&mut s);
+    assert!(block > 5 && align == Align::Center && text.is_empty(), "{block} {align:?}");
+    let caret = s.layout().caret(&s.sel.focus).unwrap();
+    assert!(caret.page == 0 && caret.top <= y && y <= caret.top + caret.height * 2.0, "the caret is on the line clicked: {} for {y}", caret.top);
+    assert_eq!(s.doc.para_at(&Pos::body(0, 0)).unwrap().text, "A title", "the text above is as it was");
+    // One undo takes it all back.
+    s.run("edit.undo", &json!({})).unwrap();
+    assert_eq!(s.doc.body.len(), 1);
+
+    // At the right: aligned right. Left of the middle: a tab stop under the click, and a tab.
+    let (mut s, area, top) = fresh();
+    assert!(click(&mut s, area.x + area.w - 10.0, top.top + 100.0));
+    assert_eq!(here(&mut s).1, Align::Right);
+    let (mut s, area, top) = fresh();
+    assert!(click(&mut s, area.x + 120.0, top.top + 100.0));
+    let (_, align, text, tabs) = here(&mut s);
+    assert_eq!((align, text.as_str()), (Align::Left, "\t"));
+    assert!(tabs.iter().flatten().any(|t| (t.pos - 120.0).abs() < 0.5), "{tabs:?}");
+    let caret = s.layout().caret(&s.sel.focus).unwrap();
+    assert!((caret.x - (area.x + 120.0)).abs() < 1.0, "typing starts under the click: {}", caret.x);
+
+    // On an empty paragraph's own line: no line is added, it is aligned.
+    let (mut s, area, _) = fresh();
+    s.run("caret.docEnd", &json!({})).unwrap();
+    s.run("text.newParagraph", &json!({})).unwrap();
+    let line = s.layout().caret(&s.sel.focus).unwrap();
+    assert!(click(&mut s, area.x + area.w / 2.0, line.top + line.height / 2.0));
+    assert_eq!((s.doc.body.len(), here(&mut s).1), (2, Align::Center));
+
+    // On text, in a margin, on a page that is not there: nothing, and the document is untouched.
+    let (mut s, area, top) = fresh();
+    let before = s.doc.clone();
+    for (x, y) in [(area.x + 20.0, top.top + 4.0), (area.x + area.w / 2.0, area.y - 30.0), (1.0e30, 10.0)] {
+        assert!(!click(&mut s, x, y), "{x} {y}");
+    }
+    assert!(!(s.run("text.clickAndType", &json!({"page": 99, "x": 100.0, "y": 100.0})).unwrap()["typed"] == true));
+    assert!(s.doc.same_content(&before));
+    // Past the foot of the text area the lines stop on this page.
+    let (mut s, area, _) = fresh();
+    assert!(click(&mut s, area.x + area.w / 2.0, area.y + area.h - 1.0));
+    assert_eq!(s.layout().caret(&s.sel.focus).unwrap().page, 0);
+}
