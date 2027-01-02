@@ -4079,3 +4079,20 @@ platform is the owner's decision after the trial.
 
 The first run (3 January 2027) stopped before the compiler: PowerShell read the comma in
 `-Zbuild-std=std,panic_abort` as a list. The argument is quoted now.
+
+## 189. Table guides stop under a picture in front of the text (3 January 2027)
+
+The owner's finding: a picture set In Front of Text, over a table, showed the table's lines
+through it on screen; the printed page did not. The lines were the table guides (View
+Gridlines, and the guides of a header or footer being edited), which are not part of the
+document: the canvas draws them over the page's picture, so over everything on the page.
+
+The guides are now drawn as line segments (`gridline_segments`): each cell's edges, less the
+stretches under a picture, or a filled shape, that the page draws after the cell, which is
+what "in front" is. A picture behind the text is drawn before the cells and hides nothing, as
+on paper. A turned picture hides nothing either (its frame is not what it covers), and charts
+and unfilled shapes do not hide, as they can be seen through. Printing and PDF are unchanged:
+the guides were never in them.
+
+Test: `table_gridlines_stop_under_a_picture_in_front_of_the_text` (a real table and picture,
+in front and behind). Not run: the desktop app.

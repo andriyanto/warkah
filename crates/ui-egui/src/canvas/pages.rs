@@ -163,6 +163,9 @@ pub(super) fn drawing_grid(body: warkah_geom::Rect, step: (f32, f32)) -> (Vec<f3
 
 /// Global View Gridlines outlines every table (#1628). While editing a header/footer, also
 /// outline that story's cells (#2197), without adding printable borders or changing the view flag.
+/// What is drawn is [`gridline_segments`], which follows the same rule; this is the cells alone,
+/// for the tests.
+#[cfg(test)]
 pub(super) fn gridline_cells(page: &Page, all: bool, editing: Option<StoryRef>) -> impl Iterator<Item = warkah_geom::Rect> + '_ {
     // Automatic header/footer guides need not scan a potentially large body placement list.
     let body = if all { page.items.as_slice() } else { &[] };
@@ -170,6 +173,59 @@ pub(super) fn gridline_cells(page: &Page, all: bool, editing: Option<StoryRef>) 
         Placed::Cell { rect, covered: false, story, .. } if all || Some(*story) == editing => Some(*rect),
         _ => None,
     })
+}
+
+/// The table guides to draw, as line segments in page points: each cell's four edges
+/// ([`gridline_cells`]), less the parts under a picture or a filled shape that is drawn after
+/// the cell, that is, in front of it. The guides are drawn over the page's picture, so without
+/// this a picture in front of the text showed the table's lines through it, which the printed
+/// page does not (the owner's finding, 3 January 2027). A turned picture hides nothing: its
+/// frame is not what it covers.
+pub(super) fn gridline_segments(page: &Page, all: bool, editing: Option<StoryRef>) -> Vec<[(f32, f32); 2]> {
+    let mut out = Vec::new();
+    let body = if all { page.items.as_slice() } else { &[] };
+    for list in [body, page.header.as_slice(), page.footer.as_slice()] {
+        // What covers, with its place in the drawing order.
+        let covers: Vec<(usize, warkah_geom::Rect)> = list
+            .iter()
+            .enumerate()
+            .filter_map(|(i, it)| match it {
+                Placed::Image { rect, spin, .. } if spin.deg == 0.0 => Some((i, *rect)),
+                Placed::Shape { rect, spin, fill: Some(_), .. } if spin.deg == 0.0 => Some((i, *rect)),
+                _ => None,
+            })
+            .collect();
+        for (i, it) in list.iter().enumerate() {
+            let Placed::Cell { rect, covered: false, story, .. } = it else { continue };
+            if !(all || Some(*story) == editing) {
+                continue;
+            }
+            let above: Vec<warkah_geom::Rect> = covers.iter().filter(|(at, _)| *at > i).map(|(_, r)| *r).collect();
+            let (x0, y0, x1, y1) = (rect.x, rect.y, rect.x + rect.w, rect.y + rect.h);
+            for (horizontal, at, from, to) in [(true, y0, x0, x1), (true, y1, x0, x1), (false, x0, y0, y1), (false, x1, y0, y1)] {
+                // The stretches of this edge that a cover lies over.
+                let mut hidden: Vec<(f32, f32)> = above
+                    .iter()
+                    .filter_map(|c| {
+                        let (lo, hi, a, b) = if horizontal { (c.y, c.y + c.h, c.x, c.x + c.w) } else { (c.x, c.x + c.w, c.y, c.y + c.h) };
+                        (at >= lo && at <= hi && b > from && a < to).then_some((a.max(from), b.min(to)))
+                    })
+                    .collect();
+                hidden.sort_by(|a, b| a.0.total_cmp(&b.0));
+                let mut start = from;
+                for (a, b) in hidden {
+                    if a > start {
+                        out.push(if horizontal { [(start, at), (a, at)] } else { [(at, start), (at, a)] });
+                    }
+                    start = start.max(b);
+                }
+                if start < to {
+                    out.push(if horizontal { [(start, at), (to, at)] } else { [(at, start), (at, to)] });
+                }
+            }
+        }
+    }
+    out
 }
 
 /// The drawing grid's spacing in points at a screen scale: the document's spacing (`w:drawingGrid*Spacing`;
