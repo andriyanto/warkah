@@ -65,21 +65,45 @@ pub(super) fn esc_cancelled(ui: &Ui, r: &egui::Response, id: egui::Id) -> bool {
     ui.data(|d| d.get_temp::<u64>(esc_key)).is_some_and(|at| now.saturating_sub(at) <= 2)
 }
 
+/// A field's name in a ribbon group, small; `width` wide when given, the text at its start, so
+/// the boxes of the rows below one another start at one place.
+pub(super) fn field_label(ui: &mut Ui, text: &str, width: Option<f32>) -> egui::Response {
+    let text = egui::RichText::new(text).small();
+    let Some(width) = width else { return ui.label(text) };
+    let height = ui.spacing().interact_size.y;
+    ui.allocate_ui_with_layout(vec2(width, height), crate::rtl::row_layout(ui, egui::Align::Center), |ui| {
+        ui.set_min_width(width);
+        ui.label(text)
+    })
+    .inner
+}
+
+/// A ribbon field's box, `width` wide when given.
+pub(super) fn boxed(ui: &mut Ui, field: impl egui::Widget, width: Option<f32>) -> egui::Response {
+    match width {
+        Some(w) => ui.add_sized(vec2(w, ui.spacing().interact_size.y), field),
+        None => ui.add(field),
+    }
+}
+
 /// A W or H field of Picture or Shape Format › Size, `pt` shown in the interface unit: a size
 /// typed in any unit (`300 px` too, #1901) applies once typed (Enter, Tab or a click elsewhere;
 /// Esc cancels), never per keystroke; a drag applies as it goes, one undo step. Returns the new
 /// size in points to apply.
-pub(super) fn size_field(ui: &mut Ui, app: &mut WordApp, label: &str, pt: f32, id: egui::Id, hint: &str) -> Option<f32> {
+///
+/// `cols`, when given, is the width of the label and of the box, so that the rows of a group
+/// line up in columns.
+pub(super) fn size_field(ui: &mut Ui, app: &mut WordApp, label: &str, pt: f32, id: egui::Id, hint: &str, cols: Option<(f32, f32)>) -> Option<f32> {
     let unit = crate::options::unit();
     let k = unit.pt_per_unit();
     let (lo, hi) = (1.0 / k, 4000.0 / k);
-    let name = ui.label(egui::RichText::new(tl!(label)).small());
+    let name = field_label(ui, tl!(label), cols.map(|c| c.0));
     let was = pt / k;
     let mut v = was;
     // `picture.size`'s own range. Not `clamp_existing_to_range`: egui would clamp a size outside
     // it (a 1 px picture, a thin line) and report it as a change, resizing the object unasked.
     let field = egui::DragValue::new(&mut v).speed(1.0 / k).range(lo..=hi).clamp_existing_to_range(false).measure(unit).max_decimals(2);
-    let r = ui.add(field.update_while_editing(false)).labelled_by(name.id).on_hover_text(hint);
+    let r = boxed(ui, field.update_while_editing(false), cols.map(|c| c.1)).labelled_by(name.id).on_hover_text(hint);
     // Only a new value (Enter, Tab, a click elsewhere, a drag) resizes, and Esc cancels.
     let cancelled = esc_cancelled(ui, &r, id);
     // Left without typing, the field reads back the text it showed, the size rounded to two

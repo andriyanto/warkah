@@ -708,9 +708,9 @@ fn size_dialog_typed_height_applies_on_ok_in_proportion() {
     );
     h.run_steps(4);
     // The Size section's Height (the Scale section has one too, after it).
-    h.get_all_by_role_and_label(Role::SpinButton, "Height:").next().expect("the height field").click();
+    h.get_all_by_role_and_label(Role::SpinButton, "Height").next().expect("the height field").click();
     h.run_steps(2);
-    h.get_all_by_role_and_label(Role::SpinButton, "Height:").next().expect("editing").type_text("60 px");
+    h.get_all_by_role_and_label(Role::SpinButton, "Height").next().expect("editing").type_text("60 px");
     h.key_press(egui::Key::Enter);
     h.run_steps(2);
     assert!(h.state().dialog.is_some());
@@ -768,9 +768,9 @@ fn size_dialog_typed_height_then_ok_without_enter_applies_it() {
     a.run("picture.size", json!({})).unwrap();
     let mut h = harness(a);
     h.run_steps(4);
-    h.get_all_by_role_and_label(Role::SpinButton, "Height:").next().expect("the height field").click();
+    h.get_all_by_role_and_label(Role::SpinButton, "Height").next().expect("the height field").click();
     h.run_steps(2);
-    h.get_all_by_role_and_label(Role::SpinButton, "Height:").next().expect("editing").type_text("60 px");
+    h.get_all_by_role_and_label(Role::SpinButton, "Height").next().expect("editing").type_text("60 px");
     h.run_steps(2);
     let ok = h.get_by_role_and_label(Role::Button, "OK").rect().center();
     h.event(egui::Event::PointerMoved(ok));
@@ -786,11 +786,107 @@ fn size_dialog_typed_height_then_ok_without_enter_applies_it() {
     a.run("picture.size", json!({})).unwrap();
     let mut h = harness(a);
     h.run_steps(4);
-    h.get_all_by_role_and_label(Role::SpinButton, "Height:").next().expect("the height field").click();
+    h.get_all_by_role_and_label(Role::SpinButton, "Height").next().expect("the height field").click();
     h.run_steps(2);
-    h.get_all_by_role_and_label(Role::SpinButton, "Height:").next().expect("editing").type_text("60 px");
+    h.get_all_by_role_and_label(Role::SpinButton, "Height").next().expect("editing").type_text("60 px");
     h.key_press(egui::Key::Escape);
     h.run_steps(2);
     assert!(h.state().dialog.is_none(), "Esc cancels the dialog");
     assert_eq!(selected_size(h.state()), (30.0, 15.0), "nothing applied");
+}
+
+/// The owner's revision of 2 January 2027: the Size dialog has the Font dialog's form, a side
+/// menu with Size, Crop and Alt Text (a shape: Size alone). Nothing changes until OK, and OK is
+/// one undo step for all of it: the crop, the angle, the size and the alternative text.
+/// Pictures of the pages are kept with `WARKAH_MENU_SHOTS`.
+#[test]
+fn size_dialog_has_a_side_menu_and_ok_is_one_undo_step() {
+    use egui::accesskit::Role;
+    use egui_kittest::kittest::Queryable;
+    let mut a = picture_app(400, 200);
+    a.run("picture.size", json!({})).unwrap();
+    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1440.0, 900.0)).build_ui_state(
+        |ui, app: &mut WordApp| {
+            let ctx = ui.ctx().clone();
+            app.logic(&ctx);
+            app.ui(ui);
+        },
+        a,
+    );
+    h.run_steps(4);
+    let shot = |h: &mut egui_kittest::Harness<'_, WordApp>, name: &str| {
+        if let Ok(dir) = std::env::var("WARKAH_MENU_SHOTS") {
+            h.render().unwrap().save(std::path::Path::new(&dir).join(name)).unwrap();
+        }
+    };
+    let state = |h: &egui_kittest::Harness<'_, WordApp>| {
+        let (_, o) = warkah_engine::cmd::objects::selected(&h.state().session).unwrap();
+        let warkah_doc::para::InlineObject::Image { crop, alt, w, h, float, .. } = o else { panic!("a picture") };
+        (crop, alt, (w, h), float.spin().deg)
+    };
+    let before = state(&h);
+    for page in ["Size", "Crop", "Alt Text"] {
+        assert!(h.query_by_role_and_label(Role::Tab, page).is_some(), "{page} in the side menu");
+    }
+    shot(&mut h, "size-dialog-size.png");
+    // The Size page: the boxes stand under one another.
+    let lefts: Vec<f32> = ["Height", "Width", "Rotation"]
+        .iter()
+        .map(|name| h.get_all_by_role_and_label(Role::SpinButton, name).next().unwrap_or_else(|| panic!("{name}")).rect().left())
+        .collect();
+    assert!(lefts.iter().all(|x| (x - lefts[0]).abs() < 0.5), "{lefts:?}");
+    // The side menu and the bottom bar reach the window's edges, as in the Font dialog.
+    let (ok, cancel) = (h.get_by_role_and_label(Role::Button, "OK").rect(), h.get_by_role_and_label(Role::Button, "Cancel").rect());
+    let tab = h.get_by_role_and_label(Role::Tab, "Size").rect();
+    assert!(ok.right() < cancel.left() || cfg!(target_os = "macos"));
+    assert!(((ok.right().max(cancel.right()) + 16.0) - (tab.left() - 8.0) - 680.0).abs() < 1.0, "the dialog is 680 wide: {tab:?} {cancel:?}");
+
+    h.get_by_role_and_label(Role::Tab, "Crop").click();
+    h.run_steps(3);
+    shot(&mut h, "size-dialog-crop.png");
+    for side in ["Left", "Top", "Right", "Bottom"] {
+        assert!(h.query_by_role_and_label(Role::SpinButton, side).is_some(), "{side}");
+    }
+    h.get_by_role_and_label(Role::Tab, "Alt Text").click();
+    h.run_steps(3);
+    shot(&mut h, "size-dialog-alt.png");
+    assert!(h.query_by_role_and_label(Role::TextInput, "Alt text").is_some());
+
+    // Set on the form, as the boxes do.
+    let Some(Dialog::Layout(d)) = h.state_mut().dialog.as_mut() else { panic!("the dialog") };
+    let LayoutDialog::Size(f) = d.as_mut() else { panic!("size") };
+    assert_eq!(f.page, "alt", "the side menu turned the page");
+    f.set_crop(0, 25.0);
+    f.set_crop(2, 90.0);
+    assert_eq!(f.crop, [0.25, 0.0, 0.7, 0.0], "the two sides keep 5% between them");
+    f.set_crop(2, 25.0);
+    f.rotation = 90.0;
+    f.alt = "A grey box".into();
+    f.set_height(75.0);
+    h.run_steps(2);
+    assert_eq!(state(&h), before, "nothing applies before OK");
+    let steps = h.state().session.undo_labels().len();
+    h.get_by_role_and_label(Role::Button, "OK").click();
+    h.run_steps(3);
+    assert!(h.state().dialog.is_none());
+    assert_eq!(state(&h), ([0.25, 0.0, 0.25, 0.0], "A grey box".to_string(), (150.0, 75.0), 90.0));
+    assert_eq!(h.state().session.undo_labels().len(), steps + 1, "one undo step");
+    h.state_mut().run("edit.undo", json!({})).unwrap();
+    assert_eq!(state(&h), before);
+
+    // A shape has the Size page alone.
+    let mut a = app();
+    a.run("insert.shape", json!({"kind": "rectangle"})).unwrap();
+    a.run("ui.dialog", json!({"name": "pictureSize"})).unwrap();
+    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1440.0, 900.0)).build_ui_state(
+        |ui, app: &mut WordApp| {
+            let ctx = ui.ctx().clone();
+            app.logic(&ctx);
+            app.ui(ui);
+        },
+        a,
+    );
+    h.run_steps(4);
+    assert!(h.query_by_role_and_label(Role::Tab, "Size").is_some());
+    assert!(h.query_by_role_and_label(Role::Tab, "Crop").is_none() && h.query_by_role_and_label(Role::Tab, "Alt Text").is_none());
 }

@@ -4012,3 +4012,33 @@ is the owner's to take and is not removed by this change.
 
 Test: `the_store_copy_has_the_support_page_too` (it was
 `the_store_copy_does_not_ask_for_support`). Not run: an MSIX package; the Store's certification.
+
+## 186. Picture Format › Size in columns, and the Size dialog with a side menu (2 January 2027)
+
+The owner's two revisions after trying the build of 1 January.
+
+**The ribbon group.** Picture Format › Size had three rows of different makes: W, H and
+Rotation; Crop with four percentages and Reset; and Alt. Nothing stood under anything. It is
+now three rows in two columns of name and box: Width and Height, Crop and Rotation, and the
+alternative text across both. The names are whole words in a column of one width
+(`field_label`), the boxes one width (`boxed`), so the boxes stand under one another. The four
+crop percentages and their Reset left the ribbon for the dialog's Crop page; the Crop button
+and the handles on the page are as before. Shape Format › Size has the same names and columns.
+
+**The dialog.** The Size dialog (the group's launcher, `picture.size` without a size) has the
+Font dialog's form: the side menu, a page, and the bottom bar with OK and Cancel
+(`dialogs_layout/size.rs`). Its pages are Size (height, width, rotation, scale, Lock aspect
+ratio, Relative to original picture size, and the original size with Reset in a card), Crop
+(the four percentages and Reset Crop) and Alt Text (a box of several lines). A shape has the
+Size page alone. Nothing changes until OK, and OK is one undo step for the crop, the angle,
+the size and the text (`SizeForm::apply`, each only if changed here; the size always, as
+before). Enter ends the typing in a box and is not OK, as in this dialog before. A crop set
+here changes what Reset and the scale count from, as the engine's own rule does.
+
+`warkah-support.rev` moves to the commit with the six Indonesian rows for the pages' lines
+(warkah-support #11), in the Flatpak manifest too.
+
+Tests: `size_dialog_has_a_side_menu_and_ok_is_one_undo_step` and
+`picture_size_group_is_laid_out_in_columns`; the older Size dialog and ribbon tests look for
+the new names. Looked at: the three pages and the ribbon group, Light theme, English. Not run:
+the desktop app; the pages in Indonesian or another theme.

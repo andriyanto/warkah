@@ -248,7 +248,8 @@ pub fn show(app: &mut WordApp, ctx: &egui::Context) {
     let window = if matches!(
         d,
         Dialog::Font { .. } | Dialog::ModifyStyle { .. } | Dialog::ThemeEditor { .. } | Dialog::Minutes { .. } | Dialog::CompressPictures { .. }
-    ) {
+    ) || matches!(&d, Dialog::Layout(l) if matches!(**l, crate::dialogs_layout::LayoutDialog::Size(_)))
+    {
         window.frame(egui::Frame::window(&ctx.global_style()).inner_margin(0.0))
     } else {
         window

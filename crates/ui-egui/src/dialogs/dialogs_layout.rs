@@ -24,17 +24,19 @@ use crate::theme::semibold;
 
 mod page;
 mod print;
+mod size;
 mod table;
 mod text;
 
+use page::page_numbers_ui;
 pub use page::{PageNumbersForm, SizeForm};
-use page::{page_numbers_ui, size_ui};
 #[cfg(test)]
 pub(crate) use print::envelope_label;
 #[cfg(test)]
 use print::product_label;
 pub use print::{EnvelopeForm, LabelsForm};
 use print::{envelopes_ui, labels_ui};
+use size::size_ui;
 pub use table::{FORMULA_FUNCTIONS, FormulaForm, SortForm, SplitCellsForm, TableToTextForm, TextToTableForm};
 use table::{formula_ui, sort_ui, split_cells_ui, table_to_text_ui, text_to_table_ui};
 #[cfg(test)]
