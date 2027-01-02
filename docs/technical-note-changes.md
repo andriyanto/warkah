@@ -4053,3 +4053,26 @@ the ribbon's boxes and the ruler follow, and it changes nothing in the document.
 
 Test: in `size_dialog_has_a_side_menu_and_ok_is_one_undo_step`. Looked at: the dialog in
 centimetres. Not run: the desktop app.
+
+## 188. A trial build for Windows 7 (2 January 2027)
+
+The owner tried Warkah on computers for hire in Padang: most run Windows 7 (Ultimate, 64-bit),
+and Warkah does not start there. The cause is not Warkah's code: since Rust 1.78 the Windows
+target a release is built for needs Windows 10. The installer has no such condition, so it
+installs and then the program fails to start.
+
+`windows7-trial.yml` (by hand only) builds `warkah` and `warkah-cli` for Rust's Windows 7
+target, `x86_64-win7-windows-msvc`. The target is tier 3, with no prebuilt standard library,
+so the job uses the nightly compiler and `-Zbuild-std=std,panic_abort`. It runs the CLI on the
+runner (version, a sample to `.docx`, that to PDF), lists the system libraries each program
+names (what Windows 7 would refuse to start over), and uploads a ZIP with the programs, the
+notices, the cover pages and `docs/windows-7-trial.md`, which says what to try and what to
+send back.
+
+Nothing in the programs changed. The graphics need no change to try: `apps/warkah/src/graphics.rs`
+already falls back to OpenGL where there is no Direct3D 12 adapter, which is every Windows 7.
+Whether an old driver's OpenGL is enough is one of the things the trial is for.
+
+Not run: the workflow itself has not run yet when this is written, and nothing has run on
+Windows 7. Not done: 32-bit, an installer, a release. Whether Windows 7 becomes a supported
+platform is the owner's decision after the trial.

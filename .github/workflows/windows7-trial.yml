@@ -1,0 +1,136 @@
+# Windows 7: a trial build, to find out whether Warkah can run there at all. The computers for
+# hire in Padang mostly run Windows 7 (the owner, 2 January 2027), and a release build does not
+# start on it: since Rust 1.78 the usual Windows target needs Windows 10.
+#
+# This builds the 64-bit programs for Rust's Windows 7 target, `x86_64-win7-windows-msvc`. That
+# target is tier 3: Rust ships no standard library for it, so the nightly compiler builds one
+# here (`-Zbuild-std`), and nothing promises it keeps working. The result is a ZIP to unpack and
+# run, not an installer, and it is not a release: nobody has run it on Windows 7 before the
+# owner does. docs/windows-7-trial.md says what to try and what to send back.
+name: Windows 7 trial
+
+# Only on request, as every Windows build here: Actions ▸ Windows 7 trial ▸ Run workflow.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: windows7-trial-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  TARGET: x86_64-win7-windows-msvc
+
+jobs:
+  build:
+    name: build (x86_64, Windows 7 target)
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read the pinned warkah-support commit
+        id: support
+        shell: bash
+        run: |
+          rev=$(tr -d '[:space:]' < warkah-support.rev)
+          # A malformed file must not reach the checkout below as a ref.
+          if ! [[ "$rev" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error file=warkah-support.rev::expected one 40-character commit SHA"
+            exit 1
+          fi
+          echo "rev=$rev" >> "$GITHUB_OUTPUT"
+
+      # The fonts, the proofing data, the translations and the cover pages, as in a release.
+      - name: Check out warkah-support
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: andriyanto/warkah-support
+          ref: ${{ steps.support.outputs.rev }}
+          path: warkah-support
+          persist-credentials: false
+
+      - name: Point the build at warkah-support
+        shell: bash
+        run: |
+          {
+            echo "CRAFT_I18N_DIR=$GITHUB_WORKSPACE/warkah-support"
+            echo "CRAFT_I18N_REQUIRED=1"
+            echo "CRAFT_FONTS_DIR=$GITHUB_WORKSPACE/warkah-support"
+            echo "CRAFT_FONTS_REQUIRED=1"
+          } >> "$GITHUB_ENV"
+
+      # Nightly, with the standard library's source: the target has no prebuilt one.
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: nightly
+          components: rust-src
+
+      - name: Build for the Windows 7 target
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          rustc --version --verbose
+          # Static C runtime, as a release: nothing to install beside the programs.
+          $env:CARGO_TARGET_X86_64_WIN7_WINDOWS_MSVC_RUSTFLAGS = '-C target-feature=+crt-static'
+          $env:WARKAH_REQUIRE_WINRES = '1'
+          $env:WARKAH_BUILD_SHA = (git rev-parse HEAD)
+          $env:WARKAH_BUILD_DATE = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd')
+          cargo build --release --locked -Zbuild-std=std,panic_abort -p warkah -p warkah-cli --target $env:TARGET
+          if ($LASTEXITCODE -ne 0) { throw "cargo build exited $LASTEXITCODE" }
+
+      # The build runs on this (newer) Windows too: a program that does not start here will not
+      # start there either.
+      - name: Run the CLI here
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $bin = "target/$env:TARGET/release"
+          & "$bin/warkah-cli.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw "warkah-cli --version exited $LASTEXITCODE" }
+          & "$bin/warkah-cli.exe" run --template sample --save "$env:RUNNER_TEMP/sample.docx"
+          if ($LASTEXITCODE -ne 0) { throw "warkah-cli run exited $LASTEXITCODE" }
+          & "$bin/warkah-cli.exe" convert "$env:RUNNER_TEMP/sample.docx" "$env:RUNNER_TEMP/sample.pdf"
+          if ($LASTEXITCODE -ne 0) { throw "warkah-cli convert exited $LASTEXITCODE" }
+
+      # What each program asks Windows for when it starts. Windows 7 refuses to start a program
+      # that names a system library it does not have; this list is what to read then. (The
+      # graphics libraries are not in it: they are looked for once the program runs.)
+      - name: List the system libraries the programs need
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          $dumpbin = Get-ChildItem "$vs\VC\Tools\MSVC" -Recurse -Filter dumpbin.exe | Where-Object FullName -like '*Hostx64\x64*' | Select-Object -First 1
+          foreach ($name in 'warkah.exe', 'warkah-cli.exe') {
+            Write-Output "== $name"
+            & $dumpbin.FullName /dependents "target/$env:TARGET/release/$name" | Select-String '\.dll' | ForEach-Object { $_.Line.Trim() }
+          }
+
+      - name: Make the ZIP
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages | Where-Object name -eq 'warkah' | Select-Object -First 1 -ExpandProperty version
+          $name = "warkah-$version-windows7-x64-trial"
+          $stage = Join-Path $env:RUNNER_TEMP $name
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          $bin = "target/$env:TARGET/release"
+          Copy-Item "$bin/warkah.exe", "$bin/warkah-cli.exe", 'NOTICE', 'ATTRIBUTION.md', 'docs/windows-7-trial.md' $stage
+          # Insert > Cover Page lists the templates in `Cover Pages` beside the program.
+          $covers = Join-Path $stage 'Cover Pages'
+          New-Item -ItemType Directory -Force -Path $covers | Out-Null
+          Get-ChildItem -Path (Join-Path $env:CRAFT_FONTS_DIR 'covers\*') -File -Include '*.docx', '*.dotx' -ErrorAction SilentlyContinue | Copy-Item -Destination $covers
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Compress-Archive -Path $stage -DestinationPath "dist/$name.zip"
+          Get-Item "dist/$name.zip" | Format-Table Name, Length
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: warkah-windows7-trial
+          path: dist/*.zip
+          if-no-files-found: error
