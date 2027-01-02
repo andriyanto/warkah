@@ -874,6 +874,24 @@ fn size_dialog_has_a_side_menu_and_ok_is_one_undo_step() {
     h.state_mut().run("edit.undo", json!({})).unwrap();
     assert_eq!(state(&h), before);
 
+    // The bottom bar's Units: the lengths are shown in the unit picked, which is File › Options' own.
+    h.state_mut().run("picture.size", json!({})).unwrap();
+    h.run_steps(3);
+    let height =
+        |h: &egui_kittest::Harness<'_, WordApp>| h.get_all_by_role_and_label(Role::SpinButton, "Height").next().unwrap().value().unwrap_or_default();
+    assert!(height(&h).ends_with('"'), "inches to begin with: {}", height(&h));
+    h.get_by_role_and_label(Role::ComboBox, "Units:").click();
+    h.run_steps(3);
+    h.get_by_label("Centimeters").click();
+    h.run_steps(3);
+    assert!(height(&h).ends_with(" cm"), "{}", height(&h));
+    assert_eq!(h.state().session.units(), warkah_geom::Unit::Centimeters);
+    assert_eq!(state(&h), before, "picking a unit changes nothing in the document");
+    if let Ok(dir) = std::env::var("WARKAH_MENU_SHOTS") {
+        h.render().unwrap().save(std::path::Path::new(&dir).join("size-dialog-units.png")).unwrap();
+    }
+    h.state_mut().run("file.options", json!({"units": "inches"})).unwrap();
+
     // A shape has the Size page alone.
     let mut a = app();
     a.run("insert.shape", json!({"kind": "rectangle"})).unwrap();

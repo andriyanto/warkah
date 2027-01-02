@@ -240,6 +240,9 @@ pub(super) fn size_ui(app: &mut WordApp, ui: &mut Ui, f: &mut SizeForm) -> bool 
             form_style(ui, &k);
             ui.spacing_mut().item_spacing.x = 12.0;
             ui.spacing_mut().interact_size.y = 30.0;
+            // The unit the lengths are shown and typed in (File › Options' own, so the ribbon
+            // and the ruler follow), as in the Modify Style dialog.
+            crate::dialogs::modify_style::unit_picker(app, ui);
             ui.add_space((ui.available_width() - 2.0 * 80.0 - 12.0).max(0.0));
             // Enter ends the typing in a box, and is a new line in the alternative text: here
             // it is not OK, as it was not in this dialog before.
