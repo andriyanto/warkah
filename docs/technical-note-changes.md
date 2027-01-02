@@ -4119,3 +4119,15 @@ there, and the installer needs no check of its own.
 `README.md` now says so where the downloads are listed: Windows 10 (64-bit) or later, and
 that Warkah does not run on Windows 7, 8 or 8.1 (the refused installer was seen on Windows 7
 alone).
+
+## 191. Version 3.1.0 (3 January 2027)
+
+The version is 3.1.0 (`cargo xtask version set 3.1.0`), as the owner set for the release he
+names "Kado Tahun Baru 2027 dari Warkah". It brings what sections 159 to 190 describe: icons
+on the rows of the ribbon's menus and the preview galleries (Watermark, Picture Format), the
+work on documents full of photographs (sections 175 to 179: pictures kept at the size shown,
+decoded off the interface's thread, WebP written as JPEG or PNG, originals kept, Compress
+Pictures), the bullet library, Click and Type, No Color over a shading, the Size group and
+dialog, and the Dukungan page in the Microsoft Store's copy. Nothing else changes in this
+step. The release itself is built and drafted in andriyanto/warkah-release, and the Store's
+packages are made from its portable zips (`packaging/msix/README.md`).
