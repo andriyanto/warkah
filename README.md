@@ -177,6 +177,11 @@ dan `SHA256SUMS.txt` memuat checksum setiap berkas.
 | macOS (Apple silicon dan Intel) | `warkah-<ver>-macos-universal.dmg`; baris perintah: `warkah-cli-<ver>-macos-universal.zip` |
 | Linux x86_64 dan aarch64 | `warkah-<ver>-linux-<arch>.AppImage`, `.deb`, `.rpm`, atau `.tar.gz` |
 
+**Windows minimum: Windows 10** (64-bit) atau yang lebih baru, termasuk Windows 11. Warkah
+tidak berjalan di Windows 7, 8, atau 8.1; di Windows 7 installer-nya ditolak sebagai "bukan
+aplikasi Win32 yang valid". Alasannya ada di
+[`docs/windows-7-trial.md`](docs/windows-7-trial.md).
+
 Installer Windows memasang Warkah ke folder `Produktivitas\Warkah`:
 
 | Jenis pemasangan | Folder |

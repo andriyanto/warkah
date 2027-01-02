@@ -4115,3 +4115,7 @@ The installer: § 188 said it installs on Windows 7 and the program then fails t
 was a guess and it was wrong. The owner tried it on a hired computer: Windows 7 refuses the
 installation itself, as "not a valid Win32 application". So nothing is left half-installed
 there, and the installer needs no check of its own.
+
+`README.md` now says so where the downloads are listed: Windows 10 (64-bit) or later, and
+that Warkah does not run on Windows 7, 8 or 8.1 (the refused installer was seen on Windows 7
+alone).
