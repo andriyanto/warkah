@@ -4117,4 +4117,5 @@ installation itself, as "not a valid Win32 application". So nothing is left half
 there, and the installer needs no check of its own.
 
 `README.md` now says so where the downloads are listed: Windows 10 (64-bit) or later, and
-that Windows 7, 8 and 8.1 refuse the installer.
+that Warkah does not run on Windows 7, 8 or 8.1 (the refused installer was seen on Windows 7
+alone).
