@@ -4077,6 +4077,9 @@ Not run: the workflow itself has not run yet when this is written, and nothing h
 Windows 7. Not done: 32-bit, an installer, a release. Whether Windows 7 becomes a supported
 platform is the owner's decision after the trial.
 
+The first run (3 January 2027) stopped before the compiler: PowerShell read the comma in
+`-Zbuild-std=std,panic_abort` as a list. The argument is quoted now.
+
 ## 189. Table guides stop under a picture in front of the text (3 January 2027)
 
 The owner's finding: a picture set In Front of Text, over a table, showed the table's lines
