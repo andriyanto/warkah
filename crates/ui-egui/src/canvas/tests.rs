@@ -3315,6 +3315,56 @@ fn texel_aligned_rect_snaps_the_origin_and_sizes_from_texture_pixels() {
     assert_eq!(visual.size(), vec2(80.5, 120.5));
 }
 
+/// The owner's finding of 3 January 2027: a picture in front of the text, over a table, showed
+/// the table's guides (View Gridlines) through it, which a printed page does not. The guides
+/// stop at a picture drawn in front of the cells; one behind the text hides nothing.
+#[test]
+fn table_gridlines_stop_under_a_picture_in_front_of_the_text() {
+    let mut s = warkah_engine::Session::new(warkah_doc::Document::new());
+    s.run("insert.table", &json!({"rows": 3, "cols": 3})).unwrap();
+    s.run("caret.docEnd", &json!({})).unwrap();
+    // 4x4 px grey PNG.
+    let png = {
+        let mut out = Vec::new();
+        let img = image::RgbaImage::from_pixel(4, 4, image::Rgba([120, 120, 120, 255]));
+        image::DynamicImage::ImageRgba8(img).write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Png).unwrap();
+        warkah_engine::cmd::insert::base64_encode(&out)
+    };
+    s.run("insert.picture", &json!({"data": png, "width": 200.0})).unwrap();
+    let cells = |s: &mut warkah_engine::Session| -> Vec<warkah_geom::Rect> { pages::gridline_cells(&s.layout().pages[0], true, None).collect() };
+    let picture = |s: &mut warkah_engine::Session| {
+        s.layout().pages[0].items.iter().find_map(|it| if let Placed::Image { rect, .. } = it { Some(*rect) } else { None }).expect("the picture")
+    };
+    // Inside the picture, away from its edge.
+    let under = |seg: &[(f32, f32); 2], r: warkah_geom::Rect| {
+        let mid = ((seg[0].0 + seg[1].0) / 2.0, (seg[0].1 + seg[1].1) / 2.0);
+        mid.0 > r.x + 0.5 && mid.0 < r.x + r.w - 0.5 && mid.1 > r.y + 0.5 && mid.1 < r.y + r.h - 0.5
+    };
+    let length = |segs: &[[(f32, f32); 2]]| segs.iter().map(|s| (s[1].0 - s[0].0).abs() + (s[1].1 - s[0].1).abs()).sum::<f32>();
+    let whole: f32 = cells(&mut s).iter().map(|c| 2.0 * (c.w + c.h)).sum();
+
+    for (wrap, hides) in [("inFrontOfText", true), ("behindText", false)] {
+        s.run("arrange.wrap", &json!({"wrap": wrap})).unwrap();
+        // Over the table, which starts the text area: a little in from the margins.
+        s.run("arrange.position", &json!({"x": 20.0, "y": 5.0})).unwrap();
+        s.run("arrange.wrap", &json!({"wrap": wrap})).unwrap();
+        let (pic, table) = (picture(&mut s), cells(&mut s));
+        assert!(
+            table.iter().any(|c| pic.y < c.y + c.h && pic.y + pic.h > c.y && pic.x < c.x + c.w && pic.x + pic.w > c.x),
+            "{wrap}: the picture is over the table: {pic:?}"
+        );
+        let segs = gridline_segments(&s.layout().pages[0], true, None);
+        let drawn_under = segs.iter().filter(|seg| under(seg, pic)).count();
+        if hides {
+            assert_eq!(drawn_under, 0, "no guide is drawn through the picture");
+            assert!(length(&segs) < whole - 100.0, "the guides are shorter by what the picture covers: {} of {whole}", length(&segs));
+        } else {
+            assert!(drawn_under > 0, "a picture behind the text hides nothing");
+            assert!((length(&segs) - whole).abs() < 0.5);
+        }
+    }
+}
+
 /// 0.5 cm in points.
 const HALF_CM: f32 = 72.0 * 0.5 / 2.54;
 
@@ -3335,11 +3385,13 @@ fn table_gridlines_include_header_and_footer_tables() {
         footer: vec![cell(200.0, false, StoryRef::Part(2))],
         ..Default::default()
     };
-    let ys: Vec<f32> = gridline_cells(&page, true, None).map(|r| r.y).collect();
+    let ys: Vec<f32> = pages::gridline_cells(&page, true, None).map(|r| r.y).collect();
     assert_eq!(ys, [100.0, 10.0, 200.0]);
-    let ys: Vec<f32> = gridline_cells(&page, true, Some(StoryRef::Part(2))).map(|r| r.y).collect();
+    // The segments drawn are these cells' edges, four each.
+    assert_eq!(gridline_segments(&page, true, None).len(), 12);
+    let ys: Vec<f32> = pages::gridline_cells(&page, true, Some(StoryRef::Part(2))).map(|r| r.y).collect();
     assert_eq!(ys, [100.0, 10.0, 200.0], "explicit View Gridlines still shows the other stories");
-    let ys = |editing| gridline_cells(&page, false, editing).map(|r| r.y).collect::<Vec<_>>();
+    let ys = |editing| pages::gridline_cells(&page, false, editing).map(|r| r.y).collect::<Vec<_>>();
     assert_eq!(ys(Some(StoryRef::Part(1))), [10.0]);
     assert_eq!(ys(Some(StoryRef::Part(2))), [200.0]);
     assert!(ys(None).is_empty(), "closing header/footer editing removes the automatic guides");
