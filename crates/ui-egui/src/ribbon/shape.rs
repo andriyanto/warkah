@@ -160,18 +160,23 @@ pub(super) fn shape_format(app: &mut WordApp, ui: &mut Ui) {
     });
     group(ui, "Size", None, app, |ui, app| {
         let (w0, h0) = warkah_engine::cmd::objects::selected(&app.session).and_then(|(_, o)| o.frame().map(|(w, h, _)| (w, h))).unwrap_or((0.0, 0.0));
-        // As Picture Format › Size, each side on its own.
+        // As Picture Format › Size, each side on its own; the names in a column, so Rotation's
+        // box stands under Width's.
+        const COLS: (f32, f32) = (56.0, 76.0);
         stack(ui, |ui| {
             crate::widgets::row(ui, |ui| {
-                for (label, key, v0) in [("W:", "width", w0), ("H:", "height", h0)] {
+                for (label, key, v0) in [("Width:", "width", w0), ("Height:", "height", h0)] {
                     let hint = tl!("Type a size in any unit, such as 3 cm or 300 px.");
-                    if let Some(v) = size_field(ui, app, label, v0, egui::Id::unique(("shape_size_field", key)), hint) {
+                    if let Some(v) = size_field(ui, app, label, v0, egui::Id::unique(("shape_size_field", key)), hint, Some(COLS)) {
                         let _ = app.run("picture.size", json!({key: v, "lockAspect": false}));
+                    }
+                    if key == "width" {
+                        ui.add_space(12.0);
                     }
                 }
             });
-            ui.add_space(2.0);
-            crate::widgets::row(ui, |ui| rotation_field(ui, app));
+            ui.add_space(3.0);
+            crate::widgets::row(ui, |ui| rotation_field(ui, app, Some(COLS)));
         });
     });
 }

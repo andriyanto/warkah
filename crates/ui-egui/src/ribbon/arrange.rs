@@ -77,11 +77,12 @@ pub(super) fn rotate_menu(ui: &mut Ui, app: &mut WordApp, label: Option<&str>) {
 }
 
 /// Size › Rotation: the selected object's exact angle (a drag of the field is one undo step).
-pub(super) fn rotation_field(ui: &mut Ui, app: &mut WordApp) {
+pub(super) fn rotation_field(ui: &mut Ui, app: &mut WordApp, cols: Option<(f32, f32)>) {
     let deg0 = warkah_engine::cmd::objects::selected(&app.session).and_then(|(_, o)| o.frame().map(|(_, _, f)| f.spin().deg)).unwrap_or(0.0);
-    ui.label(egui::RichText::new(tl!("Rotation:")).small());
+    let name = super::common::field_label(ui, tl!("Rotation:"), cols.map(|c| c.0));
     let mut deg = deg0;
-    let r = ui.add(egui::DragValue::new(&mut deg).speed(1.0).range(-360.0..=360.0).max_decimals(1).suffix("°"));
+    let field = egui::DragValue::new(&mut deg).speed(1.0).range(-360.0..=360.0).max_decimals(1).suffix("°");
+    let r = super::common::boxed(ui, field, cols.map(|c| c.1)).labelled_by(name.id);
     if r.changed() {
         if r.dragged() && !r.drag_started() {
             app.session.join_next_undo();

@@ -144,53 +144,51 @@ pub(super) fn picture_format(app: &mut WordApp, ui: &mut Ui) {
     });
     // The launcher opens the Size dialog: scale, Lock aspect ratio, the original size (#2573).
     group(ui, "Size", Some("picture.size"), app, |ui, app| {
-        let (media, off, w0, h0, crop0, alt0) = match warkah_engine::cmd::objects::selected(&app.session) {
-            Some((pos, warkah_doc::para::InlineObject::Image { media, w, h, alt, crop, .. })) => (media, pos.off, w, h, crop, alt),
-            _ => (String::new(), 0, 0.0, 0.0, [0.0; 4], String::new()),
+        let (media, off, w0, h0, alt0) = match warkah_engine::cmd::objects::selected(&app.session) {
+            Some((pos, warkah_doc::para::InlineObject::Image { media, w, h, alt, .. })) => (media, pos.off, w, h, alt),
+            _ => (String::new(), 0, 0.0, 0.0, String::new()),
         };
         // `picture.size` locks the aspect ratio unless told otherwise, so one dimension suffices.
+        // Three rows in two columns of name and box, so the boxes stand under one another:
+        // Width and Height, Crop and Rotation, and the alternative text across both. (What is
+        // cropped off each side, in percent, is on the Size dialog's Crop page.)
+        const FIRST: (f32, f32) = (40.0, 76.0);
+        const SECOND: (f32, f32) = (56.0, 76.0);
+        const GAP: f32 = 12.0;
         stack(ui, |ui| {
             crate::widgets::row(ui, |ui| {
-                for (label, key, pt) in [("W:", "width", w0), ("H:", "height", h0)] {
+                for (label, key, pt, cols) in [("Width:", "width", w0, FIRST), ("Height:", "height", h0, SECOND)] {
                     let hint = tl!("Type a size in any unit, such as 5 cm or 300 px. The other side follows, so the picture keeps its proportions.");
-                    if let Some(v) = size_field(ui, app, label, pt, egui::Id::unique(("picture_size_field", key)), hint) {
+                    if let Some(v) = size_field(ui, app, label, pt, egui::Id::unique(("picture_size_field", key)), hint, Some(cols)) {
                         let _ = app.run("picture.size", json!({key: v}));
                     }
-                }
-                rotation_field(ui, app);
-            });
-            ui.add_space(2.0);
-            crate::widgets::row(ui, |ui| {
-                let cropping = crate::crop::active(app).is_some();
-                small(ui, app, "crop", Some("Crop"), "Crop", crate::widgets::ButtonAction::new("ui.crop", json!({}), cropping));
-                for (i, side) in ["L", "T", "R", "B"].iter().enumerate() {
-                    ui.label(egui::RichText::new(tl!(side)).small());
-                    let mut v = crop0[i] * 100.0;
-                    let r = ui.add(egui::DragValue::new(&mut v).speed(0.5).range(0.0..=95.0).suffix("%"));
-                    if r.changed() {
-                        if r.dragged() && !r.drag_started() {
-                            app.session.join_next_undo();
-                        }
-                        let mut c = crop0;
-                        c[i] = (v / 100.0).clamp(0.0, 0.95);
-                        // The two sides of an axis keep 5% of the source between them.
-                        let other = c[if i < 2 { i + 2 } else { i - 2 }];
-                        c[i] = c[i].min((0.95 - other).max(0.0));
-                        let _ = app.run("picture.crop", json!({"left": c[0], "top": c[1], "right": c[2], "bottom": c[3]}));
+                    if key == "width" {
+                        ui.add_space(GAP);
                     }
                 }
-                if ui.button(egui::RichText::new(tl!("Reset")).small()).on_hover_text(tl!("Reset Crop")).clicked() {
-                    let _ = app.run("picture.crop", json!({"left": 0.0, "top": 0.0, "right": 0.0, "bottom": 0.0}));
-                }
             });
-            ui.add_space(2.0);
+            ui.add_space(3.0);
             crate::widgets::row(ui, |ui| {
-                ui.label(egui::RichText::new(tl!("Alt:")).small());
+                let cropping = crate::crop::active(app).is_some();
+                let first = FIRST.0 + FIRST.1 + ui.spacing().item_spacing.x;
+                let height = ui.spacing().interact_size.y;
+                ui.allocate_ui_with_layout(egui::vec2(first, height), crate::rtl::row_layout(ui, egui::Align::Center), |ui| {
+                    ui.set_min_width(first);
+                    small(ui, app, "crop", Some("Crop"), "Crop", crate::widgets::ButtonAction::new("ui.crop", json!({}), cropping));
+                });
+                ui.add_space(GAP);
+                rotation_field(ui, app, Some(SECOND));
+            });
+            ui.add_space(3.0);
+            crate::widgets::row(ui, |ui| {
+                let name = super::common::field_label(ui, tl!("Alt:"), Some(FIRST.0));
                 // Frame-local buffers lose keystrokes; keep the draft in egui temp memory keyed
                 // by picture (same pattern as the comment editor in panes.rs).
                 let key = egui::Id::unique(("picture_alt", media.clone(), off));
                 let mut alt = ui.data(|d| d.get_temp::<String>(key)).unwrap_or_else(|| alt0.clone());
-                let r = ui.add(egui::TextEdit::singleline(&mut alt).desired_width(120.0).hint_text(tl!("Alt text")));
+                let wide = FIRST.1 + GAP + SECOND.0 + SECOND.1 + 3.0 * ui.spacing().item_spacing.x;
+                let height = ui.spacing().interact_size.y;
+                let r = ui.add_sized(egui::vec2(wide, height), egui::TextEdit::singleline(&mut alt).hint_text(tl!("Alt text"))).labelled_by(name.id);
                 if r.changed() {
                     ui.data_mut(|d| d.insert_temp(key, alt.clone()));
                 }

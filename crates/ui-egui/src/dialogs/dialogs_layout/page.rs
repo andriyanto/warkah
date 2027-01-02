@@ -1,4 +1,4 @@
-use super::{MeasureExt, Serialize, Ui, Value, WordApp, buttons, fit_size, heading, json, run, unit, vec2};
+use super::{Serialize, Ui, Value, WordApp, buttons, fit_size, heading, json, run};
 
 // ---------------------------------------------------------------------------------------------
 // Size
@@ -24,6 +24,20 @@ pub struct SizeForm {
     /// The original size before the crop, and a bitmap's pixels, as shown.
     pub uncropped: Option<(f32, f32)>,
     pub pixels: Option<(u32, u32)>,
+    /// The side menu's page: `size`, `crop` or `alt`.
+    pub page: &'static str,
+    /// A picture (it has the Crop and Alt Text pages); a shape has the Size page alone.
+    pub picture: bool,
+    /// The angle in degrees, and the one the dialog opened with.
+    pub rotation: f32,
+    pub rotation_start: f32,
+    /// What is cropped off the left, top, right and bottom, as fractions of the source; and
+    /// what the dialog opened with.
+    pub crop: [f32; 4],
+    pub crop_start: [f32; 4],
+    /// The alternative text, and what the dialog opened with.
+    pub alt: String,
+    pub alt_start: String,
     /// What the form was read from (see [`seen`]).
     #[serde(skip)]
     seen: Seen,
@@ -51,7 +65,20 @@ impl SizeForm {
             _ => None,
         };
         let original = warkah_engine::cmd::objects::cropped_original_size(&app.session, &o);
+        let (crop, alt) = match &o {
+            InlineObject::Image { crop, alt, .. } => (*crop, alt.clone()),
+            _ => ([0.0; 4], String::new()),
+        };
+        let rotation = o.frame().map_or(0.0, |(_, _, f)| f.spin().deg);
         Some(SizeForm {
+            page: "size",
+            picture: matches!(o, InlineObject::Image { .. }),
+            rotation,
+            rotation_start: rotation,
+            crop,
+            crop_start: crop,
+            alt_start: alt.clone(),
+            alt,
             at,
             width: w,
             height: h,
@@ -72,7 +99,11 @@ impl SizeForm {
     pub fn follow(&mut self, app: &WordApp) -> bool {
         match warkah_engine::cmd::objects::selected(&app.session) {
             Some((at, o)) if at == self.at && seen(&o) == self.seen => true,
-            Some(_) => SizeForm::read(app).map(|f| *self = f).is_some(),
+            Some(_) => {
+                // The page stays where the user was.
+                let page = self.page;
+                SizeForm::read(app).map(|f| *self = SizeForm { page: if f.picture { page } else { "size" }, ..f }).is_some()
+            }
             None => false,
         }
     }
@@ -132,84 +163,39 @@ impl SizeForm {
     pub fn params(&self) -> Value {
         json!({"width": self.width, "height": self.height, "lockAspect": false})
     }
-}
 
-/// The Size dialog; returns true to close it.
-pub(super) fn size_ui(app: &mut WordApp, ui: &mut Ui, f: &mut SizeForm) -> bool {
-    if !f.follow(app) {
-        return true;
+    /// One side of the crop, in percent; the two sides of an axis keep 5% of the source between
+    /// them, as `picture.crop` does. What Reset and the scale count from follows.
+    pub fn set_crop(&mut self, side: usize, percent: f32) {
+        let Some(other) = self.crop.get(if side < 2 { side + 2 } else { side.wrapping_sub(2) }).copied() else { return };
+        if let Some(c) = self.crop.get_mut(side) {
+            *c = (percent / 100.0).clamp(0.0, 0.95).min((0.95 - other).max(0.0));
+        }
+        if let Some((w, h)) = self.uncropped {
+            let part = |lo: f32, hi: f32| (1.0 - lo - hi).max(0.05);
+            self.original = Some((w * part(self.crop[0], self.crop[2]), h * part(self.crop[1], self.crop[3])));
+        }
     }
-    let unit = unit();
-    let k = unit.pt_per_unit();
-    // A length in the interface unit that takes any typed unit (`300 px` too), applied once typed
-    // (Enter, Tab or a click elsewhere, OK included) so a half-typed number never resizes the other
-    // side; `None` until its value changes (while
-    // typing, the field reports each keystroke as a change). The range bounds what is typed or
-    // dragged only: a value already outside it (a 1 px picture is 0.75 pt) is shown as it is, not
-    // clamped, which egui would report as a change and so apply unasked.
-    let length = |r: &mut crate::rtl::Cells, label: &str, pt: f32| {
-        let name = r.cell(|ui| ui.label(tl!(label)));
-        let was = pt / k;
-        let mut v = was;
-        let field =
-            egui::DragValue::new(&mut v).speed(1.0 / k).range(1.0 / k..=4000.0 / k).clamp_existing_to_range(false).measure(unit).max_decimals(2);
-        let changed = r.cell(|ui| ui.add(field.update_while_editing(false)).labelled_by(name.id).changed());
-        (changed && v != was).then_some(v * k)
-    };
-    let percent = |r: &mut crate::rtl::Cells, label: &str, was: f32| {
-        let name = r.cell(|ui| ui.label(tl!(label)));
-        let mut v = was;
-        let field = egui::DragValue::new(&mut v).speed(1.0).range(1.0..=10_000.0).clamp_existing_to_range(false).suffix(" %").max_decimals(1);
-        let changed = r.cell(|ui| ui.add(field.update_while_editing(false)).labelled_by(name.id).changed());
-        (changed && v != was).then_some(v)
-    };
-    heading(ui, "Size");
-    crate::rtl::Table::new("size_lengths").columns(4).spacing(vec2(10.0, 6.0)).show(ui, |t| {
-        t.row(|r| {
-            if let Some(h) = length(r, "Height:", f.height) {
-                f.set_height(h);
-            }
-            if let Some(w) = length(r, "Width:", f.width) {
-                f.set_width(w);
-            }
-        });
-    });
-    heading(ui, "Scale");
-    let (sw, sh) = f.scale();
-    crate::rtl::Table::new("size_scale").columns(4).spacing(vec2(10.0, 6.0)).show(ui, |t| {
-        t.row(|r| {
-            if let Some(p) = percent(r, "Height:", sh) {
-                f.set_scale_height(p);
-            }
-            if let Some(w) = percent(r, "Width:", sw) {
-                f.set_scale_width(w);
-            }
-        });
-    });
-    ui.checkbox(&mut f.lock, tl!("Lock aspect ratio"));
-    ui.add_enabled_ui(f.original.is_some(), |ui| ui.checkbox(&mut f.relative, tl!("Relative to original picture size")));
-    if let Some((w, h)) = f.uncropped {
-        heading(ui, "Original size");
-        ui.horizontal(|ui| {
-            ui.label(format!("{} {}", tl!("Height:"), crate::options::length(h)));
-            ui.add_space(12.0);
-            ui.label(format!("{} {}", tl!("Width:"), crate::options::length(w)));
-            if let Some((pw, ph)) = f.pixels {
-                ui.add_space(12.0);
-                let (pw, ph) = (pw.to_string(), ph.to_string());
-                ui.weak(crate::i18n::fmt(tl!("{width} × {height} pixels"), &[("width", &pw), ("height", &ph)]));
-            }
-            ui.add_space(12.0);
-            if ui.button(tl!("Reset")).clicked() {
-                f.reset();
-            }
-        });
+
+    /// OK: the crop, the angle, the size and the alternative text, each only if it was changed
+    /// here (the size always, as before), as one undo step. False when a command refused.
+    pub fn apply(&self, app: &mut WordApp) -> bool {
+        let mark = app.session.undo_mark();
+        let mut done = true;
+        if self.picture && self.crop != self.crop_start {
+            let [left, top, right, bottom] = self.crop;
+            done &= run(app, "picture.crop", json!({"left": left, "top": top, "right": right, "bottom": bottom}));
+        }
+        if self.rotation != self.rotation_start {
+            done &= run(app, "arrange.rotation", json!({"degrees": self.rotation}));
+        }
+        done &= run(app, "picture.size", self.params());
+        if self.picture && self.alt != self.alt_start {
+            done &= run(app, "picture.altText", json!({"text": self.alt}));
+        }
+        app.session.merge_undo_since(mark);
+        done
     }
-    let (ok, cancel) = buttons(ui, "OK", true);
-    if ok {
-        return run(app, "picture.size", f.params());
-    }
-    cancel
 }
 
 // ---------------------------------------------------------------------------------------------

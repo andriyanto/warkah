@@ -920,12 +920,12 @@ fn picture_width_typed_in_pixels_keeps_the_proportions() {
         a,
     );
     h.run_steps(4);
-    let shown = h.get_by_role_and_label(Role::SpinButton, "W:").value().unwrap_or_default();
+    let shown = h.get_by_role_and_label(Role::SpinButton, "Width:").value().unwrap_or_default();
     assert!(shown.ends_with(" cm"), "the interface unit: {shown:?}");
-    h.get_by_role_and_label(Role::SpinButton, "W:").click();
+    h.get_by_role_and_label(Role::SpinButton, "Width:").click();
     h.run_steps(2);
     // Editing, the field is still a spin button, now showing the bare number to type over.
-    let editing = h.get_by_role_and_label(Role::SpinButton, "W:");
+    let editing = h.get_by_role_and_label(Role::SpinButton, "Width:");
     assert!(editing.is_focused() && editing.value().is_some_and(|v| !v.ends_with(" cm")), "a click starts typing");
     editing.type_text("300 px");
     h.run_steps(2);
@@ -937,9 +937,9 @@ fn picture_width_typed_in_pixels_keeps_the_proportions() {
     h.state_mut().run("edit.undo", json!({})).unwrap();
     assert_eq!(size(h.state()), Some((15.0, 7.5)), "one undo step");
     // Esc throws a typed size away.
-    h.get_by_role_and_label(Role::SpinButton, "W:").click();
+    h.get_by_role_and_label(Role::SpinButton, "Width:").click();
     h.run_steps(2);
-    h.get_by_role_and_label(Role::SpinButton, "W:").type_text("500 px");
+    h.get_by_role_and_label(Role::SpinButton, "Width:").type_text("500 px");
     h.key_press(egui::Key::Escape);
     h.run_steps(2);
     assert_eq!(size(h.state()), Some((15.0, 7.5)), "Esc cancels the typing");
@@ -979,7 +979,7 @@ fn shape_size_fields_use_the_interface_unit() {
     };
     for (units, suffix) in [("centimeters", " cm"), ("inches", "\""), ("millimeters", " mm"), ("points", " pt"), ("picas", " pi")] {
         let h = harness(units, None, None);
-        for side in ["W:", "H:"] {
+        for side in ["Width:", "Height:"] {
             let shown = h.get_by_role_and_label(Role::SpinButton, side).value().unwrap_or_default();
             assert!(shown.ends_with(suffix), "{units}, {side} {shown:?}");
         }
@@ -991,7 +991,7 @@ fn shape_size_fields_use_the_interface_unit() {
             let mut h = harness(units, picture.then(png_data).as_deref(), wh);
             let (before, undo) = (size(h.state()), h.state().session.undo_depth());
             assert!(wh.is_none() || before == wh, "showing the tab changes nothing: {before:?}");
-            for (side, key) in [("W:", egui::Key::Enter), ("H:", egui::Key::Tab)] {
+            for (side, key) in [("Width:", egui::Key::Enter), ("Height:", egui::Key::Tab)] {
                 h.get_by_role_and_label(Role::SpinButton, side).click();
                 h.run_steps(2);
                 h.key_press(key);
@@ -1004,7 +1004,7 @@ fn shape_size_fields_use_the_interface_unit() {
     let mut h = harness("centimeters", None, None);
     let (w0, h0) = size(h.state()).unwrap();
     let undo = h.state().session.undo_depth();
-    for (side, typed, key, want) in [("W:", "3 cm", egui::Key::Enter, (85.04, h0)), ("H:", "300 px", egui::Key::Tab, (85.04, 225.0))] {
+    for (side, typed, key, want) in [("Width:", "3 cm", egui::Key::Enter, (85.04, h0)), ("Height:", "300 px", egui::Key::Tab, (85.04, 225.0))] {
         let before = size(h.state());
         h.get_by_role_and_label(Role::SpinButton, side).click();
         h.run_steps(2);
@@ -1021,9 +1021,9 @@ fn shape_size_fields_use_the_interface_unit() {
     h.state_mut().run("edit.undo", json!({})).unwrap();
     assert_eq!(size(h.state()), Some((w0, h0)));
     h.run_steps(2);
-    h.get_by_role_and_label(Role::SpinButton, "W:").click();
+    h.get_by_role_and_label(Role::SpinButton, "Width:").click();
     h.run_steps(2);
-    h.get_by_role_and_label(Role::SpinButton, "W:").type_text("10 cm");
+    h.get_by_role_and_label(Role::SpinButton, "Width:").type_text("10 cm");
     h.key_press(egui::Key::Escape);
     h.run_steps(2);
     assert_eq!(size(h.state()), Some((w0, h0)), "Esc cancels the typing");
@@ -1034,14 +1034,14 @@ fn shape_size_fields_use_the_interface_unit() {
     img.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
     let mut h = harness("points", Some(&warkah_engine::cmd::insert::base64_encode(&png)), None);
     assert_eq!(size(h.state()), Some((0.75, 0.75)));
-    h.get_by_role_and_label(Role::SpinButton, "W:").click();
+    h.get_by_role_and_label(Role::SpinButton, "Width:").click();
     h.run_steps(2);
-    h.get_by_role_and_label(Role::SpinButton, "W:").type_text("1");
+    h.get_by_role_and_label(Role::SpinButton, "Width:").type_text("1");
     h.key_press(egui::Key::Enter);
     h.run_steps(2);
     assert_eq!(size(h.state()), Some((1.0, 1.0)), "1 pt typed at the bound");
     // A character and Enter in one frame (a slow frame, a paste and Enter) still apply.
-    h.get_by_role_and_label(Role::SpinButton, "H:").click();
+    h.get_by_role_and_label(Role::SpinButton, "Height:").click();
     h.run_steps(2);
     let enter = egui::Event::Key { key: egui::Key::Enter, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() };
     h.input_mut().events.extend([egui::Event::Text("2".into()), enter]);
@@ -2723,4 +2723,42 @@ fn the_bullets_menu_is_the_bullet_library() {
     h.get_by_label("None").click();
     h.run_steps(3);
     assert_eq!(bullet(&h), None);
+}
+
+/// The owner's revision of 2 January 2027: Picture Format › Size is three rows in two columns,
+/// the boxes under one another: Width and Height, Crop and Rotation, and the alternative text
+/// across both. The crop's percentages are on the Size dialog's Crop page. A picture of the
+/// group is kept with `WARKAH_MENU_SHOTS`.
+#[test]
+fn picture_size_group_is_laid_out_in_columns() {
+    use egui::accesskit::Role;
+    use egui_kittest::kittest::Queryable;
+    let mut a = crate::WordApp::new(Session::new(warkah_doc::Document::new()), crate::Services::default());
+    a.run("file.options", json!({"units": "centimeters"})).unwrap();
+    a.run("insert.picture", json!({"data": png_data()})).unwrap();
+    a.run("ui.tab", json!({"tab": "Picture Format"})).unwrap();
+    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(2560.0, 900.0)).build_ui_state(
+        |ui, app: &mut crate::WordApp| {
+            let ctx = ui.ctx().clone();
+            app.logic(&ctx);
+            app.ui(ui);
+        },
+        a,
+    );
+    h.run_steps(4);
+    if let Ok(dir) = std::env::var("WARKAH_MENU_SHOTS") {
+        h.render().unwrap().save(std::path::Path::new(&dir).join("picture-size-group.png")).unwrap();
+    }
+    let spin = |name: &str| h.get_by_role_and_label(Role::SpinButton, name).rect();
+    let (width, height, rotation) = (spin("Width:"), spin("Height:"), spin("Rotation:"));
+    let alt = h.get_by_role_and_label(Role::TextInput, "Alt:").rect();
+    assert!((width.top() - height.top()).abs() < 0.5 && rotation.top() > width.bottom() && alt.top() > rotation.bottom(), "three rows");
+    assert!((height.left() - rotation.left()).abs() < 0.5, "Height and Rotation start at one place: {height:?} {rotation:?}");
+    assert!((height.right() - rotation.right()).abs() < 0.5 && (width.width() - height.width()).abs() < 0.5, "boxes of one width");
+    assert!((width.left() - alt.left()).abs() < 1.5 && (alt.right() - height.right()).abs() < 1.5, "the text spans both: {alt:?}");
+    let crop = h.get_by_role_and_label(Role::Button, "Crop").rect();
+    assert!(crop.right() < rotation.left() && (crop.center().y - rotation.center().y).abs() < 3.0, "Crop beside Rotation");
+    for side in ["L", "T", "R", "B"] {
+        assert!(h.query_by_role_and_label(Role::SpinButton, side).is_none(), "{side}: on the dialog's Crop page");
+    }
 }
