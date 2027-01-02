@@ -7,6 +7,10 @@
 # here (`-Zbuild-std`), and nothing promises it keeps working. The result is a ZIP to unpack and
 # run, not an installer, and it is not a release: nobody has run it on Windows 7 before the
 # owner does. docs/windows-7-trial.md says what to try and what to send back.
+#
+# The result (3 January 2027): the window program names four system libraries Windows 7 does not
+# have, so it would not start there, and the owner decided not to port it. Windows 7 is not
+# supported. This stays as the way to make the build again; docs/windows-7-trial.md has the whole.
 name: Windows 7 trial
 
 # Only on request, as every Windows build here: Actions ▸ Windows 7 trial ▸ Run workflow.

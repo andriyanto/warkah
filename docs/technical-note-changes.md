@@ -4096,3 +4096,21 @@ the guides were never in them.
 
 Test: `table_gridlines_stop_under_a_picture_in_front_of_the_text` (a real table and picture,
 in front and behind). Not run: the desktop app.
+
+## 190. Windows 7: the trial's result, and the decision (3 January 2027)
+
+The trial build of § 188 was made and read. `warkah-cli.exe` names only libraries Windows 7
+has. `warkah.exe` names four it does not (`combase.dll`, the two `api-ms-win-core-winrt`
+libraries and `windows.data.pdf.dll`), through the `windows` crate, the printing in
+`vendor/winprint.rs` and one WinRT question in `apps/warkah/src/animations.rs`, so Windows 7
+would refuse to start it. A port would mean loading those late, a patched copy of the
+`windows` crate kept up with each update, the WinRT calls skipped, and printing left out or
+written anew, with only the owner able to test any of it.
+
+The owner decided not to go on: Windows 7 is not supported, and Warkah needs Windows 10 or
+later. `docs/windows-7-trial.md` records the result and what a port would take; the workflow
+stays, by hand only. Nothing in the programs changed, and nothing was run on Windows 7.
+
+Left open, for the owner: the installer has no check of the Windows version, so on Windows 7
+it installs a program that then does not start. A launch condition with a plain message would
+say so at the start.
