@@ -7,6 +7,9 @@ Many computers for hire still run Windows 7 (Ultimate, 64-bit, on the ones the o
 Padang), and Warkah's releases do not start there. This trial was made to find out what it
 would take. The owner's decision of 3 January 2027, on its result: not to go on.
 
+A release's installer is refused by Windows 7 outright ("not a valid Win32 application", as
+the owner saw on a hired computer), so nothing is left installed there.
+
 ## The result
 
 The trial build was made (3 January 2027, run 53341677082, Warkah 3.0.1), and read before

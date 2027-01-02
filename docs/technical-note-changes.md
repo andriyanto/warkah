@@ -4111,6 +4111,7 @@ The owner decided not to go on: Windows 7 is not supported, and Warkah needs Win
 later. `docs/windows-7-trial.md` records the result and what a port would take; the workflow
 stays, by hand only. Nothing in the programs changed, and nothing was run on Windows 7.
 
-Left open, for the owner: the installer has no check of the Windows version, so on Windows 7
-it installs a program that then does not start. A launch condition with a plain message would
-say so at the start.
+The installer: § 188 said it installs on Windows 7 and the program then fails to start. That
+was a guess and it was wrong. The owner tried it on a hired computer: Windows 7 refuses the
+installation itself, as "not a valid Win32 application". So nothing is left half-installed
+there, and the installer needs no check of its own.
