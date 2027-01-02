@@ -4042,3 +4042,14 @@ Tests: `size_dialog_has_a_side_menu_and_ok_is_one_undo_step` and
 `picture_size_group_is_laid_out_in_columns`; the older Size dialog and ribbon tests look for
 the new names. Looked at: the three pages and the ribbon group, Light theme, English. Not run:
 the desktop app; the pages in Indonesian or another theme.
+
+## 187. The Size dialog's bottom bar has Units (2 January 2027)
+
+The owner asked for a choice of unit in the Size dialog. Its lengths were already shown in the
+interface unit (File › Options › Advanced › Measurement units) and take any unit typed (`5 cm`,
+`300 px`), but nothing in the dialog said so or changed it. The bottom bar now has the Modify
+Style dialog's Units picker (centimetres, millimetres, inches): it sets that same option, so
+the ribbon's boxes and the ruler follow, and it changes nothing in the document.
+
+Test: in `size_dialog_has_a_side_menu_and_ok_is_one_undo_step`. Looked at: the dialog in
+centimetres. Not run: the desktop app.

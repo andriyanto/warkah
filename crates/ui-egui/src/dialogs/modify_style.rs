@@ -399,8 +399,8 @@ pub(super) fn modify_style_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog
 /// The units the dialog's lengths (indents, tab stops, frames, list positions) are shown and
 /// typed in: inches, centimetres or millimetres. It is File › Options › Advanced › Measurement
 /// units, so the ruler and the other dialogs follow too. Spacing and font sizes stay in points,
-/// as in Word.
-fn unit_picker(app: &mut WordApp, ui: &mut Ui) {
+/// as in Word. The Size dialog's bottom bar has the same picker.
+pub(super) fn unit_picker(app: &mut WordApp, ui: &mut Ui) {
     use warkah_geom::Unit;
     const OFFERED: [(Unit, &str); 3] = [(Unit::Centimeters, "Centimeters"), (Unit::Millimeters, "Millimeters"), (Unit::Inches, "Inches")];
     let now = app.session.units();
