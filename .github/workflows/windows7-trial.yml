@@ -80,7 +80,8 @@ jobs:
           $env:WARKAH_REQUIRE_WINRES = '1'
           $env:WARKAH_BUILD_SHA = (git rev-parse HEAD)
           $env:WARKAH_BUILD_DATE = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd')
-          cargo build --release --locked -Zbuild-std=std,panic_abort -p warkah -p warkah-cli --target $env:TARGET
+          # Quoted: PowerShell reads a bare comma as a list of two arguments.
+          cargo build --release --locked '-Zbuild-std=std,panic_abort' -p warkah -p warkah-cli --target $env:TARGET
           if ($LASTEXITCODE -ne 0) { throw "cargo build exited $LASTEXITCODE" }
 
       # The build runs on this (newer) Windows too: a program that does not start here will not

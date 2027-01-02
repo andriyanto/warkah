@@ -4076,3 +4076,6 @@ Whether an old driver's OpenGL is enough is one of the things the trial is for.
 Not run: the workflow itself has not run yet when this is written, and nothing has run on
 Windows 7. Not done: 32-bit, an installer, a release. Whether Windows 7 becomes a supported
 platform is the owner's decision after the trial.
+
+The first run (3 January 2027) stopped before the compiler: PowerShell read the comma in
+`-Zbuild-std=std,panic_abort` as a list. The argument is quoted now.
